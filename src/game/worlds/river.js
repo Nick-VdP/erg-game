@@ -102,7 +102,7 @@ const river = defineWorld({
   challenges: (s0, s1) => [
     ...moths(s0, s1).map(o => ({ s: o.s, kind: "moths", type: "strong", n: 5, call: "Moths! 5 strong pulls", done: "Easy now", say: ["Moths. They eat light. Five strong pulls.", "Moths again. Five strong ones."][o.i ? 1 : 0] })),
     ...locks(s0 + 130, s1 + 130).map(o => ({ s: o.s - 130, kind: "lock", type: "even", n: 6, call: "6 even strokes", done: "Through you go", say: o.i ? "Another lock. Nice and even." : "That lock has been shut for years. Row evenly. Let the water do it." })),
-    ...(WEIR - 130 >= s0 && WEIR - 130 < s1 ? [{ s: WEIR - 130, kind: "weir", type: "even", n: 10, call: "10 even strokes", done: "Hold on!", say: "The great weir. Steady now. Let the water build behind you." }] : []),
+    ...(WEIR - 250 >= s0 && WEIR - 250 < s1 ? [{ s: WEIR - 250, kind: "weir", type: "even", n: 8, call: "8 even strokes", done: "Hold on!", say: "The great weir. Steady now. Let the water build behind you." }] : []),
   ],
   before: [        // what the menu says until you have rowed this far
     [0, "You have rowed this crossing every day of your life. Tonight something small and bright is tied to your boat."],

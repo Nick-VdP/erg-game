@@ -57,7 +57,7 @@ export class Stage {
   enter(index, metres) {
     for (const a of this.sources) for (const [k, t] of a.live) this.#leave(a, k, t);
     this.actors?.dispose?.();
-    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.behind = null; this.R.U.uFlash.value = 0; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
+    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.behind = null; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
     for (const pair of this.chunks.values()) for (const m of pair) this.remove(m);
     this.chunks.clear(); this.waiting.clear();
     this.index = index; this.w = WORLDS[index]; this.s = metres * UNITS_PER_METRE; this.base = Math.floor(this.s / BACK) * BACK;
@@ -65,8 +65,8 @@ export class Stage {
     const U = this.R.U, water = this.w.water; U.uRise.value = this.w.rise; if (water) water.forEach((c, i) => U.uWater.value[i].set(...c)); else { U.uWater.value[0].set(.40, .70, .52); U.uWater.value[1].set(.075, .50, .47); U.uWater.value[2].set(.018, .255, .33); }
     this.far.visible = this.w.horizon !== false; this.actors = ACTORS[this.w.id]?.(this) ?? null; this.#stream();
   }
-  /** Fade over to the next world. style: "mist", "white" or "dark". done() is called when the new world is in view. */
-  cross(index, style, arrive) { if (this.crossing) return; this.crossing = { index, arrive, t: 0, out: true }; this.R.finalU.uFadeCol.value.set(...({ mist: [.80, .86, .88], white: [1, 1, 1], dark: [.012, .02, .045] }[style] || [.8, .86, .88])); }
+  /** Fade over to the next world. style: "mist", "white", "dark" or "storm". done() is called when the new world is in view. */
+  cross(index, style, arrive) { if (this.crossing) return; this.crossing = { index, arrive, t: 0, out: true }; this.R.finalU.uFadeCol.value.set(...({ mist: [.80, .86, .88], white: [1, 1, 1], dark: [.012, .02, .045], storm: [.66, .62, .74] }[style] || [.8, .86, .88])); }
   #fade(dt) {
     const c = this.crossing, f = this.R.finalU.uFade;
     if (!c) { f.value = Math.min(1, f.value + dt / 1.6); return; }
@@ -81,7 +81,7 @@ export class Stage {
     if (!this.#wanted(c.index) || this.chunks.has(c.index)) return;
     const pair = [];
     const put = (data, mat, scene) => { if (!data || !data.position.length) return; const m = new Mesh(geometry(data), mat); m.frustumCulled = false; m.position.z = this.z(c.index * CHUNK); m.userData.s = () => m.position.z - CHUNK / 2; scene.add(m); pair.push(m); };
-    put(c.land, this.landMat ?? this.R.mat.solid, this.R.world); put(c.water, this.w.surface === "ice" ? this.R.mat.ice : this.R.mat.water, this.R.water);
+    put(c.land, this.landMat ?? this.R.mat.solid, this.R.world); put(c.water, this.surfaceMat ?? (this.w.surface === "ice" ? this.R.mat.ice : this.R.mat.water), this.R.water);
     this.chunks.set(c.index, pair);
   }
   #wanted(i) { return (i + 1) * CHUNK > this.s - (this.behind ?? BEHIND) && i * CHUNK < this.s + AHEAD; }
@@ -134,7 +134,7 @@ export class Stage {
     const U = this.R.U, w = this.w, tall = w.travel === "air" || w.travel === "dive", x = w.path(this.s), z = this.z(this.s), turn = w.heading(this.s + 3), b = this.boat.group;
     this.ahead.set(-Math.sin(turn), 0, -Math.cos(turn)); this.right.set(-this.ahead.z, 0, this.ahead.x);
     const bob = w.surface === "ice" ? 0 : Math.sin(this.time * 1.25) * .025 + Math.sin(this.time * 2.1 + 1) * .012, rise = this.boost * .22 + (this.liftBy ?? 0);
-    const height = tall ? clamp(o.lift ?? 0, -1, 1) * (w.range ?? 4) : 0; this.alt += (height - this.alt) * Math.min(1, dt * .8);
+    const height = tall ? clamp(this.liftTo ?? o.lift ?? 0, -1, 1) * (w.range ?? 4) : 0; this.alt += (height - this.alt) * Math.min(1, dt * .8);
     const y0 = w.waterY(this.s), slope = this.slopeBy ?? (w.waterY(this.s + 3) - w.waterY(this.s - 3)) / 6; this.pitch += (Math.atan(slope) - this.pitch) * Math.min(1, dt * 6);
     this.moved.copy(this.pos); this.pos.set(x, y0 + .02 + bob + rise + this.alt, z); this.moved.subVectors(this.pos, this.moved); if (this.moved.lengthSq() > 25) this.moved.set(0, 0, 0);
     b.position.copy(this.pos); b.rotation.order = "YXZ"; b.rotation.set((this.pulling ? -.012 : .008) + this.boost * .035 + this.pitch + (tall ? clamp((height - this.alt) * .05, -.16, .16) : 0), turn, w.surface === "ice" ? 0 : Math.sin(this.time * .9) * .012);

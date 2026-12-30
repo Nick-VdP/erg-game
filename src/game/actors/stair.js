@@ -12,10 +12,10 @@ const fallVS = (R, mirror) => `in vec3 position; in vec4 flow; uniform mat4 mode
 void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; float k=floor(flow.z); if(k==0.||k==3.) p.x+=.07*sin(flow.y*1.3-uTime*7.+flow.x*2.); vP=p; vU=flow.xy; vK=vec2(flow.z,flow.w); vec3 q=p; ${mirror ? "q.y=2.*uPlane-q.y;" : ""} q.y+=bend(q.xz); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
 const fallFS = (R, mirror) => R.COMMON + `in vec3 vP; in vec2 vU; flat in vec2 vK; out vec4 o; uniform float uPlane,uOpen; uniform vec3 uWater[3]; ${NOISE}
 void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} float kind=floor(vK.x), r=fract(vK.x), t=uTime; vec2 u=vU; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(n,uCam-vP)<0.) n=-n; float w=0., through=0.;
-  if(kind==1.){ float far=length(vP-uCam); if(far>200.) discard; float near=smoothstep(-34.,-1.,u.y), a=ns(vec2(u.x*5.5+7.,u.y*.15-t*1.05)), th=mix(.92,.66,near)+.10*smoothstep(60.,200.,far); if(a<th) discard; w=.25+.75*smoothstep(th,th+.10,a); }
+  if(kind==1.){ float far=length(vP-uCam); if(far>200.) discard; float near=smoothstep(-34.,-1.,u.y), a=ns(vec2(u.x*5.5+7.,u.y*.15-t*1.05)), th=mix(.92,.69,near)+.10*smoothstep(60.,200.,far); if(a<th) discard; w=.25+.75*smoothstep(th,th+.10,a); }
   else if(kind==2.){ if(vK.y<uOpen) discard; float a=ns(vec2(u.x*1.1+3.,u.y*.65-t*1.1))*.55+ns(vec2(u.x*2.9,u.y*1.7-t*1.7))*.45, th=.30+u.y*.040+.08*r; if(a<th) discard; w=.45+.55*smoothstep(th,th+.10,a); }
   else { float a=ns(vec2(u.x*1.7,u.y*.20-t*1.5)), b=ns(vec2(u.x*4.9+9.,u.y*.42-t*2.6)); w=a*.6+b*.4; if(kind==3.){ if(vK.y+.10*(b-.5)<uOpen||w<.40) discard; through=1.; } w=smoothstep(.30,.60,w+.10*(r-.5)-.22*smoothstep(1.5,.0,u.y)+min(u.y,14.)*.02); w=floor(w*3.+.5)/3.; }
-  vec3 L=light(vP,n,1.), deep=mix(uWater[1],uWater[0],.45)*(.8+.4*r)*(L*.40+.09)+sky(vec3(0.,.35,-.9))*.08, lit=vec3(.86,.97,1.)*(L*.30+.16*min(uSunCol,vec3(2.2))+uSky[2]*.22+.05)*(.90+.2*r);
+  vec3 L=light(vP,n,1.), deep=mix(uWater[1],uWater[0],.45)*(.8+.4*r)*(L*.40+.09)+sky(vec3(0.,.35,-.9))*.08, lit=vec3(.84,.95,1.)*(L*.24+.15*min(uSunCol,vec3(2.1))+uSky[2]*.22+.05)*(.90+.2*r);
   lit+=through*uSunCol*vec3(.16,.19,.20); o=vec4(haze(mix(deep,lit,w),vP,0.),1.); }`;
 
 /** Soft white puffs that stand between you and the light: spray and mist. Each frame: clear(), add(), done(). */
@@ -183,7 +183,7 @@ export default function (stage) {
   });
 
   // ---- who lives here
-  seed(41); const goats = [0, 1, 2].map(c => new Flock(stage, B => S.goat(B, c), 8, true)), fish = new Flock(stage, S.salmon, 16), swifts = new Flock(stage, S.swift, 26), egrets = new Flock(stage, S.egret, 20), flies = new Flock(stage, S.butterfly, 40), buds = new Flock(stage, B => S.lotus(B, 0), 30), blooms = new Flock(stage, B => S.lotus(B, 1), 30), flocks = [...goats, fish, swifts, egrets, flies, buds, blooms];
+  seed(41); const goats = [0, 1, 2].map(c => new Flock(stage, B => S.goat(B, c), 8, true)), fish = new Flock(stage, S.salmon, 24), swifts = new Flock(stage, S.swift, 26), egrets = new Flock(stage, S.egret, 20), flies = new Flock(stage, S.butterfly, 40), buds = new Flock(stage, B => S.lotus(B, 0), 30), blooms = new Flock(stage, B => S.lotus(B, 1), 30), flocks = [...goats, fish, swifts, egrets, flies, buds, blooms];
   const birds = [];
   // goats: on the ledges beside the falls, watching. They jump when you land.
   stage.along((s0, s1) => fallsIn(s0, s1).filter(f => !f.end && f.i && h2(f.i, 71) < .5).map(f => ({ ...f, id: f.i })), {
@@ -193,7 +193,7 @@ export default function (stage) {
   // salmon: the only ones that go up
   stage.along((s0, s1) => fallsIn(s0, s1).filter(f => !f.end && (f.bell === 3 || h2(f.i, 76) < .34)).map(f => ({ ...f, id: f.i })), {
     ahead: 150, behind: 60, make: f => f,
-    tick(f) { for (let i = 0; i < 5; i++) { const t = t01(.34, i, f.i + 80) * 1.7; if (t > 1) continue; const side = i % 2 ? 1 : -1, u = lerp(TONGUE + 1.6, f.half - .8, h2(i, f.i + 81)), q = lerp(5.5, -4.2, t), y = lerp(-f.drop, 0, t) + Math.sin(Math.PI * t) * 3.4 - .3, up = (f.drop + 3.4 * Math.PI * Math.cos(Math.PI * t)) / 9.7; fish.add(f.x + side * u, f.top + y, stage.z(f.s + q), Math.PI, 1.7, { pitch: Math.atan(up), roll: Math.sin(stage.time * 9 + i) * .35 }); if (t > .92 || t < .06) mist.add(f.x + side * u, f.top + (t > .5 ? .2 : -f.drop + .2), stage.z(f.s + q), .8, .5, i); } },
+    tick(f) { for (let i = 0; i < 8; i++) { const t = t01(.36, i, f.i + 80) * 1.5; if (t > 1) continue; const side = i % 2 ? 1 : -1, u = lerp(TONGUE + 1.6, f.half - .8, h2(i, f.i + 81)), q = lerp(5.5, -4.2, t), y = lerp(-f.drop, 0, t) + Math.sin(Math.PI * t) * 5.2 - .3, up = (f.drop + 5.2 * Math.PI * Math.cos(Math.PI * t)) / 9.7; fish.add(f.x + side * u, f.top + y, stage.z(f.s + q), Math.PI, 2.3, { pitch: Math.atan(up), roll: Math.sin(stage.time * 9 + i) * .35 }); if (t > .92 || t < .06) mist.add(f.x + side * u, f.top + (t > .5 ? .2 : -f.drop + .2), stage.z(f.s + q), .8, .5, i); } },
   });
   function wings(dt) {
     const t = stage.time, { pos } = stage, kind = poolAt(stage.s + 30).kind, want = kind === "C" || (next?.bell && next.s - stage.s < 160) ? 1 : 0; high += (want - high) * Math.min(1, dt * .5);
@@ -246,27 +246,28 @@ export default function (stage) {
   let night = 0, last = null; seed(77); const bank = stage.mesh(S.nightfall, { mat: far, shadow: false, mirror: false });
   function dusk(dt) {
     const q = stage.s - LIP, want = q > -260 ? Math.max(last ? .94 * Math.sin(last.got / last.n * 1.571) : 0, .6 * smooth(-150, 0, q), smooth(-14, 22, q)) : 0; night += (want - night) * Math.min(1, dt * 1.1); R.U.uNight.value = night;
-    bank.visible = q > -520; if (bank.visible) bank.position.set(falls.at(-1).x, falls.at(-1).top - lerp(150, 58, smooth(0, .9, night)), stage.z(LIP));
+    bank.visible = q > -520; if (bank.visible) bank.position.set(falls.at(-1).x, falls.at(-1).top - lerp(150, 58, smooth(0, .55, night)), stage.z(LIP));
     if (night > .001) { const out = smooth(6, 34, q); moon.dim = out; moon.lampOn = 1 - out; } else moon.dim = .3 * shyness;
   }
   stage.tweak = m => (night > .001 ? mixMood(m, NIGHT, night) : m);
 
   // ---- she fears heights. Before every edge she creeps close; much later she is the one who looks over first.
-  const v = new Vector3(), shot = {}; let shyness = 0;
-  stage.moonAt = out => {
+  const v = new Vector3(), shot = {}; let shyness = 0, lee = -1;
+  stage.moonAt = (out, dt) => {
+    if (stage.eye) { const c = (stage.eye.x - stage.pos.x) * stage.right.x + (stage.eye.z - stage.pos.z) * stage.right.z; lee += ((c > 0 ? -1 : 1) - lee) * Math.min(1, dt * 1.6); }      // she keeps to the side where she does not hide the rower
     const { pos, ahead, right } = stage, size = moon.size, t = stage.time, bob = Math.sin(t * 1.1) * .13 + Math.sin(t * .63 + 2) * .08, brave = smooth(9200, 12500, stage.metres), low = Math.max(sees, looking ? .5 : 0);
     if (stage.still > 3 || looking || stays > 0) { const y = stage.yaw ?? 0, l = lerp(2.9, 3.7, low); out.set(pos.x - Math.cos(y) * l, pos.y + lerp(2.1, 1.5, low) + bob * (1 - low * .6), pos.z + Math.sin(y) * l).addScaledVector(ahead, low * 1.6); return; }
     const turned = Math.abs((stage.yaw ?? 0) - stair.heading(stage.s + 13) - (shot.side ?? .23)), near = Math.max(dive, leap ? 1 : 0, smooth(.12, .4, turned)), shy = near * (1 - brave), bold = near * brave, back = 5.7 + size, tremble = shy * .05, joy = hit > .5 ? Math.exp(-landed * .9) * hit : 0; shyness = shy; moon.bright += night * .8 + joy * 1.1;
-    out.copy(pos).addScaledVector(ahead, -back + shy * (back - 1.3) + bold * (back + 5.6)).addScaledVector(right, (Math.sin(t * .37) * .45 - .5) * (1 - near) - shy * 1.55 - bold * .4);
-    out.y = pos.y + lerp(1.75 + size * .4, lerp(2.5, 2.9, brave), near) + bob * (1 - shy); out.x += Math.sin(t * 31) * tremble; out.y += Math.sin(t * 37) * tremble;
+    out.copy(pos).addScaledVector(ahead, -back + shy * (back - 1.3) + bold * (back + 5.6)).addScaledVector(right, (Math.sin(t * .37) * .35 + .7 * lee) * (1 - near) - shy * 1.55 - bold * .4);
+    out.y = pos.y + (Math.abs(lee) - 1) * 1.3 * (1 - near) + lerp(1.75 + size * .4, lerp(2.5, 2.9, brave), near) + bob * (1 - shy); out.x += Math.sin(t * 31) * tremble; out.y += Math.sin(t * 37) * tremble;
     if (there && linger > .01) out.lerp(v.copy(there.v), linger * .8);
     if (landed < 3 && joy > .05) out.y += Math.abs(Math.sin(landed * 3.4)) * 1.5 * joy;      // that was not so bad
-    out.y = Math.max(out.y, stair.sheetY(out.x, stage.s - (out.z - pos.z)) + size + .5);
+    out.y = Math.max(out.y, stair.sheetY(out.x, stage.s - (out.z - pos.z)) + size + .3);
   };
 
   // ---- the camera rises before an edge to look down the stair, and turns round to see the boat come over the fall
   stage.shot = () => {
-    const f = next, grand = f && f.great ? 1 : 0, here = poolAt(stage.s), k = dive * (1 - swing) * (stage.calm ? .5 : 1), foot = here.kind === "C" ? 11 : here.kind === "K" ? 12 : 14.5, base = .23 + .09 * Math.sin(stage.s / 380 + 1.2), tilt = clamp(stage.pitch * .6, -.3, .3), cave = here.cave ? smooth(here.cave.s0 - 20, here.cave.s0 + 6, stage.s) * smooth(here.cave.s1 + 22, here.cave.s1 + 6, stage.s) : 0, peer = Math.max(sees, looking ? .4 : 0), up = f?.bell && !f.end ? smooth(190, 130, f.s - stage.s) * (1 - k) * (f.s > stage.s ? 1 : 0) * (1 - swing) : 0;
+    const f = next, grand = f && f.great ? 1 : 0, here = poolAt(stage.s), k = dive * (1 - swing) * (stage.calm ? .5 : 1), foot = here.kind === "C" ? 10 : here.kind === "K" ? 12 : 14.5, base = .23 + .09 * Math.sin(stage.s / 380 + 1.2), tilt = clamp(stage.pitch * .6, -.3, .3), cave = here.cave ? smooth(here.cave.s0 - 20, here.cave.s0 + 6, stage.s) * smooth(here.cave.s1 + 22, here.cave.s1 + 6, stage.s) : 0, peer = Math.max(sees, looking ? .4 : 0), up = f?.bell && !f.end ? smooth(190, 130, f.s - stage.s) * (1 - k) * (f.s > stage.s ? 1 : 0) * (1 - swing) : 0;
     const past = f ? smooth(-9, 3, stage.s - f.s) : 0;
     shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(8.2, lerp(13.5, 8, past), grand), k), 4.6, swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(15, lerp(20, 12.5, past), grand), k), foot, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.25, -.31, grand), k) - k * tilt * .6, -.20 - tilt, swing) - peer * .12 + up * .085;
     shot.fov = lerp(45, 51, Math.max(k, swing, up)); shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * 2.35, swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
@@ -277,7 +278,8 @@ export default function (stage) {
     tick(dt) {
       now = dt; edge(dt); const f = next, y = stage.w.waterY(stage.s), cam = R.camera.position; const here = poolAt(stage.s); if (here.open && here.open !== valleySide && stage.s - here.s0 > 60) valleySide = here.open;
       for (const m of valley) { m.position.set(cam.x, y, cam.z); m.scale.x = -valleySide; }
-      open += ((parted ? parted.got / parted.n : 0) - open) * Math.min(1, dt * .9); R.U.uOpen.value = open;
+      const cave = parted && pools[parted.pool].cave;      // it draws back beside you, never far ahead: until then you row behind closed water
+      open += ((parted ? Math.min(parted.got / parted.n, clamp((stage.s + 24 - cave.s0) / (cave.s1 - cave.s0))) : 0) - open) * Math.min(1, dt * 1.6); R.U.uOpen.value = open;
       dusk(dt); echoes(dt); sprays(f); bow(f); wings(dt); lotus(dt); rope(dt); mirror(dt);
       stage.sound?.near?.("waterfall", loud); loud = 0; const hum = here.kind === "L" || here.mark === "%" ? smooth(8000, 8400, stage.metres) * (1 - dive) * .7 : 0; if (Math.abs(hum - humming) > .02) stage.hum?.(humming = hum);
       for (const q of flocks) { q.done(); q.clear(); } mist.done(); mist.clear(); spray.done(); spray.clear();

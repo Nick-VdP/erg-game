@@ -87,7 +87,7 @@ export function nave(B, x0, x1, y0, top, z, glow) {
 export function rootArch(B, a, b, top, thick, glow) {
   const N = 9, w = rr(-3, 3), lump = rr(-1, 1), P = t => { const u = t * 2 - 1, y = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.7)), .62) * top; return [lerp(a[0], b[0], .5 + u * .5 * (.80 + .20 * Math.abs(u))), Math.max(-1.2, y - (y < .1 ? 1.2 : 0)), lerp(a[2], b[2], t) + Math.sin(t * Math.PI) * w + Math.sin(t * 9 + lump) * .35]; };
   B.tube(Array.from({ length: N + 1 }, (_, i) => P(i / N)), Array.from({ length: N + 1 }, (_, i) => thick * (1.12 - .5 * Math.sin(i / N * Math.PI)) * rr(.9, 1.1)), 6, (p, n) => n[1] > .3 && p[1] > 1.5 ? pick(C.moss) : mix3(C.bark[2], C.bark[1], noise(p[0] * .4, p[1] * .3)), [0, 0]);
-  for (let i = 0; i < 7; i++) { const q = P(rr(.12, .88)); if (i < 4) strand(B, add(q, [0, -thick * .5, 0]), rr(1, 3.4), pick(C.moss), i % 2 ? glow : null, .35); else bud(B, add(q, [rr(-.3, .3), thick * .45, rr(-.3, .3)]), rr(.14, .24), glow, [2.6, 0, 0], .8); }
+  for (let i = 0; i < 7; i++) { const q = P(rr(.12, .88)), l = Math.min(rr(1, 3.4), q[1] - thick - 6); if (i < 4) l > .5 && strand(B, add(q, [0, -thick * .5, 0]), l, pick(C.moss), i % 2 ? glow : null, .35); else bud(B, add(q, [rr(-.3, .3), thick * .45, rr(-.3, .3)]), rr(.14, .24), glow, [2.6, 0, 0], .8); }
   return P;
 }
 /** A tree that stands on its own roots with the channel running through under it. half: how far the feet stand to the left and to the right of the boat's line. */
@@ -136,11 +136,11 @@ export function lotus(B, p, r, col) {
   if (col) for (let g = 0; g < 2; g++) for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + g * .5, q = r * (g ? .34 : .56), u = [Math.cos(a), 0, Math.sin(a)], v = [-u[2] * q * .30, 0, u[0] * q * .30], c = add(p, [0, .05, 0]), m = add(c, [u[0] * q * .6, q * (g ? .55 : .3), u[2] * q * .6]), t = add(c, [u[0] * q, q * (g ? 1.15 : .62), u[2] * q]); for (const s of [-1, 1]) B.tri(c, add(m, mul(v, s)), t, g ? mix3(col, C.cream, .4) : col, [g ? 2.6 : 1.7, 0, 0]); }
 }
 /** A flower as tall as a house lamp, bowed over with a glowing bell. */
-export function bellflower(B, p, h, col, side = 1) {
+export function bellflower(B, p, h, col, side = 1, m = 1.7) {
   const a = rr(-.6, .6) + (side > 0 ? 0 : Math.PI), d = [Math.cos(a), 0, Math.sin(a)], P = t => add(p, [d[0] * h * .42 * t * t, h * (t - .22 * t ** 4), d[2] * h * .42 * t * t]);
   B.sway = q => .25 * clamp((q[1] - p[1]) / h) ** 2;
   B.tube([P(0), P(.35), P(.7), P(.9), P(1)], [.09, .07, .055, .045, .03].map(x => x * h * .22 + .02), 4, C.moss[2], [0, 0]);
-  const c = P(1), r = h * .13, ring = (y, q, j = 0) => round(6, (u, k) => add(c, [Math.cos(u) * q, y * r + (k % 2 ? j : -j) * r, Math.sin(u) * q])); B.loft([ring(.1, r * .25), ring(-.6, r * .75), ring(-1.5, r * .85), ring(-2.2, r * 1.35, .22)], [mul(col, .8), col, mix3(col, C.cream, .22)], [1, 0], [1.7, 0, 0]);
+  const c = P(1), r = h * .13, ring = (y, q, j = 0) => round(6, (u, k) => add(c, [Math.cos(u) * q, y * r + (k % 2 ? j : -j) * r, Math.sin(u) * q])); B.loft([ring(.1, r * .25), ring(-.6, r * .75), ring(-1.5, r * .85), ring(-2.2, r * 1.35, .22)], [mul(col, .8), col, mix3(col, C.cream, .22)], [1, 0], [m, 0, 0]);
   for (const t of [.2, .4]) { const q = P(t), u = R() * 6.28, l = h * .26; B.tri(q, add(q, [Math.cos(u) * l * .6, l * .55, Math.sin(u) * l * .6 + .15]), add(q, [Math.cos(u) * l, l * .25, Math.sin(u) * l]), C.moss[0]); B.tri(q, add(q, [Math.cos(u) * l * .6, l * .55, Math.sin(u) * l * .6 - .15]), add(q, [Math.cos(u) * l, l * .25, Math.sin(u) * l]), C.moss[1]); }
   still(B);
 }
@@ -318,7 +318,8 @@ export function blossom(B) { for (let k = 0; k < 5; k++) { const a = k / 5 * 6.2
 
 // ---- the big one. Looks along +z, feet under water, shoulders about twelve units up. Parts turn around their own origin.
 const FUR = list(["#5a4a6b", "#6a5678", "#483d5e"]), fur = (p, n) => mix3(FUR[2], n[1] > .3 ? FUR[1] : FUR[0], clamp(noise(p[2] * .5, p[1] * .4) + .2));
-export const STAG = { hip: [1.25, 11.2, 3.5], thigh: 6.0, shin: 7.6, neck: [0, 12.7, 4.0] };
+export const STAG = { hip: [1.25, 11.2, 3.5], thigh: 6.0, shin: 7.6, neck: [0, 12.7, 4.0], head: [0, 6.0, 2.2] };
+const onHead = p => sub(p, STAG.head);
 export const stag = {
   body(B) {
     const ring = (z, y, rx, ry) => round(10, a => [Math.cos(a) * rx, y + Math.sin(a) * ry, z]); B.jit = .06;
@@ -331,14 +332,17 @@ export const stag = {
     const at = (y, z, rx, ry) => round(8, a => [Math.cos(a) * rx, y + Math.sin(a) * ry * .55, z + Math.sin(a) * -ry * .8]); B.jit = .06;
     B.loft([at(-.9, -.4, 1.35, 2.1), at(1.6, .7, 1.05, 1.55), at(4.0, 1.7, .82, 1.15), at(5.8, 2.3, .74, .95)], (p, n) => n[2] > .5 ? C.pale[1] : fur(p, n), [1, 1]);
     for (let i = 0; i < 8; i++) strand(B, [rr(-.7, .7), rr(1.2, 4.4), rr(2.0, 2.8)], rr(1.2, 2.6), C.pale[1], null, .3);      // a beard of moss
+  },
+  head(B) {
+    B.tf = onHead; B.jit = .06;
     const h = (z, y, rx, ry) => round(8, a => [Math.cos(a) * rx, y + Math.sin(a) * ry, z]); B.loft([h(1.3, 6.2, .55, .6), h(2.3, 6.4, .84, .95), h(3.7, 6.0, .70, .78), h(5.2, 5.4, .46, .50), h(5.9, 5.2, .36, .34)], (p, n) => p[2] > 5.1 ? C.dark : n[1] < -.5 ? C.pale[1] : fur(p, n), [1, 1]);
     for (const s of [-1, 1]) {
       B.tri([s * .7, 6.9, 1.9], [s * 2.3, 7.5, 1.4], [s * .8, 6.5, 2.5], FUR[1]); B.tri([s * .7, 6.9, 1.9], [s * 2.3, 7.5, 1.4], [s * .9, 7.2, 1.3], FUR[0]);
       for (const [path, r] of antler(s)) B.tube(path, r, 5, (p, n) => n[1] > .5 && R() < .3 ? C.moss[1] : mix3(C.pale[1], C.pale[2], clamp((p[1] - 7) / 8)), [0, 1], [.12, 0, .2]);
     }
   },
-  eyes(B) { for (const s of [-1, 1]) B.ico([s * .74, 6.55, 3.2], [.12, .22, .26], 1, 0, C.cream, [5, 0, .8]); },
-  lights(B) { for (const s of [-1, 1]) for (const [path] of antler(s)) { const t = path.at(-1); bud(B, t, .30, C.cream, [5, 0, .8], 1.5); for (let i = 0; i < 2; i++) bud(B, add(mix3(path.at(-2), t, .3 + i * .4), [rr(-.3, .3), -.3, rr(-.3, .3)]), .15, C.mint, [4.5, 0, .8], 1.8); } },
+  eyes(B) { B.tf = onHead; for (const s of [-1, 1]) B.ico([s * .74, 6.55, 3.2], [.12, .22, .26], 1, 0, C.cream, [5, 0, .8]); },
+  lights(B) { B.tf = onHead; for (const s of [-1, 1]) for (const [path] of antler(s)) { const t = path.at(-1); bud(B, t, .22, C.cream, [5, 0, .8], 1.5); for (let i = 0; i < 2; i++) bud(B, add(mix3(path.at(-2), t, .3 + i * .4), [rr(-.3, .3), -.3, rr(-.3, .3)]), .12, C.mint, [4.5, 0, .8], 1.8); } },
   thigh(B) { B.jit = .06; B.loft([[.1, .5, 1.1], [-1.4, .72, 1.15], [-3.8, .46, .66], [-6.0, .30, .38]].map(([y, rx, rz]) => round(7, a => [Math.cos(a) * rx, y, Math.sin(a) * rz])), fur, [1, 1]); },
   shin(B) { B.jit = .06; B.loft([[.2, .34, .42], [-1, .25, .30], [-5.6, .22, .26], [-7.6, .34, .42]].map(([y, rx, rz]) => round(6, a => [Math.cos(a) * rx, y, Math.sin(a) * rz])), (p, n) => (p[1] < -4.5 ? C.dark : fur(p, n)), [1, 1]); },
 };

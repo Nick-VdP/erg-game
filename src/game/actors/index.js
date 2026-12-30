@@ -4,4 +4,6 @@ import deep from "./deep.js";
 import wood from "./wood.js";
 import city from "./city.js";
 import stair from "./stair.js";
-export const ACTORS = { river, stair, deep, wood, city };
+import white from "./white.js";
+import storm from "./storm.js";
+export const ACTORS = { river, stair, deep, wood, city, white, storm };

@@ -12,7 +12,7 @@ const H = l => l.map(hex);
 export const C = {
   wall: H(["#d8694f", "#dca048", "#c95f74", "#3f8f93", "#5a68b0", "#7fb08a", "#ead2a6", "#8a5490", "#b0563f", "#5f93b8"]), brick: H(["#9c5342", "#85463c", "#a9634a", "#7a4348"]), noble: H(["#ecd3b0", "#dba995", "#c9b7c9", "#e3bd84", "#a9b7c9"]),
   roof: H(["#8f3f3a", "#5b4270", "#2f5670", "#454a74", "#a3553c"]), trim: hex("#f6e4c4"), dark: hex("#2b2338"), wood: H(["#8a5a40", "#6d4632", "#a9744a"]), stone: H(["#8f8896", "#9d95a0", "#7f7a8c"]), pave: H(["#8d8492", "#a0949c", "#7d788a", "#958a90"]), iron: hex("#2d2f40"),
-  lamp: H(["#ff9f3c", "#ff8c2a", "#ffb250", "#ffa544"]), paper: H(["#ff5a2c", "#ff8a26", "#ffb23a", "#ff4658", "#ffd9a0"]), glass: H(["#28d6c0", "#ff5f8a", "#ffb02e", "#7a7bff", "#8fe05a", "#ff7440"]), cloth: H(["#f2ead9", "#e86a55", "#f0bd58", "#6fb0c4", "#e9a3b4", "#7d8fd0"]), leaf: H(["#3f7f58", "#4f955a", "#356b52", "#6aa65c"]), bloom: H(["#ff8fa8", "#ffc2cc", "#ffd76a", "#ff6a5a", "#e8a3ff"]), moon: hex("#ffe9bf"), gold: hex("#e9b64a"),
+  lamp: H(["#ff9434", "#ff8226", "#ffaa48", "#ff9b3a"]), paper: H(["#ff5a2c", "#ff8a26", "#ffb23a", "#ff4658", "#ffd9a0"]), glass: H(["#28d6c0", "#ff5f8a", "#ffb02e", "#7a7bff", "#8fe05a", "#ff7440"]), cloth: H(["#f2ead9", "#e86a55", "#f0bd58", "#6fb0c4", "#e9a3b4", "#7d8fd0"]), leaf: H(["#3f7f58", "#4f955a", "#356b52", "#6aa65c"]), bloom: H(["#ff8fa8", "#ffc2cc", "#ffd76a", "#ff6a5a", "#e8a3ff"]), moon: hex("#ffe9bf"), gold: hex("#e9b64a"),
 };
 
 // ---- tools
@@ -106,7 +106,7 @@ export function house(B, o) {
     const u = o.turret * (a - .3), top = eave + rr(1.5, 3), hat = rr(3.4, 5), c = [u, 0, .5]; B.loft([ringAt(8, .3, y + fh * .8, c[0], c[2]), ringAt(8, 1.35, y + fh * 1.25, c[0], c[2]), ringAt(8, 1.35, top, c[0], c[2])], () => mix3(wall, trim, .1 + .1 * R()), [0, 0]); turned(B, c, [[1.75, top], [.9, top + hat * .4], [.04, top + hat]], 8, roof, [1, 0]); turned(B, c, [[1.42, top - .3], [1.42, top]], 8, trim);
     for (let yy = y + fh * 1.6; yy < top - 1.2; yy += fh * .9) for (let k = 4; k < 8; k++) { const e = (k + 1) / 8 * 6.283, q = (d, v) => [c[0] + Math.cos(e) * 1.27 - Math.sin(e) * d, yy + v, c[2] + Math.sin(e) * 1.27 + Math.cos(e) * d]; if (R() < .75) shine(B, wake + (1 - wake) * R() * .9, () => B.quad(q(-.24, 0), q(.24, 0), q(.24, 1.3), q(-.24, 1.3), pick(glow), [1.6, 0, .3])); }
   }
-  if (detail > 1 && o.ivy) for (let i = 0; i < 26; i++) { const k = R(), yy = y + .3 + k * k * h * .85, u = o.ivy * (a - .1 - (1 - k) * R() * 2.2), q = at(Math.min(floors - 1, Math.floor((yy - y) / fh)), u, yy, -.08), z = rr(.16, .34); B.tri(add(q, [-z, 0, 0]), add(q, [z, rr(-.1, .1), -.04]), add(q, [rr(-.1, .1), z * 1.3, -.1]), pick(C.leaf)); }
+  if (detail > 1 && o.ivy) for (let i = 0; i < 70; i++) { const k = R(), yy = y + .2 + k * k * h * .8, u = o.ivy * (a - .1 - (1 - k) * R() * 2.4), q = at(Math.min(floors - 1, Math.floor((yy - y) / fh)), u, yy, -.09), z = rr(.12, .23), e = R() * 6.283, p = (g, d) => add(q, [Math.cos(e + g) * z * d, Math.sin(e + g) * z * d, -.05 * R()]); B.tri(p(0, 1.3), p(2.2, .8), p(4.1, .8), pick(C.leaf)); }
   if (detail > 1 && o.beams) for (let f = 1; f < floors; f++) { const y0 = y + f * fh; for (const s of [-1, 1]) { const u = s * (a - .12); B.quad(at(f, u - .12, y0, -.04), at(f, u + .12, y0, -.04), at(f, u + .12, y0 + fh, -.04), at(f, u - .12, y0 + fh, -.04), C.wood[1]); } }
   // the roof
   const F = floors - 1, over = .32, dd = d + jet * F, line = (u, yy, v) => at(F, u, yy, v), dk = mul(roof, .7);
@@ -132,12 +132,12 @@ function ground(B, o, at, pane, a) {
   rect(door - .72, door + .72, y, y + 2.75, -.04, trim); rect(door - .56, door + .56, y, y + 2.15, -.08, mix3(c, C.dark, .35)); shine(B, wake + .5 * R(), () => rect(door - .56, door + .56, y + 2.22, y + 2.62, -.08, pick(C.lamp), [1.6, 0, .3])); slab(B, Q(door, 0)[0] - .85, Q(door, 0)[0] + .85, y, y + .16, -.6, 0, C.stone[0]);
   if (o.shop) {
     const u0 = -a + .4, u1 = door - .95, awn = o.awning || pick(C.wall), n = Math.max(3, Math.round((u1 - u0) / .75));
-    rect(u0 - .12, u1 + .12, y + .5, y + 2.65, -.04, C.wood[1]); shine(B, wake + .35 * R(), () => rect(u0, u1, y + .62, y + 2.5, -.08, pick(C.lamp), [1.9, 0, .3]));
+    rect(u0 - .12, u1 + .12, y + .5, y + 2.65, -.04, C.wood[1]); shine(B, wake + .35 * R(), () => rect(u0, u1, y + .62, y + 2.5, -.08, pick(C.lamp), [1.35, 0, .3]));
     for (let i = 1; i < 4; i++) { const u = lerp(u0, u1, i / 4); rect(u - .04, u + .04, y + .62, y + 2.5, -.1, C.wood[1]); }
     for (let i = 0; i < 6; i++) { const u = lerp(u0 + .3, u1 - .3, i / 5), q = Q(u, y + .85, -.16); B.ico(q, [.17, .2, .12], 0, .1, pick(C.wall)); }      // what is for sale, dark against the light
     for (let i = 0; i < n; i++) { const p = lerp(u0 - .2, u1 + .2, i / n), q = lerp(u0 - .2, u1 + .2, (i + 1) / n), k = i % 2 ? C.trim : awn; B.quad(Q(p, y + 3.05, -.05), Q(q, y + 3.05, -.05), Q(q, y + 2.55, -1.35), Q(p, y + 2.55, -1.35), k); B.tri(Q(p, y + 2.55, -1.35), Q(q, y + 2.55, -1.35), Q((p + q) / 2, y + 2.25, -1.36), k); }
     if (o.sign) { const q = Q(door + .95, y + 3.3, -1.0); B.tube([Q(door + .95, y + 3.55, 0), Q(door + .95, y + 3.55, -1.35)], .045, 3, C.iron, [0, 0]); within(B, set(q[0], q[1], q[2], 1.571), () => (o.sign > 1 ? lantern(B, [0, 0, 0], .42, 3, C.moon, wake + .3, 0, 1.4) : (B.box([0, -.45, 0], [.95, .7, .07], pick(C.wall)), B.ico([0, -.45, -.06], [.2, .2, .06], 0, 0, C.gold)))); }
-    warm(B, Q((u0 + u1) / 2, y + 1.7, -1.3), 2.1);
+    warm(B, Q((u0 + u1) / 2, y + 1.7, -1.3), 1.5);
   } else {
     const n = Math.round(w / 2.6); for (let i = 0; i < n; i++) { const u = lerp(-a, a, (i + .5) / n); if (Math.abs(u - door) > 1.4) pane(0, u, y + 1.0, .95, 1.35, 0); }
     const s = door > 0 ? -1 : 1, q = Q(door + s * 1.0, y + 2.5, -.42); B.tube([Q(door + s, y + 2.75, 0), Q(door + s, y + 2.75, -.42)], .04, 3, C.iron, [0, 0]); lantern(B, [q[0], q[1] + .2, q[2]], .2, 1, pick(C.lamp), wake + R() * .4, .1, 2.6); warm(B, [q[0], q[1] - .1, q[2] - .25], 1.3);
@@ -156,7 +156,7 @@ export function stall(B, p, turn, col) {
     B.box([0, .55, 0], [2.7, .8, 1.2], C.wood[2]); for (const x of [-1.4, 1.4]) for (const z of [-.7, .7]) B.tube([[x, 0, z], [x, z < 0 ? 2.35 : 2.8, z]], .05, 4, C.wood[1], [0, 0]);
     for (let i = 0; i < 6; i++) { const a = -1.6 + i * .533, b = a + .533, k = i % 2 ? C.trim : col; B.quad([a, 2.85, .9], [b, 2.85, .9], [b, 2.3, -1.15], [a, 2.3, -1.15], k); B.tri([a, 2.3, -1.15], [b, 2.3, -1.15], [(a + b) / 2, 2.0, -1.17], k); }
     for (let i = 0; i < 3; i++) { const x = -.9 + i * .9, k = pick([...C.wall, ...C.bloom]); for (let j = 0; j < 5; j++) B.ico([x + rr(-.28, .28), 1.05 + (j > 3 ? .2 : 0), rr(-.4, .3)], .17, 0, .08, k); }
-    for (const x of [-1.05, 0, 1.05]) lantern(B, [x, 2.4, -1.0], .23, pick([0, 1, 3]), pick(C.paper), R() * .5, .15, 2.4); warm(B, [0, 1.75, -.4], 1.5);
+    for (const x of [-1.05, 0, 1.05]) lantern(B, [x, 2.4, -1.0], .23, pick([0, 1, 3]), pick(C.paper), R() * .5, .15, 2.4); warm(B, [0, 1.75, -.4], 1.1);
   });
 }
 export const crates = (B, p) => { for (let i = 0; i < 3; i++) B.box(add(p, [rr(-.7, .7), .35 + (i === 2 ? .62 : 0), rr(-.5, .5)]), [.7, .66, .7], pick(C.wood), R()); B.ico(add(p, [rr(-1, 1), .4, .7]), [.38, .5, .38], 1, .03, C.wood[0]); };

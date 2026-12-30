@@ -66,7 +66,8 @@ export class Moon {
     this.rope = new Rope(R); this.pos = V(); this.vel = V(); this.want = V(); this.stern = V(); this.scale = V();
     this.where = "tow"; this.present = 1; this.shown = 1; this.full = .1; this.bright = 1; this.brightNow = 1; this.dim = 0; this.pulse = -1; this.time = 0; this.set = false; this.ropeOn = true; this.strands = []; this.spin = 0; this.lampOn = 1;
   }
-  get size() { return .40 + .55 * this.full; }
+  /** grow: a world may have her larger, where she is strong. */
+  get size() { return (.40 + .55 * this.full) * (this.grow ?? 1); }
   pull() { this.pulse = 0; }
   jump() { this.set = false; }
   /** b: where the boat is and which way it goes. mood: the light now, for how much she lights around her. */

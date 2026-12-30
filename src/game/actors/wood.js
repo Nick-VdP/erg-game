@@ -91,7 +91,7 @@ export default function (stage) {
   function breathe(dt) {
     const a = AIR[kindAt(stage.s + 30)], e = Math.min(1, dt * .5); for (let i = 0; i < 4; i++) amounts[i] += (a[i] - amounts[i]) * e;
     sync += ((asked?.kind === "flies" ? .35 + .65 * done("flies") : 0) - sync) * Math.min(1, dt * 1.5);
-    sky.uVeil.value.set(amounts[0] * lerp(.55, 1.05, k), amounts[1] * lerp(.35, 1.1, k), 0, 0); sky.uAir.value.set(amounts[2] + (asked?.kind === "caps" || asked?.kind === "spores" ? 1.5 : 0), amounts[3], sync, flash);
+    sky.uVeil.value.set(amounts[0] * lerp(.55, 1.05, k) * (1 - .8 * inside(stage.s)), amounts[1] * lerp(.35, 1.1, k), 0, 0); sky.uAir.value.set(amounts[2] + (asked?.kind === "caps" || asked?.kind === "spores" ? 1.5 : 0), amounts[3], sync, flash);
   }
   /** Bright specks that sink slowly, from somewhere ahead. */
   function dust(n, colours, high, wide = 26) { for (let i = 0; i < n; i++) { const s = stage.s + 8 + Math.random() * 60, x = wood.centre(s) + (Math.random() - .5) * 2 * wide; stage.drop(x, 1 + Math.random() * high, stage.z(s), (Math.random() - .5) * 1.4, .3 + Math.random() * .8, (Math.random() - .5) * 1.4, .06 + Math.random() * .09, colours[i % colours.length], 2.5 + Math.random() * 2.5, 3, .35); } }
@@ -162,7 +162,8 @@ export default function (stage) {
     drop(t) { stage.remove(t.body); stage.remove(t.f); },
     tick(t, p, d, dt) {
       const z = stage.z(p.s); t.body.position.set(p.x, 0, z); t.f.position.set(p.x, 0, z);
-      let want = d < (p.i === 15 ? 12 : p.i === 1 ? 46 : 108) ? 1 : 0; if (p.i === 1) want = Math.max(want, t.given || 0);      // early enough to see it fill, high as it is if (p.i === 15) want = Math.max(want, city > .99 ? 1 : 0);
+      // early enough to see it fill, high as it is
+      let want = d < (p.i === 15 ? 12 : p.i === 1 ? 46 : 108) ? 1 : 0; if (p.i === 1) want = Math.max(want, t.given || 0); if (p.i === 15) want = Math.max(want, city);
       if (want > t.on) { if (t.on === 0) { stage.event("lit", p.i); carry(p.i === 1 ? 0 : 12, p.x - p.side * 3, 19, p.s, 7); } t.on = Math.min(want, t.on + dt * .24); petals(t, t.on); }
       if (t.on < 1) halos.add(p.x - p.side * 2, 27, z, 2.6 + .4 * Math.sin(stage.time * 1.4), [.75, .9, 1], .42 * (1 - t.on));      // one bud at the top that never went out: something to steer by
       if (t.on > 0) { halos.add(p.x - p.side * 4, 21, z, 21, t.c, .16 * t.on); if (Math.random() < dt * 5 * t.on && d < 90) stage.drop(p.x - p.side * 4 + (Math.random() - .5) * 18, 12 + Math.random() * 10, z + (Math.random() - .5) * 14, (Math.random() - .5), -.3, (Math.random() - .5), .07, t.c, 6, 2.5, .22); }
@@ -180,23 +181,23 @@ export default function (stage) {
   function toll() { if (!belfry) return; const { m, c } = belfry; m.userData.a = .55; for (let i = 0; i < 3; i++) rings.add(c.x, c.s, 78 - i * 12, 4.2, GOLD, .9 - i * .25, i * .32); stage.event("rang"); }
 
   // ---- the big one. For a long time only a shape between the trees, and then not frightening at all.
-  let big = null; const mind = { x: 0, s: -1e6, yaw: 0, down: 0, lit: 0, step: 0, look: 0, scene: null };
+  let big = null; const mind = { x: 0, s: -1e6, yaw: 0, down: 0, nod: 0, lit: 0, step: 0, scene: null };
   function build() {
     seed(44); const g = new Group(), part = (f, parent, at) => { const m = stage.mesh(f, { jit: .05, shadow: false }); if (parent) { const j = new Group(); j.position.set(...at); j.add(m); parent.add(j); return j; } g.add(m); return m; };
-    part(W.stag.body); const neck = part(W.stag.neck, g, W.STAG.neck), glowing = [W.stag.eyes, W.stag.lights].map(f => { const m = stage.mesh(f, { jit: 0, shadow: false }); neck.add(m); return m; });
+    part(W.stag.body); const neck = part(W.stag.neck, g, W.STAG.neck), head = part(W.stag.head, neck, W.STAG.head), glowing = [W.stag.eyes, W.stag.lights].map(f => { const m = stage.mesh(f, { jit: 0, shadow: false }); head.add(m); return m; });
     const legs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => { const hip = part(W.stag.thigh, g, [W.STAG.hip[0] * x, W.STAG.hip[1], z > 0 ? W.STAG.hip[2] : -3.9]), knee = part(W.stag.shin, hip, [0, -W.STAG.thigh, 0]); return { hip, knee, front: z > 0, at: x * z > 0 ? 0 : Math.PI }; });
-    R.world.add(g); big = { g, neck, legs, eyes: glowing[0], lights: glowing[1] };
+    R.world.add(g); big = { g, neck, head, legs, eyes: glowing[0], lights: glowing[1] };
   }
   function unbuild() { big.g.traverse(m => m.isMesh && m.geometry.dispose()); big.g.removeFromParent(); big = null; }
   const c0 = s => wood.centre(s), L = Math.PI / 2;
-  // where it is meant to be: from (boat s), to, start [x, s], and now(d) => [x, s, yaw, head down 0 to 1, lights 0 to 1, how fast it walks]
+  // where it is meant to be: from (boat s), to, start [x, s], and now(d) => [x, s, yaw, head down 0 to 1, lights 0 to 1, how fast it walks, how far the head is lifted against the neck]
   const SCENES = [
     { from: CROSSES - 330, to: CROSSES + 60, start: [c0(CROSSES) + 74, CROSSES], now: s => (s < CROSSES - 176 ? [c0(CROSSES) + 74, CROSSES, -L, .1, 0, 6] : [c0(CROSSES) - 84, CROSSES, -L, .1, 0, 10]) },
     { from: WATCHES - 260, to: WATCHES + 70, start: [c0(WATCHES) - 21, WATCHES], now: s => (s < WATCHES - 34 ? [c0(WATCHES) - 21, WATCHES, .9, .22, 0, 3] : [c0(WATCHES) - 62, WATCHES + 3, -1.7, .1, 0, 6]) },
     { from: LIFT - 330, to: LIFT + 90, start: [c0(LIFT) + 74, LIFT], now: s => { const n = Math.max(done("lift"), lifted, smooth(150, 60, LIFT - s)); return [c0(LIFT) + lerp(74, 29.5, smooth(0, .4, n)), LIFT, -L, raise > .02 || n > .35 ? lerp(1, .52, raise) : .2, 0, 8]; } },
-    { from: DRINKS - 330, to: DRINKS + 90, start: [c0(DRINKS) + 44, DRINKS], now: s => [c0(DRINKS) + (s > DRINKS - 195 ? 19 : 44), DRINKS, -L, asked?.kind === "drink" || drank > 0 ? 1.12 : .15, drank > 0 ? 1 : 0, 6] },
+    { from: DRINKS - 330, to: DRINKS + 90, start: [c0(DRINKS) + 44, DRINKS], now: s => [c0(DRINKS) + (s > DRINKS - 195 ? 21 : 44), DRINKS, -L, asked?.kind === "drink" || (drank > 0 && s < DRINKS - 24) ? 1.28 : .15, drank > 0 ? 1 : 0, 6, 1.35] },
     { from: WALKS - 200, to: GATE + 130, start: [c0(WALKS) + 58, WALKS + 40], now: s => (s < WALKS - 30 ? [c0(WALKS) + 58, WALKS + 40, -L, .1, .4, 5] : s < GATE - 34 ? [wood.centre(s + 25) + 19, s + 25, Math.PI + wood.heading(s + 25), .12, .4 + .6 * Math.max(done("walk"), walked), 13] : [c0(GATE) + 66, GATE + 30, 2.2, .1, 1, 8]) },
-    { from: PARTS - 330, to: PARTS + 110, start: [c0(PARTS) - 22, PARTS], now: s => [c0(PARTS) - 22, PARTS, L + clamp((s - PARTS) * .012, -.6, .6), smooth(66, 26, PARTS - s) * .85, 1, 3] },
+    { from: PARTS - 330, to: PARTS + 110, start: [c0(PARTS) - 22, PARTS], now: s => [c0(PARTS) - 22, PARTS, L + clamp((s - PARTS) * .012, -.6, .6), smooth(66, 26, PARTS - s) * .85, 1, 3, .55] },
   ];
   let raise = 0, lifted = 0, drank = 0, walked = 0;
   const near = a => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
@@ -204,14 +205,15 @@ export default function (stage) {
     const s = stage.s, scene = SCENES.find(x => s > x.from && s < x.to);
     if (scene !== mind.scene) { mind.scene = scene; if (scene) { if (!big) build(); [mind.x, mind.s] = scene.start; const n = scene.now(s); mind.yaw = n[2]; mind.lit = n[4]; mind.down = n[3]; } else if (big) unbuild(); }
     if (!scene) return;
-    const [x, at, yaw, down, lit, pace] = scene.now(s), dx = x - mind.x, ds = at - mind.s, l = Math.hypot(dx, ds), go = Math.min(l, pace * dt), t = stage.time;
+    const [x, at, yaw, down, lit, pace, lift = 0] = scene.now(s), dx = x - mind.x, ds = at - mind.s, l = Math.hypot(dx, ds), go = Math.min(l, pace * dt), t = stage.time;
     if (l > .01) { mind.x += dx / l * go; mind.s += ds / l * go; } mind.step += go * .42; const moving = clamp(go / dt / 5);
-    const face = l > 1.5 && moving > .3 ? Math.atan2(dx, -ds) : yaw; mind.yaw += near(face - mind.yaw) * Math.min(1, dt * 1.4); mind.down += (down - mind.down) * Math.min(1, dt * .9); mind.lit += (lit - mind.lit) * Math.min(1, dt * .7);
-    const { g, neck, legs, eyes: e, lights } = big, z = stage.z(mind.s); g.position.set(mind.x, -1.6 + Math.sin(mind.step * 2) * .16 * moving + Math.sin(t * .7) * .06, z); g.rotation.y = mind.yaw;
+    const face = l > 1.5 && moving > .3 ? Math.atan2(dx, -ds) : yaw; mind.yaw += near(face - mind.yaw) * Math.min(1, dt * 1.4); mind.down += (down - mind.down) * Math.min(1, dt * .9); mind.lit += (lit - mind.lit) * Math.min(1, dt * .7); mind.nod += (lift - mind.nod) * Math.min(1, dt);
+    const { g, neck, head, legs, eyes: e, lights } = big, z = stage.z(mind.s), sunk = mind.nod > .9 ? smooth(.5, 1.25, mind.down) * 3.6 : 0; g.position.set(mind.x, -1.6 - sunk + Math.sin(mind.step * 2) * .16 * moving + Math.sin(t * .7) * .06, z); g.rotation.y = mind.yaw;
     neck.rotation.x = mind.down * 1.7 + Math.sin(t * .5) * .03 + Math.sin(mind.step) * .05 * moving; neck.rotation.y = clamp(near(Math.atan2(stage.pos.x - mind.x, stage.pos.z - z) - mind.yaw), -.7, .7) * (1 - clamp(mind.down)) * .8;
+    head.rotation.x = -mind.nod * clamp(mind.down);
     for (const q of legs) { const a = mind.step + q.at + (q.front ? 0 : .9), w = Math.sin(a) * .42 * moving; q.hip.rotation.x = -w + (q.front ? .04 : -.16); q.knee.rotation.x = Math.max(0, Math.cos(a)) * .62 * moving + (q.front ? -.04 : .24); if (moving > .3 && Math.sin(a) > .98 && Math.random() < dt * 14) rings.add(mind.x + (Math.random() - .5) * 4, mind.s + (Math.random() - .5) * 5, 9, 2.6, [.55, .75, .85], .35); }
     lights.visible = mind.lit > .04; e.visible = scene !== SCENES[0]; e.scale.y = Math.sin(t * .8) > .985 ? .1 : 1;
-    neck.updateWorldMatrix(true, false); if (mind.lit > .04) { for (const x of [-1, 1]) { v.set(x * 4.4, 13.5, 2.2).applyMatrix4(neck.matrixWorld); halos.add(v.x, v.y, v.z, 7 * mind.lit, [.8, 1, .85], .30 * mind.lit); } }
+    head.updateWorldMatrix(true, false); if (mind.lit > .04) { for (const x of [-1, 1]) { v.set(x * 4.4, 7.5, 0).applyMatrix4(head.matrixWorld); halos.add(v.x, v.y, v.z, 6 * mind.lit, [.8, 1, .85], .20 * mind.lit); } }
   }
   // the fallen giant, which it lifts out of your way
   stage.along((s0, s1) => (LIFT >= s0 && LIFT < s1 ? [{ s: LIFT }] : []), {
@@ -230,8 +232,8 @@ export default function (stage) {
   let tree = 0;
   stage.along((s0, s1) => (HOLLOW >= s0 && HOLLOW < s1 ? [{ s: HOLLOW }] : []), {
     ahead: 330, behind: 130, make: () => Array.from({ length: 8 }, (_, b) => { seed(60 + b); return stage.mesh(B => W.veins(B, wood.centre, HOLLOW, HOLLOW_HALF, b), { shadow: false }); }), drop: t => t.forEach(m => stage.remove(m)),
-    tick(t, p, d, dt) {
-      const want = Math.max(done("hollow") * 8, 8.2 * smooth(48, -14, d));      // everyone gets to see it; an even rhythm sees it sooner if (want > tree) { const was = Math.floor(tree); tree = Math.min(want, tree + dt * 2.6); if (Math.floor(tree) > was) flash = 1; }
+    tick(t, p, d, dt) {      // everyone gets to see it; an even rhythm sees it sooner
+      const want = Math.max(done("hollow") * 8, 8.2 * smooth(48, -14, d)); if (want > tree) { const was = Math.floor(tree); tree = Math.min(want, tree + dt * 2.6); if (Math.floor(tree) > was) flash = 1; }
       t.forEach((m, b) => { m.visible = tree > b; m.position.z = stage.z(HOLLOW); }); const x = c0(HOLLOW), z = stage.z(HOLLOW);
       for (let b = 0; b < 8; b++) if (tree > b) halos.add(x, 3 + b * 5, z, 17, GOLD, .10 * Math.min(1, tree - b));
     },
@@ -286,7 +288,6 @@ export default function (stage) {
   stage.shot = () => { const u = Math.abs(stage.s - HOLLOW), e = smooth(66, 40, u), f = shape ? smooth(0, 3, shape.t) * smooth(14, 10, shape.t) : 0; shot.pitch = lerp(-.075, .115, e) + f * .06; shot.high = lerp(3.5, 2.5, e); shot.fov = lerp(48, 60, e) + f * 3; return shot; };
 
   return {
-    mind,
     tick(dt, o) { asked = o.menu ? null : stage.play?.challenge ?? null; lanterns(dt); shine(dt, o); breathe(dt); roam(dt); fly(dt); stare(dt); gather(dt); flower(dt); rings.tick(dt, wave); },
     event(name, d) {
       if (name === "graded") { if (!asked || !["even", "soft", "hold", "strong"].includes(asked.type)) send(d.clean ? .7 + Math.min(d.streak, 12) * .05 : .28); else if (ring > 40) send(.35); if (asked?.kind === "lanterns" || woken || asked?.kind === "flies") flash = 1; }

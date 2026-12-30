@@ -139,7 +139,7 @@ function things(B, s0) {
   const L = look(s0 + CHUNK / 2);
   for (let j = Math.ceil(s0 / 5.6); j * 5.6 < s0 + CHUNK; j++) {
     const s = j * 5.6, kind = kindAt(s), r = h2(j, 7); if (under(s) || BRIDGES.some(b => Math.abs(b.s - s) < 5)) continue; seed(j * 13 + 5);
-    if (kind === "market") across(B, s, s0, 9.6 + 1.6 * r, 1.5 + r, 12, { r: .4, kinds: r < .25 ? [3, 0] : [0, 1, 2], warm: .9, t: u => .15 + .8 * Math.abs(u - .5) });
+    if (kind === "market") across(B, s, s0, 9.6 + 1.6 * r, 1.5 + r, 12, { r: .4, kinds: r < .25 ? [3, 0] : [0, 1, 2], warm: .55, t: u => .15 + .8 * Math.abs(u - .5) });
     else if (kind === "back" && r < .5) { const a = frame(s, -1, s0)([0, 7.2 + r * 5, quay(s, -1) - .1]), b = frame(s + rr(-4, 4), 1, s0)([0, 7.4 + r * 4, quay(s, 1) - .1]); T.washing(B, a, b, .8, 9 + Math.floor(r * 8)); }
     else if (kind === "back" && r > .86) across(B, s, s0, 8.4, 1.2, 6, { r: .28, kinds: [0, 3], cols: [C.moon, C.paper[2]], warm: .5 });
     else if ((kind === "opera" && r < .35) || (kind === "glass" && r < .3)) across(B, s, s0, 12, 2.6, 15, { r: .34, kinds: [0], cols: kind === "glass" ? C.glass : C.lamp, warm: .5 });
@@ -241,7 +241,7 @@ const rr0 = (a, b, r) => a + (b - a) * r;
 const SKY = {
   sleep: { sky: [[.15, .16, .34], [.085, .10, .27], [.032, .05, .17], [.010, .016, .075]], sunCol: [.15, .22, .44], glow: [.04, .04, .10], amb: 0.44, haze: 1.15, lamp: 2.6, stars: 1 },
   market: { sky: [[.62, .25, .22], [.32, .15, .30], [.085, .065, .23], [.016, .018, .095]], sunCol: [.26, .26, .46], glow: [.22, .08, .03], amb: 0.57, haze: 1.0, lamp: 2.0, stars: .5 },
-  back: { sky: [[.085, .165, .27], [.055, .11, .235], [.024, .050, .150], [.007, .015, .065]], sunCol: [.18, .32, .54], glow: [.02, .06, .1], amb: 0.62, haze: 1.6, lamp: 2.9, stars: 1 },
+  back: { sky: [[.085, .165, .27], [.055, .11, .235], [.024, .050, .150], [.007, .015, .065]], sunCol: [.18, .32, .54], glow: [.02, .06, .1], amb: 0.50, haze: 1.5, lamp: 2.9, stars: 1 },
   grand: { sky: [[.42, .21, .38], [.21, .13, .38], [.055, .06, .25], [.011, .018, .095]], sunCol: [.28, .30, .56], glow: [.16, .06, .10], amb: 0.61, haze: .85, lamp: 2.1, stars: .8 },
   glass: { sky: [[.66, .25, .12], [.32, .12, .20], [.085, .06, .20], [.014, .018, .085]], sunCol: [.28, .24, .42], glow: [.30, .10, .02], amb: 0.55, haze: 1.15, lamp: 2.0, stars: .5 },
   garden: { sky: [[.17, .30, .34], [.085, .17, .31], [.032, .07, .20], [.009, .018, .085]], sunCol: [.24, .38, .52], glow: [.04, .09, .10], amb: 0.66, haze: 1.0, lamp: 2.4, stars: 1 },
@@ -260,19 +260,19 @@ function light(s) {
 
 // ---- what the city asks for. Its own wishes are hard pulls with threefold points; the quiet streets ask for the opposite
 const ASKS = [      // [metre, kind, type, n, call, done, what the voice says]
-  [282, "wake", "strong", 5, "5 strong pulls ×3", "The whole market!", "They made lanterns when she stopped coming. Wake them. Five strong ones."],
+  [282, "wake", "strong", 5, "5 strong pulls ×3", "The whole market!", "They hang lanterns on nights without her. Wake them. Five strong ones."],
   [1125, "show", "strong", 5, "5 strong pulls ×3", "They love you!"],
   [1790, "quiet", "soft", 5, "5 slow returns", "There she is", "Slow now. Watch what she does."],
   [2290, "forge", "strong", 6, "Feed the fire! 6 strong", "What a blaze!"],
   [2880, "dragon", "even", 6, "Row to the drums: 6", "It dances!", "A paper dragon. It only dances if you keep time."],
   [3440, "quiet", "soft", 5, "5 slow returns", "Listen"],
   [4085, "race", "strong", 8, "Race them! 8 strong ×3", "First!", "Racing crews. You don't have to win."],
-  [4890, "aria", "even", 6, "6 strokes in time", "Bravo!", "They are singing to her. Keep the time."],
+  [4890, "aria", "even", 6, "6 strokes in time", "Bravo!"],
   [5085, "show", "strong", 5, "Encore! 5 strong ×3", "Bravissimo!"],
   [5600, "quiet", "soft", 5, "5 slow returns", "There she is"],
   [6020, "fire", "strong", 7, "7 strong pulls ×3", "What a night!"],
   [7110, "show", "strong", 6, "6 strong pulls ×3", "More! More!"],
-  [7650, "glide", "rest", 6, "Oars still. Glide", "All of them", "Take your hands off the evening. Just glide."],
+  [7650, "glide", "rest", 6, "Oars still. Glide", "All of them", "Nothing to pull for here. Look up."],
   [8330, "dragon", "even", 8, "Row to the drums: 8", "It dances!"],
   [8960, "quiet", "soft", 5, "5 slow returns", "There she is"],
   [9480, "aria", "even", 6, "6 strokes in time", "Bravo!"],
@@ -282,13 +282,13 @@ const ASKS = [      // [metre, kind, type, n, call, done, what the voice says]
   [11360, "quiet", "soft", 6, "6 slow returns", "There she is"],
   [11805, "race", "strong", 9, "Race them! 9 strong ×3", "Champion!"],
   [12600, "glide", "rest", 6, "Oars still. Glide", "All of them"],
-  [13720, "quiet", "soft", 6, "6 slow returns", "Almost", "Slowly. While it is still quiet."],
+  [13720, "quiet", "soft", 6, "6 slow returns", "Almost"],
 ].map(([m, kind, type, n, call, done, say]) => ({ s: m * U, kind, type, n, call, done, say, points: type === "strong" ? 450 : undefined }));
 export const LAST = END - 322, BREAK = END - 96;      // the last wish of the city, and where the rope has to break at the latest
-ASKS.push({ s: LAST, kind: "last", type: "strong", n: 8, call: "8 strong pulls ×3", done: " ", points: 0, seconds: 90 });
+ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, call: "7 strong pulls ×3", done: " ", points: 0, seconds: 90 });
 /** Where the racing crews row beside you, and where the paper dragon walks along: [from, to], in units. */
 export const RACES = [[4030, 4430], [11745, 12200]].map(r => r.map(m => m * U)), DRAGONS = [[2840, 3170], [8290, 8690]].map(r => r.map(m => m * U));
-export const CHILD = 2662 * U, GLOBE = 10128 * U;
+export const CHILD = 2662 * U, GLOBE = 10103 * U;
 
 const city = defineWorld({
   id: "city", name: "Lantern City", metres: 15000, centre, halfWidth, scenery, light, horizon: false, rise: .07,
@@ -298,7 +298,7 @@ const city = defineWorld({
   boost: { name: "Encore", call: "3 big pulls!" },
   challenges: (s0, s1) => ASKS.filter(c => c.s >= s0 && c.s < s1),
   before: [        // what the menu says until you have rowed this far
-    [0, "A whole city, half asleep. It has had no moon for a long time, so it learned to make lanterns."],
+    [0, "A whole city, half asleep. It is afraid of the dark, so it learned to make lanterns."],
     [1000, "They have seen her now. Every window on the grand canal is open."],
     [3300, "They cheer when you pull hard. She does not like the noise. You do, a little."],
     [5800, "There is a tower in the middle of the city. It looks like a lamp post without a lamp."],
@@ -309,10 +309,10 @@ const city = defineWorld({
   beats: [
     { at: 3, say: "Quiet. They are asleep." }, { at: 78, say: "There. A window. One more pull." }, { at: 640, say: "Paper moons. Everybody has one." }, { at: 893, say: "Mind your head. It gets loud after this." },
     { at: 978, do: "hello" }, { at: 1045, say: "Well. That is a lot of people." }, { at: 1430, say: "Don't bow. You are rowing." }, { at: 1585, say: "See the big tower? A lamp post. They forgot the lamp." }, { at: 2040, say: "Cats never clap. Sensible animals." },
-    { at: CHILD / U + 14, say: "A child let go of a light. It is following you." }, { at: 3640, say: "Nobody claps in a garden. Hear her?" }, { at: 4434, say: "Oars up. That is how rowers say it." }, { at: 5310, say: "You noticed she is dim. I hope you noticed." },
+    { at: CHILD / U + 14, say: "A child let go of a light. It is following you." }, { at: 3640, say: "Nobody claps in a garden. Hear her?" }, { at: 4434, say: "Oars up. That is how rowers clap." }, { at: 5310, say: "She is dim. You noticed, I hope." },
     { at: 5497, say: "Old painting. Look at the small one, holding half a rope." }, { at: 6480, say: "Best score of your life, I expect." }, { at: 6840, say: "You could stay. They would name a bridge after you." }, { at: 8120, say: "They clap for you. She pays for it." },
-    { at: 9240, say: "There. That was her, not the lanterns." }, { at: 10150, say: "Pretty. Not her." }, { at: 11240, say: "It takes her longer now. Coming back." }, { at: 13590, say: "Same tower, same hook. They took very good care of her." },
-    { at: 14110, say: "That hook is for her. They have polished it." }, { at: 14330, say: "Theirs is brighter than her now. Look behind you." }, { at: 14640, say: "I know what it is like, wanting to." },
+    { at: 10128, say: "Pretty. Not her." }, { at: 11240, say: "It takes her longer now. Coming back." }, { at: 13590, say: "Same tower, same hook. They took very good care of her." },
+    { at: 14110, say: "That hook is for her. They have polished it." }, { at: 14330, say: "Theirs is brighter than her now. Look behind you." }, { at: 14640, say: "I know what it is like. Wanting to keep her." },
   ],
   after: { crossing: "dark" },      // and nobody says anything
 });

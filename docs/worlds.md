@@ -22,6 +22,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 | `surface` | `"water"`, `"ice"` or `"none"`: which sheet is drawn at `waterY(s)` |
 | `centre(s)`, `halfWidth(s)` | The course. Side slope below 1.1, never a loop. `path(s)` (the boat's line) follows from it, round `obstacles` |
 | `waterY(s)` | Height of the surface. May step down, as at falls |
+| `sheetY(x, s)` | Only if the surface is not level from bank to bank, as at the falls of the Water Stair. Must equal `waterY(s)` where the boat goes |
 | `land(x, s, d)` | Height of the ground, or leave out for none. `d` is the distance from the bank: above zero on land |
 | `paint({ x, s, d, y, steep })` | Colour of one ground triangle `[r, g, b]` (linear), or `[colour, [glow, gloss, haze held back]]`, or null for no triangle |
 | `scenery({ B, w, index, s0, s1, len, put })` | Builds what stands still in the stretch s0 to s1 into Builder `B`, at `[x, height, -(s - s0)]`. `put(x, s, sink)` gives a place on the ground. Returns `[{ x, s, r }]` for soft shade on the ground. Use the seeded `R()`, `rr()`, `pick()` or `h2(i, key)`, never `Math.random()` |
@@ -37,7 +38,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 | `beats` | `[{ at, say, do }]`: a spoken line and/or a named event for the actors, at a rowed metre |
 | `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`) |
 | `before` | `[[from metre, text], ...]`: what the portrait menu says before a row |
-| `after` | `{ crossing: "mist" / "white" / "dark", say }`: how it fades into the next world |
+| `after` | `{ crossing: "mist" / "white" / "dark" / "storm", say }`: how it fades into the next world |
 
 `spread([first places], from, every, jitter, key)` gives a repeatable list of places.
 
@@ -51,8 +52,10 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - `stage.halos.add(x, y, z, size, colour, strength)`: a soft glow, to be added again every frame. At most 160 at once in all.
 - `stage.rope(links, radius, colour)`, `stage.burst(place, colour, count, force)`, `stage.drop(...)`: ropes, bursts, single drops.
 - `stage.moon`: `present` (0 or 1), `dim` (0 to 1), `lampOn`, `ropeOn`. `stage.moonAt`: null for the usual place behind the boat, `"above"` for ahead and up, or `(out, dt) => ...` that puts her place in `out`.
-- `stage.tweak = mood => mood`: change the light. `stage.shot = () => ({ ... })`: change the camera for a while. `stage.liftBy`: lift the boat. `stage.R.U.uFlash.value`: lightning. `stage.cross(...)` is called for you at the end of the world.
+- `stage.tweak = mood => mood`: change the light. `stage.shot = () => ({ ... })`: change the camera for a while. `stage.liftBy`: lift the boat. `stage.slopeBy`: how steeply it goes up or down while it is lifted (otherwise it follows the surface). `stage.R.U.uFlash.value`: lightning. For a dark world lit by her alone, `stage.R.U.uReach` (x, z, how far, how much glows beyond) makes everything that glows in the ground and in `stage.mesh` answer her light, and `uWave` (how far, how wide, how bright, light on the land) sends a ring of it out; set both back in `dispose()`. `stage.cross(...)` is called for you at the end of the world.
 - Own materials: `stage.R.raw(vertex, fragment, options)` with `stage.R.COMMON` (light, sky, haze) and `stage.R.BEND`. Tell `addMirror` and `addDepth` about them if they should be reflected or cast shadows.
+
+- `stage.landMat`: a material of your own for the ground and the standing things of this world; set it while the actors are made. `stage.behind`: how many units of the course stay in place behind the boat (normally 46), for a camera that lingers. Both are put back when the world is left.
 
 `event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak }`, `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
 

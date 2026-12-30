@@ -1,7 +1,8 @@
 // The rules. Listens to strokes and says what they earn. Knows nothing about pictures or sound, so it can be tested alone.
 //
 // A clean stroke has a pull about as strong as your last ones, after a recovery at least one and a half times
-// as long as the pull. Clean, not hard: going easy scores as well as going flat out.
+// as long as the pull. Clean, not hard: going easy scores as well as going flat out. How strong "about as strong" is
+// follows the player: forgiving for uneven pulls, and closer the more even they become.
 //
 // Challenges are the moments a world asks for something: { type, n, ... }. Each type rewards another skill:
 //   strong  pulls clearly stronger than usual          even  strokes at an even rhythm
@@ -21,13 +22,15 @@ export const CATCH_STREAK = 3;         // clean strokes in a row needed to catch
 export class Play extends EventTarget {
   constructor() {
     super();
-    Object.assign(this, { score: 0, crystals: 0, streak: 0, best: 0, charge: 0, boost: 0, power: null, powerLeft: 0, average: 0, strokes: 0, clean: 0, big: 0, recoveryAt: null, driveAt: null, lastRecovery: null, lastDrive: .9, beat: null, gaps: [], challenge: null, lift: 0, won: 0, boosts: true, resting: 0, slow: 0, caught: 0, let: 0, hard: false, gentle: false });      // hard, gentle: what the plan of this row asks for now (plans.js)
+    Object.assign(this, { score: 0, crystals: 0, streak: 0, best: 0, charge: 0, boost: 0, power: null, powerLeft: 0, average: 0, spread: .085, strokes: 0, clean: 0, big: 0, recoveryAt: null, driveAt: null, lastRecovery: null, lastDrive: .9, beat: null, gaps: [], challenge: null, lift: 0, won: 0, boosts: true, resting: 0, slow: 0, caught: 0, let: 0, hard: false, gentle: false });      // hard, gentle: what the plan of this row asks for now (plans.js)
   }
   #emit(type, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
   get multiplier() { return (1 + Math.min(4, Math.floor(this.streak / 10))) * (this.power === "tailwind" ? 2 : 1) * (this.boost > 0 ? 2 : 1); }
   /** How far to the side crystals are gathered from, in world units. A long clean streak reaches further. */
   get reach() { return this.boost > 0 || this.power === "magnet" ? 6 : 1 + .28 * Math.min(10, this.streak); }
+  /** How far a pull may be from the average and still be clean. spread is how far this player's pulls usually are. */
+  get even() { return clamp(this.spread * 2.1, .13, .24); }
   get ready() { return this.charge >= FULL && this.boost <= 0; }
 
   drive(t) {
@@ -42,7 +45,7 @@ export class Play extends EventTarget {
     this.strokes++;
     const drive = driveTime || this.lastDrive, settled = this.strokes > 3 && this.average > 0 && power !== null;
     const c = this.challenge, asked = this.ready || this.boost > 0 || c?.type === "strong", strong = settled && power >= this.average * (c?.type === "strong" ? STRONG : BIG);
-    const pushed = this.hard && settled && power >= this.average * HARD, even = !settled || Math.abs(power / this.average - 1) <= .13 || (asked && strong) || pushed;
+    const pushed = this.hard && settled && power >= this.average * HARD, away = settled ? Math.abs(power / this.average - 1) : 0, even = away <= this.even || (asked && strong) || pushed;
     const patient = this.lastRecovery === null || this.lastRecovery >= drive * 1.5, slow = this.lastRecovery !== null && this.lastRecovery >= drive * LONG;
     if (slow) this.slow++;
     const clean = even && patient;
@@ -56,6 +59,7 @@ export class Play extends EventTarget {
     } else if (clean && this.boost <= 0 && this.boosts) { this.charge++; if (this.ready) { this.big = 0; this.#emit("ready"); } }
     // the average follows slowly, and strong pulls asked for by the game do not raise it
     if (power) { if (this.strokes <= 3) this.average = this.average ? (this.average + power) / 2 : power; else if (!(asked && strong) && !pushed) this.average += (clamp(power, this.average * .7, this.average * 1.3) - this.average) * .14; }
+    if (settled && !(asked && strong) && !pushed) this.spread += (Math.min(.35, away) - this.spread) * .1;
     if (c) this.#answer(c, { strong, power, settled });
     // where the boat can rise and sink: a pull above your average lifts it, one below lets it down
     this.lift = settled ? clamp((power / this.average - 1) / .16, -1, 1) : 0;
@@ -70,7 +74,7 @@ export class Play extends EventTarget {
   #answer(c, { strong, power, settled }) {
     c.strokes++;
     const g = this.gaps, usual = g.length > 1 ? g.slice(0, -1).reduce((a, b) => a + b, 0) / (g.length - 1) : null;
-    const ok = c.type === "strong" ? strong : c.type === "even" ? usual !== null && Math.abs(this.beat / usual - 1) <= .07 : c.type === "soft" ? this.lastRecovery !== null && this.lastRecovery >= this.lastDrive * LONG : c.type === "hold" ? settled && Math.abs(power / this.average - 1) <= .07 : false;
+    const ok = c.type === "strong" ? strong : c.type === "even" ? usual !== null && Math.abs(this.beat / usual - 1) <= .07 : c.type === "soft" ? this.lastRecovery !== null && this.lastRecovery >= this.lastDrive * LONG : c.type === "hold" ? settled && Math.abs(power / this.average - 1) <= clamp(this.spread, .07, .11) : false;
     if (ok) this.#step(c);
   }
   #step(c) {

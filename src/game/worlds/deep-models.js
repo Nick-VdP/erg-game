@@ -172,7 +172,7 @@ export function ship(B, o = {}) {
   for (let i = 0; i < n; i++) {
     const a = sec(i / n), b = sec((i + 1) / n);
     for (let k = 0; k < 8; k++) { if (R() < torn && i > 1) { B.tube([a[k], a[k + 1]], .16, 3, wood[3], [0, 0]); continue; } const c = k === 0 || k === 7 ? wale : wood[(i + k) % 4]; B.quad(a[k], a[k + 1], b[k + 1], b[k], () => (R() < .16 ? pick(PAL.moss) : c)); }
-    for (const e of [0, 8]) B.tube([add(a[e], [0, .1, 0]), add(b[e], [0, .1, 0])], .2, 4, wood[2], [0, 0]);
+    for (const e of [0, 8]) { B.tube([add(a[e], [0, .1, 0]), add(b[e], [0, .1, 0])], .2, 4, wood[2], [0, 0]); if (h2(i, e + L) < .8) B.tube([add(a[e], [0, .36, 0]), add(b[e], [0, .36, 0])], .09, 3, PAL.plankton[0], [0, 0], [ANSWERS(1.7), 0, .1]); }      // small things that glow have moved in along the rail
     if (i < n - 1 && R() > torn) B.quad(add(a[0], [-.2, -1.1, 0]), add(b[0], [-.2, -1.1, 0]), add(b[8], [.2, -1.1, 0]), add(a[8], [.2, -1.1, 0]), i % 2 ? wood[2] : wood[0]);
   }
   const s = sec(1), st = s[0][1], z = L / 2;        // the stern, with its row of windows
@@ -184,7 +184,7 @@ export function ship(B, o = {}) {
   for (let i = 0; i < masts; i++) {
     const Z = lerp(-.24, .22, masts > 1 ? i / (masts - 1) : .5) * L, h = H + L * rr(.5, .72), whole = R() < .65, top = whole ? h : H + L * .22, dx = rr(-.05, .05) * h;
     B.tube([[0, H * .4, Z], [dx, top, Z]], [.42, .22], 6, wood[0], [0, 1]);
-    for (const f of whole ? [.62, .86] : [.8]) { const y = lerp(H, top, f), w = L * .20 * (1.3 - f * .5), tilt = rr(-.12, .12), X = dx * y / top; B.tube([[X - w, y - w * tilt, Z], [X + w, y + w * tilt, Z]], [.16, .16], 4, wood[2], [1, 1]); B.sway = q => .16 * clamp((y - q[1]) / 6); for (let k = 0; k < 6; k++) { if (R() < .35) continue; const u = lerp(-w, w, k / 6), v = lerp(-w, w, (k + 1) / 6), d = rr(2, 5.4); B.quad([X + u, y + u * tilt, Z], [X + v, y + v * tilt, Z], [X + v - .1, y - d * rr(.7, 1), Z + .7], [X + u + .1, y - d, Z + .7], mix3(PAL.cream, PAL.silt[1], .5)); } B.sway = 0; }
+    for (const f of whole ? [.62, .86] : [.8]) { const y = lerp(H, top, f), w = L * .20 * (1.3 - f * .5), tilt = rr(-.12, .12), X = dx * y / top; B.tube([[X - w, y - w * tilt, Z], [X + w, y + w * tilt, Z]], [.16, .16], 4, wood[2], [1, 1]); for (let k = 0; k < 5; k++) B.ico([X + lerp(-w, w, (k + .5) / 5), y + lerp(-w, w, (k + .5) / 5) * tilt + .24, Z], .13, 0, 0, PAL.plankton[k & 1], [ANSWERS(2.2), 0, .1]); B.sway = q => .16 * clamp((y - q[1]) / 6); for (let k = 0; k < 6; k++) { if (R() < .35) continue; const u = lerp(-w, w, k / 6), v = lerp(-w, w, (k + 1) / 6), d = rr(2, 5.4); B.quad([X + u, y + u * tilt, Z], [X + v, y + v * tilt, Z], [X + v - .1, y - d * rr(.7, 1), Z + .7], [X + u + .1, y - d, Z + .7], mix3(PAL.cream, PAL.silt[1], .5)); } B.sway = 0; }
     if (whole) { for (const q of [-1, 1]) for (const e of [-3.4, 3.4]) B.tube([[q * W * .95, H, Z + e], [dx, top * .92, Z]], .05, 3, PAL.dark, [0, 0]); if (o.lamps) lantern(B, [dx, top + .7, Z], .55, PAL.gold, SLEEPS(2.3)); }
   }
   plain(B);
@@ -244,7 +244,7 @@ export function stoneRower(B) {
   for (const s of [-1, 1]) { B.tube([[s * 2.1, 13.2, -6], [s * 3.1, 10.6, -5.2], [s * 1.7, 10.2, -2.4]], [.75, .6, .45], 6, st, [1, 1]); B.tube([[s * 1, 7.3, -4], [s * 1.3, 9.2, -.4], [s * 1.1, 6.6, 2.6]], [.95, .8, .6], 6, st, [1, 1]); B.tube([[s * 1.2, 10.2, -2.3], [s * 3.6, 9, -3], [s * 11, 4.6, -5]], [.24, .28, .28], 5, st, [1, 1]); B.box([s * 11.6, 4.3, -5.1], [2.8, 1.5, .4], st, 0); }
   for (let i = 0; i < 7; i++) { const t = i / 6; B.ico([0, lerp(8.4, 9.4, t) - Math.sin(t * 3.14) * 1.4, lerp(10, 15, t)], [.5, .5, .75], 0, .05, st); }
   B.loft([E(3.8, 20, 2.2, 2.2), E(6.8, 20, 1.5, 1.5)], st, [0, 1]);
-  B.ico([0, 11, 20], 5, 2, .012, () => (R() < .25 ? PAL.cream : hex("#fff0cf")), [SLEEPS(1.35), 0, .3]); plain(B);
+  B.ico([0, 11, 20], 5, 2, .012, () => (R() < .3 ? hex("#ffd98f") : R() < .4 ? PAL.cream : hex("#f2c878")), [SLEEPS(.55), 0, .2]); plain(B);
 }
 export function temple(B, w, h) { const st = () => pick(PAL.marble); shade(B, h, .5); for (let i = 0; i < 3; i++) B.box([0, .4 + i * .8, 0], [w + 5 - i * 1.6, .8, 13 - i * 1.6], st); for (let i = 0; i < 6; i++) for (const z of [-4, 4]) { const x = lerp(-w / 2 + .8, w / 2 - .8, i / 5); B.loft([ring(7, 2.4, .8).map(q => add(q, [x, 0, z])), ring(7, h, .66).map(q => add(q, [x, 0, z]))], st, [0, 0]); } B.box([0, h + .7, 0], [w + 1.4, 1.5, 10.4], st); for (const z of [-5, 5]) B.tri([-w / 2 - .7, h + 1.4, z], [w / 2 + .7, h + 1.4, z], [0, h + 1.4 + w * .25, z], PAL.marble[1]); for (const s of [-1, 1]) B.quad([s * (w / 2 + .9), h + 1.4, -5.2], [s * (w / 2 + .9), h + 1.4, 5.2], [0, h + 1.5 + w * .25, 5.2], [0, h + 1.5 + w * .25, -5.2], PAL.marble[2]); B.box([0, h * .45, 0], [w * .55, h * .9, 5], PAL.slate[1]); for (const z of [-2.6, 2.6]) B.box([0, h * .36, z], [w * .16, h * .6, .2], PAL.gold, 0, [SLEEPS(1.8), 0, .2]); plain(B); }
 
@@ -316,6 +316,12 @@ export function manta(B) {
   const back = hexes("#2f4668", "#283c5c", "#3a5478"), white = hex("#d5e2ea"), P = (u, v, s) => [s * u * 6.6, .55 * (1 - u) ** 2, lerp(-3.1 + 2.3 * u ** 1.4, 2.6 - 1.3 * u, v) + u * u * 1.5]; B.sway = q => clamp(Math.abs(q[0]) / 6.6) ** 1.5;
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const u = i / 6, w = (i + 1) / 6; for (let k = 0; k < 2; k++) for (const y of [0, -1]) { const d = p => [p[0], p[1] * (y ? -.8 : 1), p[2]]; B.quad(d(P(u, k / 2, s)), d(P(w, k / 2, s)), d(P(w, (k + 1) / 2, s)), d(P(u, (k + 1) / 2, s)), y ? white : pick(back), [0, .25, 0]); } }
   B.sway = 0; B.tube([[0, .2, 2.2], [0, .1, 5], [0, 0, 9.5]], [.2, .1, .03], 4, back[1], [1, 1]); for (const s of [-1, 1]) B.tube([[s * .9, .1, -2.9], [s * 1.0, -.1, -4.1], [s * .8, -.2, -4.5]], [.3, .24, .1], 4, back[0], [1, 1]);
+}
+/** A small white whale with a horn, about 6 long without it. */
+export function narwhal(B) {
+  const back = hexes("#8fa6b8", "#7b93a8", "#a4b8c6"), belly = hexes("#eaf1f4", "#dbe6ec"), rows = [[-3.1, .25, .2, -.35], [-2.8, .68, .62, -.55], [-2.0, .92, .84, -.82], [-.6, 1.0, .88, -.92], [.9, .78, .7, -.66], [2.2, .42, .42, -.32], [3.1, .16, .2, -.08]], n = 9;
+  const rings = rows.map(([z, w, y1, y0]) => ring(n, 0, w, 1).map(q => [q[0], q[2] > 0 ? q[2] * y1 : -q[2] * y0, z])); B.loft(rings, (p, nn) => (p[1] < -.12 ? pick(belly) : R() < .22 ? belly[1] : pick(back)), [1, 1], [0, .3, 0]);
+  B.tube([[.12, 0, -3.0], [.3, .15, -6.2]], [.09, .015], 5, hex("#f4ead2"), [0, 0], [.35, .4, .3]); for (const s of [-1, 1]) { B.ico([s * .74, .12, -2.35], .08, 0, 0, PAL.dark); B.sway = q => clamp((Math.abs(q[0]) - .7) / 1.2); B.tri([s * .8, -.4, -1.7], [s * 1.9, -.8, -.7], [s * .8, -.45, -.8], back[1]); B.sway = 0; B.tri([0, .05, 2.9], [s * 1.35, .1, 3.9], [0, .05, 3.6], back[0]); }
 }
 export function turtle(B) {
   const shell = hexes("#7d6a3a", "#8f7a42", "#6a5a34"), skin = hexes("#8aa070", "#7a9062");
@@ -417,7 +423,7 @@ export function dress(t, w) {
     if (side > 0 !== j % 2 > 0 || Math.abs(s - w.GREAT_SHIP) < 46 || (s > w.HULL[0] - 40 && s < w.HULL[1] + 40)) return;
     const len = 26 + 14 * r(1), d = 9 * r(2) + len * .10, x = centre(s) + side * (halfWidth(s) + d); stand(B, put(x, s, 1.6 + r(6)), (r(3) - .5) * 2.2 + (r(7) < .5 ? Math.PI : 0), () => ship(B, { length: len, wide: len * .135, high: len * .19, masts: 1 + Math.floor(r(4) * 2.4), torn: .10 + .14 * r(8), lamps: true }), { roll: (r(5) - .5) * .9, lean: (r(9) - .5) * .16 }); shades.push({ x, s, r: 22 });
   });
-  row("ships", 50, 116, (s, side, j, r) => { if (side > 0 === j % 2 > 0) return; const x = centre(s) + side * (halfWidth(s) + 44 + r(1) * 26), len = 44; stand(B, put(x, s, 2.5), r(2) * 6, () => ship(B, { length: len, wide: 6.4, high: 9, masts: 3, torn: .06, lamps: true }), { roll: (r(3) - .5) * .5 }); });
+  row("ships", 50, 84, (s, side, j, r) => { if (side > 0 === j % 2 > 0) return; const x = centre(s) + side * (halfWidth(s) + 44 + r(1) * 26), len = 44; stand(B, put(x, s, 2.5), r(2) * 6, () => ship(B, { length: len, wide: 6.4, high: 9, masts: 3, torn: .06, lamps: true }), { roll: (r(3) - .5) * .5 }); });
   sow("ships", 2, 0, 18, (x, s, d, p) => stand(B, p, R() * 6, () => anchor(B, R() < .5 ? 26 : 5), { size: rr(.8, 1.3), roll: rr(-.3, .3) }), { r: 1.5 }); sow("ships", 12, -13, 20, (x, s, d, p) => amphora(B, p, rr(.5, 1), rr(.6, 1.6))); sow("ships", 5, -12, 30, (x, s, d, p) => { const a = R() * 6, l = rr(5, 12); B.tube([p, add(p, [Math.cos(a) * l, rr(.2, 3), Math.sin(a) * l])], [.36, .22], 5, pick(PAL.wood), [1, 1]); });
   sow("ships", 14, -12, 30, (x, s, d, p) => weed(B, p, rr(.8, 2.4), 7, PAL.moss)); sow("ships", 14, -10, 22, (x, s, d, p) => coral(B, p, rr(.6, 1.7), .8)); sow("ships", 8, -6, 50, (x, s, d, p) => rock(B, p, rr(.6, 2.4), { moss: true }), { r: 1.2 });
   if (hit(w.GREAT_SHIP)) { const s = w.GREAT_SHIP, x = centre(s) + 9.5, p = [x, waterY(s) - 9.5, Z(s)], turn = 2.62; stand(B, [x + 21, waterY(s) - 13, Z(s) - 36], turn, () => { ship(B, { length: 82, wide: 10.5, high: 16, masts: 3, torn: .05, lamps: true, wale: hex("#7c3f3c") }); stand(B, [0, 12.6, -41.4], 0, () => figurehead(B), { size: 1.55, lean: .10 }); }, { roll: -.12, lean: .06 }); shades.push({ x: x + 20, s: s + 30, r: 40 }); }
@@ -436,12 +442,12 @@ export function dress(t, w) {
   sow("meadow", 7, -4, 50, (x, s, d, p) => rock(B, p, rr(.8, 3.6), { pal: PAL.slate }), { r: 1.6 }); sow("meadow", 3, 10, 60, (x, s, d, p) => spire(B, p, rr(2, 4), rr(8, 22), { pal: PAL.slate }), { thick: 1 });
 
   // ---- 8. the older city: nobody remembers its name, only what it loved
-  row("ruins", 70, 12, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 25) && side > 0) return; const x = centre(s) + side * (halfWidth(s) + 2.4), h = 11 + 1.5 * r(9), broken = r(1) < .36, p = put(x, s, .2); if (r(2) < .08) { stand(B, add(p, [side * 2, 1, 0]), r(3) * 6, () => column(B, [0, 0, 0], 9, 1, true), { lean: 1.45 }); return; } column(B, p, broken ? h * (.25 + .5 * r(3)) : h, 1.05, broken); shades.push({ x, s, r: 5 }); if (!broken && j % 2 === 0) bowl(B, add(p, [0, h + 1.2, 0]), 1.15); });
-  row("ruins", 80, 47, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 40) && side > 0) return; const x = centre(s) + side * (halfWidth(s) + 26 + 8 * r(1)); stand(B, put(x, s, .6), -side * Math.PI / 2 + (r(2) - .5) * .3, () => temple(B, 15 + 7 * r(3), 11 + 7 * r(4)), { roll: (r(5) - .5) * .06 }); });
+  row("ruins", 70, 12, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 25) && side < 0) return; const x = centre(s) + side * (halfWidth(s) + 2.4), h = 11 + 1.5 * r(9), broken = r(1) < .36, p = put(x, s, .2); if (r(2) < .08) { stand(B, add(p, [side * 2, 1, 0]), r(3) * 6, () => column(B, [0, 0, 0], 9, 1, true), { lean: 1.45 }); return; } column(B, p, broken ? h * (.25 + .5 * r(3)) : h, 1.05, broken); shades.push({ x, s, r: 5 }); if (!broken && j % 2 === 0) bowl(B, add(p, [0, h + 1.2, 0]), 1.15); });
+  row("ruins", 80, 47, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 40) && side < 0) return; const x = centre(s) + side * (halfWidth(s) + 26 + 8 * r(1)); stand(B, put(x, s, .6), -side * Math.PI / 2 + (r(2) - .5) * .3, () => temple(B, 15 + 7 * r(3), 11 + 7 * r(4)), { roll: (r(5) - .5) * .06 }); });
   row("ruins", 90, 19, (s, side, j, r) => { const x = centre(s) + side * (halfWidth(s) + 44 + 14 * r(1)), h = 10 + 22 * r(2) ** 2; if (r(3) < .3) return; B.box(add(put(x, s, 1), [0, h / 2, 0]), [7 + 5 * r(4), h, 7 + 5 * r(5)], () => pick(PAL.marble), r(6)); });
   for (let j = Math.ceil(s0 / 25); j * 25 < s1; j++) { const s = j * 25; if (kindAt(s, .5) === "ruins") mosaic(B, put(centre(s), s, 0), 4.6, ((j % 13) + 13) % 13 / 12); }
   sow("ruins", 12, -7, 24, (x, s, d, p) => weed(B, p, rr(.8, 2), 6)); sow("ruins", 10, -8, 20, (x, s, d, p) => amphora(B, p, rr(.5, 1.1), rr(0, 1.5))); sow("ruins", 9, -7, 24, (x, s, d, p) => B.box(add(p, [0, .5, 0]), [rr(1, 2.6), rr(.8, 1.5), rr(1, 2)], pick(PAL.marble), R() * 3)); sow("ruins", 12, -4, 30, (x, s, d, p) => coral(B, p, rr(.6, 1.8), .8));
-  w.STATUES.forEach(s => { if (hit(s)) { const x = centre(s) + halfWidth(s) + 13; stand(B, put(x, s, 1), .32, () => stoneRower(B), { size: 1.12 }); shades.push({ x, s, r: 34 }); } });
+  w.STATUES.forEach(s => { if (hit(s)) { const x = centre(s) - halfWidth(s) - 13; stand(B, put(x, s, 1), -.32, () => stoneRower(B), { size: 1.12 }); shades.push({ x, s, r: 34 }); } });
 
   // ---- 9. chimneys, and lakes at the bottom of the sea
   sow("vents", 7, 0, 46, (x, s, d, p) => { const h = rr(6, 13) + d * .22; for (let i = 0; i < 3; i++) chimney(B, add(p, [rr(-.28, .28) * h * (i > 0), 0, rr(-.28, .28) * h * (i > 0)]), h * (i ? rr(.4, .75) : 1)); }, { thick: 1.15, r: 2.4, sink: .5 });

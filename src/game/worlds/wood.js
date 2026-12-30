@@ -12,8 +12,8 @@ export const LOGS = [345, 3880, 11840].map(at), CHURCH = [2400, 8180, 13060].map
 const SIGHTS = [{ s: 1835 * U, kind: "boat" }, { s: 2815 * U, kind: "bridge", wide: 38 }, { s: 6470 * U, kind: "stairs", side: -1, r: 7.2 }, { s: GATE, kind: "gate" }];
 const stairsAt = q => centre(q.s) + q.side * (q.r + 9.5);
 /** Where the big one stands or walks, in world units: it needs room between the trees. [from, to, from x, to x], x counted from the middle of the channel. */
-export const CROSSES = 1645 * U, WATCHES = 4096 * U, DRINKS = 5972 * U, WALKS = 10236 * U, PARTS = 14520 * U;
-const LANES = [[CROSSES - 5, CROSSES + 5, -90, 90], [CROSSES - 165, CROSSES, -30, 30], [WATCHES - 10, WATCHES + 12, -40, -8], [LIFT - 100, LIFT + 14, -20, 46], [HOLLOW - 185, HOLLOW - 40, -42, 42], [DRINKS - 12, DRINKS + 12, 6, 60], [WALKS - 40, GATE + 90, 8, 60], [PARTS - 130, PARTS + 14, -40, -8], [6470 * U - 110, 6470 * U - 10, -32, -6]];
+export const CROSSES = 1645 * U, WATCHES = 4572 * U, DRINKS = 5972 * U, WALKS = 10236 * U, PARTS = 14520 * U;
+const LANES = [[CROSSES - 5, CROSSES + 5, -90, 90], [CROSSES - 165, CROSSES, -30, 30], [WATCHES - 75, WATCHES + 12, -30, -6], [LIFT - 100, LIFT + 14, -20, 46], [HOLLOW - 185, HOLLOW - 40, -42, 42], [DRINKS - 12, DRINKS + 12, 6, 60], [WALKS - 40, GATE + 90, 8, 60], [PARTS - 130, PARTS + 14, -40, -8], [6470 * U - 110, 6470 * U - 10, -32, -6]];
 /** She is tired here: for a while the wood has to light the way. How dark, 0 to 1. */
 export const tired = s => smooth(9790 * U, 9880 * U, s) * smooth(10440 * U, 10330 * U, s);
 
@@ -69,7 +69,7 @@ function obstacles(s0, s1) {
   for (let i = Math.max(1, Math.ceil((s0 - 40) / STEP)); i * STEP < s1 + 40; i++) {
     const s = i * STEP + (h2(i, 4) - .5) * 60, side = h2(i, 5) < .5 ? -1 : 1, kind = kindAt(s);
     if (s < s0 || s >= s1 || h2(i, 3) < .25 || kept(s) || kind === "lake") continue;
-    out.push({ s, x: centre(s) + side * (5.7 + h2(i, 6)), side, kind: kind === "village" ? "post" : h2(i, 7) < .55 ? "isle" : "stump", id: i });
+    out.push({ s, x: centre(s) + side * (5.7 + h2(i, 6)), side, kind: side > 0 ? "isle" : kind === "village" ? "post" : h2(i, 7) < .35 ? "isle" : "stump", id: i });      // nothing tall on the side the viewer passes
   }
   return out;
 }
@@ -79,9 +79,9 @@ const BLOCK = 44, blocks = new Map();
 /** Where the viewer comes by, a little behind the boat and to its right: nothing may stand there either. */
 const eyeX = s => { const b = s + 12.7, yaw = wood.heading(b + 13) + .23 + .09 * Math.sin(b / 380 + 1.2); return wood.path(b) + Math.sin(yaw) * 13 + Math.cos(yaw) * 1.15; };
 /** Is there room here for something of radius r, clear of the channel and of the places of the story? */
-function room(s, x, r, gap = 6.8) {
+function room(s, x, r, gap = 6.8, eye = 2.4) {
   for (let k = -2; k <= 2; k++) if (Math.hypot(x - centre(s + k * r * .5), k * r * .5) < r + gap) return false;
-  if (Math.abs(x - wood.path(s)) < r + 5.6 || Math.abs(x - eyeX(s)) < r + 2.4) return false;
+  if (Math.abs(x - wood.path(s)) < r + 5.6 || Math.abs(x - eyeX(s)) < r + eye) return false;
   if (Math.abs(x - centre(s)) < 30 + r && (clearing(s - r) || clearing(s) || clearing(s + r))) return false;
   if (Math.abs(s - HOLLOW) < 66 + r && Math.abs(x - centre(HOLLOW)) < 52 + r) return false;
   if (near(LOGS, s, 30 + r) && Math.abs(x - centre(s)) < 14 + r) return false;
@@ -97,7 +97,7 @@ const DENSE = { hall: .60, birch: .85, roots: .62, village: .34, glade: .55, lot
 function block(j) {
   const had = blocks.get(j); if (had) return had; if (blocks.size > 1200) blocks.clear();
   const out = [], s0 = j * BLOCK, q = (i, k) => h2(j * 7.31 + i * 3.17, k * 5.7 + i * 1.3);
-  const add = (kind, s, x, r, i, more) => { if (room(s, x, r, more?.gap) && !out.some(o => Math.hypot(o.x - x, o.s - s) < (o.r + r) * .85)) out.push({ kind, s, x, r, id: j * 97 + i, ...more }); };
+  const add = (kind, s, x, r, i, more) => { if (room(s, x, r, more?.gap, more?.eye) && !out.some(o => Math.hypot(o.x - x, o.s - s) < (o.r + r) * .85)) out.push({ kind, s, x, r, id: j * 97 + i, ...more }); };
   const kind = kindAt(s0 + BLOCK / 2);
   if (kind === "hall" || kind === "shore") for (const side of [-1, 1]) {      // columns in pairs, like a church
     const i = side + 2; if (q(i, 1) < (kind === "hall" ? .08 : .5)) continue;
@@ -107,7 +107,7 @@ function block(j) {
   if (kind === "hall" || kind === "birch" || kind === "shore") { const side = q(19, 1) < .5 ? 1 : -1; if (q(19, 2) < .7) add("deadfall", s0 + q(19, 3) * BLOCK, centre(s0 + q(19, 3) * BLOCK) + side * (13 + q(19, 4) * 9), 4.6, 19, { side, b: 1.4 }); }
   if (kind === "roots") for (let i = 5; i < 10; i++) { const side = i % 2 ? 1 : -1, s = s0 + (i - 5) * 9 + q(i, 2) * 5, r = lerp(1.3, 3.2, q(i, 3)); add("giant", s, centre(s) + side * (8.4 + r + q(i, 4) * 5), r, i, { near: true, side, rooty: true }); }
   if (kind === "village") for (let i = 10; i < 14; i++) {
-    const side = i % 2 ? 1 : -1, s = s0 + (i < 12 ? 11 : 33) + (q(i, 2) - .5) * 6; if (q(i, 1) < .16) continue; add("house", s, centre(s) + side * (12.6 + q(i, 4) * 3.5), 4.6, i, { side, seed: q(i, 5), gap: 7.4 });
+    const side = i % 2 ? 1 : -1, s = s0 + (i < 12 ? 11 : 33) + (q(i, 2) - .5) * 6; if (q(i, 1) < .16) continue; add("house", s, centre(s) + side * (12.6 + q(i, 4) * 3.5), 4.6, i, { side, seed: q(i, 5), gap: 7.4, eye: 4 });
     if (q(i, 6) < .6) add("house", s + 6, centre(s) + side * (25 + q(i, 7) * 8), 4.6, i + 5, { side, seed: q(i, 8) });
   }
   if (kind === "caps") for (let i = 20; i < 34; i++) { if (q(i, 9) < .22) continue;
@@ -134,7 +134,7 @@ function bank(x, s) {
 }
 /** The great lotus flowers: [{ s, x, r }]. */
 export const lotuses = (s0, s1) => { const out = []; for (let i = Math.floor(s0 / 9); i * 9 < s1; i++) { const s = i * 9 + h2(i, 51) * 7, r = lerp(1.7, 4.2, h2(i, 52) ** 1.5); if (s < s0 || s >= s1 || kindAt(s) !== "lotus" || clearing(s) && h2(i, 53) < .5) continue; out.push({ s, r, id: i, x: centre(s) + (i % 2 ? 1 : -1) * (9 + r * 1.3 + h2(i, 54) * 13) }); } return out; };
-const free = (x, s, r) => bank(x, s) < -r && Math.abs(x - centre(s)) > 6.4 + r && Math.abs(x - wood.path(s)) > 5.2 + r && Math.abs(x - eyeX(s)) > 1.8 + r && !(Math.abs(s - HOLLOW) < 62 && Math.abs(x - centre(s)) < 48) && s < LENGTH + 40;
+const free = (x, s, r) => bank(x, s) < -r && Math.abs(x - centre(s)) > 6.4 + r && Math.abs(x - wood.path(s)) > 5.2 + r && Math.abs(x - eyeX(s)) > 2.8 + r && !(Math.abs(s - HOLLOW) < 62 && Math.abs(x - centre(s)) < 48) && s < LENGTH + 40;
 
 // ---- building a stretch
 const LEAF = [hex("#d9b862"), hex("#c8a24e"), hex("#b9c07a")], TONE = { hall: [C.cyan, C.mint], birch: [C.blue, C.cyan, C.violet], roots: [C.lime, C.mint, C.amber], village: [C.amber, C.blue], glade: [C.rose, C.violet, C.cream], lotus: [C.rose, C.pink, C.cream], caps: [C.pink, C.violet, C.cyan], lake: [C.blue, C.cyan], shore: [C.amber, C.rose] };
@@ -157,7 +157,7 @@ function scenery({ B, s0, s1, len }) {
     } else if (t.kind === "birch") W.birch(B, p, t.r, rr(24, 38), t.far || off > 30, LEAF[Math.floor(h2(t.id, 4) * 3)]);
     else if (t.kind === "deadfall") W.deadfall(B, p, rr(10, 15), rr(1.1, 1.7), Math.PI / 2 + rr(-.4, .4) + (R() < .5 ? Math.PI : 0), pick(tone));
     else if (t.kind === "house") W.house(B, p, (h2(t.id, 5) < .6 ? Math.PI / 2 : 0) + (h2(t.id, 6) - .5) * .5 + (t.side > 0 ? Math.PI : 0), { flip: t.seed < .5 });
-    else if (t.kind === "cap") { const w = tones(t.s); W.cap(B, [t.x, -.6, p[2]], t.h, t.hat, w[Math.floor(t.tone * w.length)], { sides: t.hat > 3 ? 14 : 10, m: 2.4, lean: [t.side * -t.h * .10 * h2(t.id, 8), (h2(t.id, 9) - .5) * t.h * .2] }); W.caps(B, [t.x + rr(-2, 2), -.2, p[2] + rr(1, 2.4)], rr(1.0, 2.2), 4, w[Math.floor(h2(t.id, 10) * w.length)]); }
+    else if (t.kind === "cap") { const w = tones(t.s); W.cap(B, [t.x, -.6, p[2]], t.h, t.hat, w[Math.floor(t.tone * w.length)], { sides: t.hat > 3 ? 14 : 10, m: 1.9, lean: [t.side * -t.h * .10 * h2(t.id, 8), (h2(t.id, 9) - .5) * t.h * .2] }); W.caps(B, [t.x + rr(-2, 2), -.2, p[2] + rr(1, 2.4)], rr(1.0, 2.2), 4, w[Math.floor(h2(t.id, 10) * w.length)]); }
     else if (t.kind === "snag") W.snag(B, p, t.h, t.r * .5);
   }
   if (kind === "hall") {      // boughs meet over the water where two columns face each other
@@ -166,7 +166,7 @@ function scenery({ B, s0, s1, len }) {
   }
   if (kind === "roots") {
     for (let i = 0; i < 5; i++) { const s = s0 + (i + .5) * len / 5 + rr(-2.5, 2.5), c = centre(s); if (kept(s) || clearing(s + 6) || noise(s / 46, 7) < .30) continue; const e = eyeX(s); W.rootArch(B, [Math.min(c - rr(9.4, 14), e - 5), 0, z(s) + rr(-4, 4)], [Math.max(c + rr(9.4, 14), e + 5), 0, z(s) + rr(-4, 4)], rr(8.6, 13), rr(.45, 1.15), pick(tone)); }
-    const s = s0 + 24, i = Math.floor(s0 / 48); if (i % 3 === 1 && !kept(s) && !clearing(s + 20) && !clearing(s - 20) && kindAt(s - 24) === "roots" && kindAt(s + 30) === "roots") W.banyan(B, centre(s), z(s), [9.2, Math.max(9.2, eyeX(s) - centre(s) + 5)], 13, pick(tone), zz => centre(s - zz) - centre(s));
+    const s = s0 + 24, i = Math.floor(s0 / 48); if (i % 3 === 1 && !kept(s) && !clearing(s + 20) && !clearing(s - 20) && kindAt(s - 24) === "roots" && kindAt(s + 30) === "roots") W.banyan(B, centre(s), z(s), [9.2, Math.max(9.2, eyeX(s) - centre(s) + 5)], 13, pick(tone), zz => centre(s0 - zz) - centre(s));
   }
   for (const S of LOGS) if (S >= s0 && S < s1) W.hollowLog(B, centre, z, S, 22, pick(tone));
   for (const q of SIGHTS) if (q.s >= s0 && q.s < s1) { if (q.kind === "boat") W.treeBoat(B, centre(q.s), 7.6, z(q.s)); else if (q.kind === "gate") W.moonGate(B, centre(q.s), z(q.s)); else if (q.kind === "bridge") W.oldBridge(B, centre(q.s), z(q.s)); else W.stairTree(B, [stairsAt(q), 0, z(q.s)], q.r, q.side); }
@@ -188,6 +188,10 @@ function scenery({ B, s0, s1, len }) {
   for (let i = 0; i < 4 * lush + 3; i++) {
     const s = s0 + R() * len, side = R() < .5 ? -1 : 1, x = centre(s) + side * rr(6.6, 19); if (!free(x, s, .8)) continue;
     const reed = R() < .35; for (let k = 0; k < 4; k++) { const u = x + rr(-2, 2) + side * 1, v = s + rr(-2.4, 2.4); if (!free(u, v, .2)) continue; if (reed) W.blades(B, [u, 0, z(v)], rr(1.4, 3), 6, C.leaf[1], R() < .4 ? pick(tone) : null); else W.lotus(B, [u, .06, z(v)], rr(.35, .8), R() < .5 ? pick(tone) : null); }
+  }
+  if (kind === "glade" && s0 > HOLLOW) for (let i = 0; i < 8; i++) {      // past the moths' tree the flowers are taller than houses
+    const s = s0 + (i + R()) * len / 8, side = i % 2 ? 1 : -1, h = rr(7, 13), x = side > 0 ? Math.max(centre(s) + rr(10, 19), eyeX(s) + 3.4 + h * .42) : centre(s) - rr(10, 19); if (!free(x, s, 1.4) || clearing(s) && R() < .6) continue;
+    W.isle(B, [x, 0, z(s)], 1.5, .4); W.bellflower(B, [x, .2, z(s)], h, pick(tone), -side, .95); W.blades(B, [x + side * .6, .2, z(s)], 2.6, 8, C.leaf[1]);
   }
   if (kind === "lotus") {      // the flowers themselves are drawn by the actors, because they open
     for (const f of lotuses(s0, s1)) { W.greatPad(B, [f.x + f.r * .9, .05, z(f.s) + f.r * .5], f.r * 1.15); W.isle(B, [f.x, 0, z(f.s)], f.r * .34, .3); }
@@ -211,7 +215,7 @@ const ASKS = [
   { m: 6926, kind: "hollow", type: "even", n: 8, call: "8 even strokes", done: "All of it", say: "Into the tree. Quietly. Evenly." },
   { m: 7480, kind: "bloom", type: "soft", n: 5, call: "5 slow recoveries", done: "In flower" },
   { m: 8096, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "Rung clean" },
-  { m: 8630, kind: "vines", type: "strong", n: 4, call: "4 strong pulls", done: "Through", say: "Creepers. Now you may pull." },
+  { m: 8630, kind: "vines", type: "strong", n: 4, call: "4 strong pulls", done: "Through" },
   { m: 9300, kind: "caps", type: "hold", n: 6, call: "6 pulls the same", done: "Breathe in" },
   { m: 9960, kind: "dark", type: "soft", n: 6, call: "6 slow recoveries", done: "She's back", say: "She's worn out. Let her sleep. Follow the moths, and go gently." },
   { m: 10240, kind: "walk", type: "hold", n: 6, call: "6 pulls the same", done: "In step", say: "Our friend again. Keep in step with it." },
@@ -243,7 +247,7 @@ const wood = defineWorld({
   beats: [
     { at: 6, say: "Still there? Good. So is she." }, { at: 175, say: "Keep that beat. It is all she needs." }, { at: 318, say: "Mind your head." }, { at: 520, say: "Eyes. They only open for her." },
     { at: 1004, say: "Odd. That tree was dead a minute ago." }, { at: 1596, say: "Did that tree just move?" }, { at: 1800, say: "A boat. Up there. The water has been higher." },
-    { at: 4180, say: "Don't eat anything in here." }, { at: 5560, say: "All that size, and it was only helping." }, { at: 6200, say: "The moths are all going one way." },
+    { at: 4180, say: "Don't eat anything in here." }, { at: 4538, say: "It is only looking. So are you." }, { at: 5560, say: "All that size, and it was only helping." }, { at: 6200, say: "The moths are all going one way." },
     { at: 7060, say: "Every scrap they ever took. They kept it for her." }, { at: 7240, say: "You chased them off, back on your river. Everyone does." },
     { at: 10440, say: "That was blind, all of it. Neither of you stopped." }, { at: 12080, say: "Look at the eyes now. They have stopped hiding." },
     { at: 13900, say: "That glow ahead is not hers." }, { at: 14470, say: "It goes no further than this. You do." },

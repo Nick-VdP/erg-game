@@ -166,7 +166,7 @@ const add3 = (p, y) => [p[0], p[1] + y, p[2]];
 function shore(t) {
   const { B, s0, len, put } = t;
   for (let i = 0; i < 74; i++) {
-    const s = s0 + R() * len, side = R() < .5 ? -1 : 1, p = find(s), k = p.kind, q = R(), d = rr(.15, 4.4) * (k === "K" ? 1.6 : 1), x = beside(s, side, k === "K" ? d + 1.4 : d); if (p.s1 - s < 2 || s - p.s0 < 4) continue;
+    const s = s0 + R() * len, side = R() < .5 ? -1 : 1, p = find(s), k = p.kind, q = R(), d = k === "C" && q > .5 && q < .72 ? rr(.1, .9) : rr(.15, 4.4) * (k === "K" ? 1.6 : 1), x = beside(s, side, k === "K" ? d + 1.4 : d); if (p.s1 - s < 2 || s - p.s0 < 4) continue;
     const at = put(x, s, .04);
     if (k === "T") q < .30 ? M.rock(B, at, rr(.16, .5), { pal: PAL.chalk }) : q < .42 ? S.agave(B, at, rr(.6, 1.1)) : q < .5 ? S.cushion(B, at, rr(.35, .7), R() < .5 ? PAL.magenta : PAL.blush) : M.grass(B, at, rr(.4, .8), 5, PAL.straw);
     else if (k === "G") q < .2 ? S.fern(B, at, rr(.6, 1.1)) : q < .42 ? M.bush(B, at, rr(.4, .8), PAL.fern) : q < .62 ? S.cushion(B, at, rr(.4, .8), pick([PAL.magenta, PAL.lilac, PAL.blush])) : M.grass(B, at, rr(.5, .9), 6);
@@ -194,6 +194,7 @@ const PLACES = {
       const flight = (side, first, n) => { let d = first, v = s; for (let k = 0; k < n; k++) { const r = lerp(1.5, 3.4, h2(i * 9 + k + side * 40, 63)), x = beside(v, side, d + r * .8), y = Math.max(land(x, v), land(beside(v, side, d + r * 1.4), v) - .5); S.basin(B, [x, y + .32, -(v - s0)], r, 1.1, side > 0 ? Math.PI : 0); if (h2(i + k, 65) < .5) S.basin(B, [beside(v + r * 1.9, side, d + r * 1.1), y + .12, -(v + r * 1.9 - s0)], r * .7, .9, side > 0 ? Math.PI : 0); d += r * 1.55; v += (h2(i * 5 + k, 64) - .5) * 5; } };
       flight(-p.open, 2.6, 4 + Math.floor(h2(i, 62) * 4)); if (h2(i, 66) < .75) flight(p.open, 1.6, 2);
     });
+    const m = p.s0 + p.len * .4; if (!p.small && p.i % 2 === 0 && m >= a && m < b) { const side = p.i % 4 ? p.open : -p.open, d = side === p.open ? 3.6 : 12; S.colonnade(B, Array.from({ length: 6 }, (_, k) => put(beside(m + k * 3.6 - 9, side, d), m + k * 3.6 - 9, .1)), 5.6, p.i); }
   },
   // walled terraces: everything that can hang, hangs; and white bridges to row under
   G({ B, s0, put }, p, a, b) {
@@ -216,8 +217,9 @@ const PLACES = {
       const lost = noise(s * .11, side * 7 + 20) > .74; if (s - p.s0 < 1 || p.s1 - s < step + .5) continue; const e = v => [centre(v) + side * (halfWidth(v) - .12), 0, -(v - s0)]; S.quay(B, e(s), e(s + step - .06), p.top - 1.6, p.top + (lost ? .35 : 1.15) + .12 * h2(Math.round(s), side), [side, 0], 1.7);
     }
     every(a, b, 26, 91, s => { if (s - p.s0 > 8 && p.s1 - s > 8 && !posts(s - 14, s + 14).length) S.post(B, put(beside(s, way, 1.5), s, 0), 2); });
-    for (const o of posts(a, b)) { const q = postAt(o.s); S.post(B, put(q.x, o.s, 0), 5, true); if (o.i === 3) S.oldBoat(B, put(beside(o.s + 9, q.side, 4.2), o.s + 9, -.05), .12 * q.side); }
+    for (const o of posts(a, b)) { const q = postAt(o.s); S.post(B, put(q.x, o.s, 0), 5, true); if (o.i === 3) S.oldBoat(B, put(beside(o.s + 11, q.side, 4.4), o.s + 11, .05), -.25 * q.side); }
     const g = p.s1 - 7; if (g >= a && g < b) for (const side of [-1, 1]) S.oldGate(B, [centre(g) + side * (halfWidth(g) + .1), p.top + .3, -(g - s0)], side, h2(p.i, side + 92) < .5);
+    every(a, b, 8, 95, (s, i) => { const side = h2(i, 96) < .5 ? -1 : 1, d = 7 + 13 * h2(i, 97); if (s - p.s0 > 8 && p.s1 - s > 6) S.flowers(B, [beside(s, side, d), 0, s], 3.2, h2(i, 98) < .6 ? PAL.poppy : [PAL.white, PAL.straw], 14, (u, v) => (bank(u, v) > 6 ? put(u, v, 0) : null)); });
     const m = p.s0 + p.len * .5; if (m >= a && m < b) { if (p.i % 3 === 0) { const x = beside(m, p.open || 1, 5.5); S.ruin(B, put(x, m, .3), h2(p.i, 93) * 1.2 - .6 + (p.open > 0 ? Math.PI / 2 : -Math.PI / 2)); } else { const x = beside(m, way, 27); S.aqueduct(B, [x, land(x, m) - 2, -(m - s0) + 21], way > 0 ? Math.PI / 2 - .12 : Math.PI / 2 + .12, 6, 11, [2 + p.i % 3]); } }
   },
   L({ B, s0, put }, p, a, b) {
@@ -261,14 +263,17 @@ const SAYS = { 0: "She doesn't like heights. Three strong ones, and she'll come.
 const asks = [
   ...falls.filter(f => f.great && !f.end).map((f, k) => { const n = f.i === 0 ? 3 : f.bell % 5 === 0 ? 5 : 4; return { s: Math.round(f.s - n * 21 - 34), kind: "leap", fall: f.i, type: "strong", n, call: `${n} strong pulls`, done: "Hold on", say: SAYS[k] }; }),
   ...pools.filter(p => p.mark === "~").map((p, k) => ({ s: Math.round(p.s0 + 230), kind: "mirror", pool: p.i, type: "rest", n: 6, call: "Let it run", done: "There she is", seconds: 26, say: ["Stop pulling. She has never seen herself.", "Let her look again.", "Once more. Before it gets dark."][k] })),
-  ...pools.filter(p => p.cave && p.km > 3).map((p, k) => ({ s: Math.round(p.cave.s0 - 24), kind: "curtain", pool: p.i, type: "even", n: 6, call: "6 even strokes", done: "Daylight", say: k ? "You know how this one goes." : "Row evenly and the water will let you see out." })),
+  ...pools.filter(p => p.cave && p.km > 3).map((p, k) => ({ s: Math.round(p.cave.s0 - 36), kind: "curtain", pool: p.i, type: "even", n: 6, call: "6 even strokes", done: "Daylight", say: k ? "You know how this one goes." : "Row evenly and the water will let you see out." })),
   ...pools.filter(p => p.mark === "%").map(p => ({ s: Math.round(p.s0 + 60), kind: "lotus", pool: p.i, type: "soft", n: 5, call: "5 slow recoveries", done: "All of them", say: "They only open for people who are not in a hurry." })),
   { s: LIP - 240, kind: "night", fall: falls.length - 1, type: "strong", n: 10, call: "10 hard pulls", done: "Hold on to her", say: "The highest step. Ten hard ones. Don't look down." },
 ].sort((a, b) => a.s - b.s);
 
+/** Near the great edges, the caves and the still pools nothing else should ask for attention. */
+const kept = s => falls.some(f => f.great && s > f.s - 60 && s < f.s + 40) || pools.some(p => p.cave && s > p.cave.s0 - 20 && s < p.cave.s1 + 20) || asks.some(a => a.kind === "mirror" && s > a.s - 20 && s < a.s + 60);
+
 const stair = defineWorld({
   id: "stair", name: "The Water Stair", metres: 15000, travel: "water", surface: "water",
-  centre, halfWidth, bank, waterY, land, paint, scenery, light, sheetY,
+  centre, halfWidth, bank, waterY, land, paint, scenery, light, sheetY, kept,
   obstacles: (s0, s1) => islesIn(s0, s1).map(o => ({ s: o.s, x: o.x, side: o.side, kind: "isle", clear: o.r + 4.6, id: o.id })),
   water: [[.62, .90, .78], [.13, .64, .62], [.02, .36, .48]], rise: -.06, horizon: false, view: { high: 4.3, fov: 45 },
   marks: ["First", "Rope", "Salmon", "Goat", "Lock", "Echo", "Fern", "Noon", "Mirror", "Swift", "Wheel", "Orange", "Thunder", "Gold", "Last"], markWord: "Bell",

@@ -80,6 +80,10 @@ test("a challenge counts what it asks for, pays once, and costs nothing when mis
   p.ask({ type: "rest", n: 3 }); for (let i = 0; i < 60; i++) p.tick(.1); assert.equal(done.length, 5);
   const before = p.score, streak = p.streak; p.ask({ type: "strong", n: 9, seconds: 5 }); p.tick(6); assert.equal(over.length, 1); assert.equal(p.score, before); assert.equal(p.streak, streak);
 });
+test("what counts as clean follows how even the player is", () => {
+  const p = new Play(); row(p, 40); const strict = p.even; for (let i = 0; i < 40; i++) row(p, 1, { power: i % 2 ? 88 : 113 });
+  assert.ok(strict <= .14 && p.even >= .2, `${strict} and ${p.even}`);
+});
 test("strong pulls asked for by a challenge count as clean", () => { const p = new Play(); row(p, 6); p.ask({ type: "strong", n: 4 }); const c = p.clean; row(p, 4, { power: 150 }); assert.equal(p.clean, c + 4); });
 
 for (const w of WORLDS) {
@@ -100,7 +104,7 @@ for (const w of WORLDS) {
   test(`${w.id}: what it says fits: short lines, in order, inside the world`, () => {
     for (const b of w.beats) { assert.ok(b.at >= 0 && b.at <= w.metres); if (b.say) assert.ok(b.say.split(/\s+/).length <= 16, b.say); }
     for (const c of w.challenges(0, w.length)) { assert.ok(["strong", "even", "soft", "hold", "rest"].includes(c.type)); assert.ok(c.n >= 2 && c.n <= 14); assert.ok(c.call.length <= 24, c.call); if (c.say) assert.ok(c.say.split(/\s+/).length <= 20, c.say); }
-    assert.ok(w.before.length && w.before[0][0] === 0); assert.ok(["mist", "white", "dark"].includes(w.after.crossing));
+    assert.ok(w.before.length && w.before[0][0] === 0); assert.ok(["mist", "white", "dark", "storm"].includes(w.after.crossing));
   });
 }
 test("every challenge is asked, also when the PM5's tenths of a metre land exactly on it", () => {

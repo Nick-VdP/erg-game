@@ -5,7 +5,7 @@ import * as M from "../models.js";
 export const PAL = {
   chalk: ["#bfa980", "#b39a70", "#cbb58e", "#a99069"].map(hex), ochre: ["#b28058", "#a06f50", "#be9470"].map(hex), stone: ["#a99a8c", "#998b82", "#b9a893", "#8d817d"].map(hex), sand: hex("#cfab70"), straw: hex("#cdae55"), pool: hex("#4fc0b0"),
   grass: ["#4f8b2f", "#639a35", "#437c37", "#84993c"].map(hex), sage: ["#728a58", "#889a66"].map(hex), fern: ["#3c7d30", "#2f6e38", "#569436"].map(hex), cypress: ["#245f41", "#2e6e4a", "#1e523b"].map(hex), pine: ["#3c8a48", "#4c9a4a", "#2f7a48"].map(hex), olive: ["#8aa06c", "#9db07e", "#768e62"].map(hex), orange: ["#2f7d42", "#3f8f46", "#27703f"].map(hex),
-  magenta: ["#d62f86", "#ea4f9c", "#b8246f"].map(hex), lilac: ["#9a7be0", "#b79bec", "#835fcf"].map(hex), blush: ["#ffb3b0", "#ff8f96", "#ffd2c6"].map(hex), white: hex("#fff4e2"), marble: ["#ecdcc0", "#e2cfae", "#f3e6cd"].map(hex), bronze: hex("#d08a2c"), iron: hex("#4a4650"), bark: hex("#7d5b45"), timber: ["#80583c", "#8f6848", "#6d4a33"].map(hex), fruit: hex("#ff8a1e"),
+  magenta: ["#d62f86", "#ea4f9c", "#b8246f"].map(hex), lilac: ["#9a7be0", "#b79bec", "#835fcf"].map(hex), blush: ["#ffb3b0", "#ff8f96", "#ffd2c6"].map(hex), poppy: ["#e2412c", "#f0573a", "#c9331f"].map(hex), white: hex("#fff4e2"), marble: ["#ecdcc0", "#e2cfae", "#f3e6cd"].map(hex), bronze: hex("#d08a2c"), iron: hex("#4a4650"), bark: hex("#7d5b45"), timber: ["#80583c", "#8f6848", "#6d4a33"].map(hex), fruit: hex("#ff8a1e"),
   roofs: ["#2f8d95", "#cf5a3c", "#d99a2e", "#7c5fae"].map(hex),
 };
 const leafy = (B, p, h, wind) => { B.ao = q => lerp(.5, 1, clamp((q[1] - p[1]) / (h * .75))); B.sway = q => wind * clamp((q[1] - p[1]) / h) ** 2; };
@@ -92,21 +92,28 @@ export function steps(B, from, to, wide, n) {
 export function post(B, p, grooves = 2, old) {
   const n = 9, h = .9 + grooves * .5, at = frame(p, .2), rings = [round(at, -.4, .56, n), round(at, .5, .52, n)];
   for (let k = 0; k < grooves; k++) { const y = .56 + k * .5, tilt = (r, yy) => Array.from({ length: n }, (_, m) => { const a = (m + .5) / n * 6.283; return at(Math.cos(a) * r, yy + Math.cos(a) * .10, Math.sin(a) * r); }); rings.push(tilt(.53, y), tilt(.33, y + .12), tilt(.36, y + .22), tilt(.52, y + .32)); }
-  rings.push(round(at, h - .1, .53, n), round(at, h + .12, .6, n), round(at, h + .3, .36, n)); B.loft(rings, q => (Math.hypot(q[0] - p[0], q[2] - p[2]) < .43 ? pick(PAL.marble) : mix3(pick(PAL.stone), PAL.bark, .45)), [0, 1]);
+  rings.push(round(at, h - .1, .53, n), round(at, h + .12, .6, n), round(at, h + .3, .36, n)); B.loft(rings, q => (Math.hypot(q[0] - p[0], q[2] - p[2]) < .43 ? pick(PAL.marble) : mix3(pick(PAL.stone), PAL.bark, .8)), [0, 1]);
   if (old) { const c = hex("#c9a468"); for (let k = 0; k < 3; k++) { const y = 1.12 + k * .15; B.tube(Array.from({ length: 10 }, (_, m) => { const a = m / 9 * 6.283; return at(Math.cos(a) * .47, y + Math.cos(a) * .1 + m * .012, Math.sin(a) * .47); }), .085, 5, c, [1, 1]); } B.tube([at(.1, 1.1, .5), at(.2, .6, .7), at(.5, .1, 1.0), at(1.4, .06, 1.5), at(2.3, .05, 1.2)], .085, 5, c, [1, 1]); }
 }
-/** A long narrow rowing boat, very like yours, left on the grass a lifetime ago. */
+/** A long narrow rowing boat, very like yours, put up on trestles to dry, keel to the sky. Nobody came back for it. */
 export function oldBoat(B, p, turn) {
-  const at = frame(p, turn), n = 10, L = 4.9, wood = ["#8c8f8a", "#7b8079", "#9b9a8d"].map(hex), sec = t => { const z = lerp(-L, L, t), w = .62 * Math.sqrt(Math.max(.004, 1 - (2 * t - 1) ** 2)), k = .30 - .12 * Math.abs(2 * t - 1); return [at(-w, .52 + k * .2, z), at(-w * .7, .12, z), at(w * .7, .0, z), at(w, .34 + k * .2, z)]; };
-  for (let i = 0; i < n; i++) { const a = sec(i / n), b = sec((i + 1) / n); for (let k = 0; k < 3; k++) B.quad(a[k], a[k + 1], b[k + 1], b[k], () => pick(wood)); if (i !== 5 && i !== 6 && i !== 2) B.quad(a[0], a[3], b[3], b[0], () => mix3(pick(PAL.timber), wood[2], .5)); }
-  for (const s of [-1, 1]) B.tube([at(s * .4, .5, .6), at(s * 1.5, .62, .4)], .04, 4, PAL.iron, [1, 1]); cushion(B, at(.1, .35, .9), .5, PAL.lilac); fern(B, at(-.8, 0, -2.2), 1); fern(B, at(.9, 0, 2.4), .9);
+  const at = frame(p, turn), n = 14, L = 5.0, hull = ["#7fb0b4", "#8cbcbc", "#719fa8"].map(hex), sec = t => { const u = 2 * t - 1, z = u * L, w = .72 * Math.sqrt(Math.max(.01, 1 - Math.abs(u) ** 2.6)), k = .62 * (1 - .35 * u * u); return [at(-w, 1.35, z), at(-w * .94, 1.35 + k * .45, z), at(-w * .5, 1.35 + k, z), at(w * .5, 1.35 + k, z), at(w * .94, 1.35 + k * .45, z), at(w, 1.35, z)]; };
+  for (let i = 0; i < n; i++) { const a = sec(i / n), b = sec((i + 1) / n); for (let k = 0; k < 5; k++) B.quad(a[k], a[k + 1], b[k + 1], b[k], () => (k === 0 || k === 4 ? hex("#c2573f") : R() < .16 ? PAL.timber[1] : pick(hull))); B.quad(a[0], a[5], b[5], b[0], PAL.timber[2]); }
+  for (const z of [-2.5, 2.3]) for (const s of [-1, 1]) { B.tube([at(s * 1.0, -.2, z + .5), at(s * .35, 1.4, z)], .09, 4, PAL.timber[2], [0, 1]); B.tube([at(s * 1.0, -.2, z - .5), at(s * .35, 1.4, z)], .09, 4, PAL.timber[2], [0, 1]); B.tube([at(-.95, 1.28, z), at(.95, 1.28, z)], .09, 4, PAL.timber[1], [1, 1]); }
+  cushion(B, at(.2, 1.7, 3.0), .8, PAL.lilac, [.6, 0]); hanging(B, at(-.75, 1.5, 1.4), at(-.75, 1.5, 3.8), 1.4, PAL.lilac, 1.6); hanging(B, at(.75, 1.5, 1.4), at(.75, 1.5, 3.8), 1.4, PAL.lilac, 1.6); for (const z of [-3.6, -1, 1.2]) grass(B, at(1.1, 0, z)); fern(B, at(-1.3, 0, -1), 1.1);
 }
+const grass = (B, p) => M.grass(B, p, .9, 9);
 export function urn(B, p, k = 1, plant) {
   const at = frame(p, 0); B.loft([round(at, 0, .22 * k), round(at, .1 * k, .13 * k), round(at, .45 * k, .34 * k), round(at, .75 * k, .3 * k), round(at, .85 * k, .4 * k)], () => pick(PAL.marble), [0, 1]); if (plant) cushion(B, add(p, [0, 1.0 * k, 0]), .55 * k, plant);
 }
 export function column(B, p, h, broken) {
   const at = frame(p, 0); block(B, at, -.62, .62, -.6, .25, -.62, .62, pick(PAL.marble)); B.loft([round(at, .25, .46, 9), round(at, h * .5, .43, 9), round(at, h, .37, 9)], () => pick(PAL.marble), [0, 1]);
   if (broken) { const q = add(p, [rr(.8, 1.6), .1, rr(-1, 1)]); B.tube([q, add(q, [1.5, .12, .6])], .4, 9, () => pick(PAL.marble), [1, 1]); } else block(B, at, -.6, .6, h, h + .35, -.6, .6, pick(PAL.marble), [1, 1]);
+}
+/** What is left of a hall that looked out over the pools: a row of columns, some whole, some not. places: where they stand. */
+export function colonnade(B, places, h, key) {
+  const whole = places.map((_, i) => ((i * 7 + key) % 5) > 1); places.forEach((p, i) => column(B, p, whole[i] ? h : h * rr(.25, .6), !whole[i]));
+  for (let i = 1; i < places.length; i++) if (whole[i] && whole[i - 1]) { const a = add(places[i - 1], [0, h + .35, 0]), b = add(places[i], [0, h + .35, 0]), y = Math.max(a[1], b[1]), q = (p, x, dy) => [p[0] + x, y + dy, p[2]]; B.loft([[q(a, -.55, 0), q(a, .55, 0), q(b, .55, 0), q(b, -.55, 0)], [q(a, -.62, .75), q(a, .62, .75), q(b, .62, .75), q(b, -.62, .75)]], () => pick(PAL.marble), [1, 1]); if (R() < .6) hanging(B, q(a, .6, .7), q(b, .6, .7), 1.8, PAL.magenta, .9); }
 }
 /** One length of balustrade between two points. */
 export function balustrade(B, a, b) {
@@ -200,7 +207,7 @@ export function goat(B, coat = 0) {
   for (const s of [-1, 1]) { B.tube([[s * .08, 1.8, -.9], [s * .16, 2.1, -.75], [s * .24, 2.2, -.45]], [.06, .045, .015], 4, PAL.iron, [0, 0]); B.tri([s * .12, 1.75, -.88], [s * .34, 1.68, -.85], [s * .15, 1.65, -.84], c); } B.tri([-.06, 1.15, .66], [.06, 1.15, .66], [0, 1.35, .86], c);
 }
 export function salmon(B) {
-  const s = [hex("#f2a08c"), hex("#c9d3d8"), hex("#8fa3ad")], ring = (z, r, k) => [[0, r * k, z], [r * .55, 0, z], [0, -r * k, z], [-r * .55, 0, z]]; B.loft([ring(-.62, .05, 1), ring(-.3, .2, 1), ring(.1, .22, 1), ring(.5, .07, 1)], q => (q[1] > .06 ? s[2] : q[1] < -.06 ? s[1] : s[0]), [1, 1], [0, .9, .2]); B.tri([0, 0, .45], [0, .24, .78], [0, .02, .62], s[2]); B.tri([0, 0, .45], [0, -.24, .78], [0, -.02, .62], s[2]); B.tri([0, .18, -.05], [0, .36, .12], [0, .16, .2], s[2]);
+  const s = [hex("#ee6a4e"), hex("#ffd2bd"), hex("#d8432f")], ring = (z, r, k) => [[0, r * k, z], [r * .55, 0, z], [0, -r * k, z], [-r * .55, 0, z]]; B.loft([ring(-.62, .05, 1), ring(-.3, .2, 1), ring(.1, .22, 1), ring(.5, .07, 1)], q => (q[1] > .06 ? s[2] : q[1] < -.06 ? s[1] : s[0]), [hex("#4f8a5a"), 1], [.12, .6, .2]); B.tri([0, 0, .45], [0, .24, .78], [0, .02, .62], s[2]); B.tri([0, 0, .45], [0, -.24, .78], [0, -.02, .62], s[2]); B.tri([0, .18, -.05], [0, .36, .12], [0, .16, .2], s[2]);
 }
 /** A swift: a dark sickle that glides. */
 export function swift(B) { const c = hex("#3a3f55"), d = hex("#565c78"); for (const s of [-1, 1]) { B.tri([0, 0, -.12], [s * .42, .08, -.10], [s * .06, 0, .12], c); B.tri([s * .42, .08, -.10], [s * .95, .02, .22], [s * .25, .04, .06], d); } B.tube([[0, 0, -.28], [0, .01, 0], [0, 0, .3]], [.03, .08, .02], 4, c, [1, 1]); B.tri([0, 0, .25], [.09, 0, .46], [-.09, 0, .46], d); }

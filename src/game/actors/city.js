@@ -43,17 +43,17 @@ const sparkFS = `precision highp float; in vec2 vU; in vec4 vC; out vec4 o; void
 const petalVS = R => `${FLY} in vec4 col; ${R.BEND} out vec3 vP; out vec3 vC;
 void main(){ float age=uTime-from.w; if(age<0.||age>go.w){ gl_Position=vec4(2.,2.,2.,1.); return; } float c=how.x, d=(1.-exp(-c*age))/c, t=fract(from.w*7.3+go.x*3.1+go.z), a=age*(4.+5.*t)+t*40.; vec3 p=from.xyz+go.xyz*d; p.y-=how.y/c*(age-d); p.x+=sin(age*2.1+t*30.)*.25*min(1.,age); float down=smoothstep(.25,.0,p.y-uPlane-.07); p.y=max(p.y,uPlane+.07);
   vec3 q=position*look.w*smoothstep(0.,.12,age)*smoothstep(go.w,go.w-.8,age); q.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*q.yz; q=mix(q,vec3(position.x,0.,position.y)*look.w*smoothstep(go.w,go.w-.8,age),down); float b=t*20.+a*.4*(1.-down); q.xz=mat2(cos(b),sin(b),-sin(b),cos(b))*q.xz;
-  p=(modelMatrix*vec4(p,1.)).xyz+q; vP=p; vC=look.rgb*col.rgb*col.rgb; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  p=(modelMatrix*vec4(p,1.)).xyz; p+=q*smoothstep(3.,8.,distance(p,uCam)); vP=p; vC=look.rgb*col.rgb*col.rgb; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const petalFS = R => R.COMMON + CITY + `in vec3 vP; in vec3 vC; out vec4 o; void main(){ vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; o=vec4(haze(vC*(light(vP,n,1.)+blast(vP,n)+vec3(1.,.65,.35)*.75*warmth(vP)),vP,0.),1.); }`;
 /** Paper lights on the water and in the air. fly = kind (0 floats, 1 rises for ever, 2 let go at a moment), speed, moment, how high. */
 const lightVS = mirror => R => `in vec3 position; in vec3 nrm; in vec4 col; in vec4 place,dress,fly; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform vec4 uBoat; ${R.BEND} out vec3 vP; flat out vec3 vN; out vec4 vC; flat out float vT;
 void main(){ float ph=dress.w*6.283, k=1.; vec3 at=(modelMatrix*vec4(place.xyz,1.)).xyz; if(fly.x<.5){ vec2 d=at.xz-uBoat.xy; float l=length(d); at.xz+=d/max(l,.01)*max(0.,4.4-l)*.9; at.y+=.05*sin(uTime*1.4+ph)-.05; at.xz+=.35*vec2(sin(uTime*.31+ph),cos(uTime*.23+ph)); }
   else { float h=fly.x<1.5?mod(uTime*fly.y+dress.w*fly.w,fly.w):max(0.,uTime-fly.z)*fly.y; k=smoothstep(0.,.06*fly.w,h)*smoothstep(fly.w,.8*fly.w,h); if(fly.x>1.5) k=step(0.,uTime-fly.z)*smoothstep(fly.w,.75*fly.w,h); at.y+=h; at.xz+=(.6+h*.06)*vec2(sin(uTime*.5+ph+h*.13),cos(uTime*.37+ph*2.)); }
-  vec3 p=at+position*place.w*k; vP=p; vN=nrm; vC=vec4(col.rgb*col.rgb*dress.rgb*(1.25-position.y*.7),1.); vT=dress.w; ${mirror ? "p.y=2.*uPlane-p.y;" : ""} p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  vec3 p=at+position*place.w*k*smoothstep(2.,5.,distance(at,uCam)); vP=p; vN=nrm; vC=vec4(col.rgb*col.rgb*dress.rgb*(1.25-position.y*.7),1.); vT=dress.w; ${mirror ? "p.y=2.*uPlane-p.y;" : ""} p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const lightFS = mirror => R => R.COMMON + CITY + `uniform float uPlane; in vec3 vP; flat in vec3 vN; in vec4 vC; flat in float vT; out vec4 o; void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} float r=length(vP.xz-uBoat.xy), w=(r-uPulse.x)/14., on=(1.+uPulse.y*exp(-w*w))*(.86+.14*sin(uTime*(3.+4.*vT)+vT*60.))*smoothstep(-5.,5.,r+vT*16.-uCity.z); o=vec4(haze(vC.rgb*(1.15*on+.05)*(.85+.15*abs(vN.x)),vP,.3),1.); }`;
 /** She, under water: what is left of a light that sinks. uSink: how deep, how bright. */
 const sinkVS = R => `in vec3 position; uniform mat4 viewMatrix,projectionMatrix; uniform vec4 uSink; uniform float uSinkD; ${R.BEND} out vec2 vU; void main(){ vU=position.xy; vec3 p=uSink.xyz; p.y+=bend(p.xz); vec4 e=viewMatrix*vec4(p,1.); e.xy+=position.xy*(5.5+uSinkD*.5); gl_Position=projectionMatrix*e; }`;
-const sinkFS = `precision highp float; in vec2 vU; uniform vec4 uSink; uniform float uSinkD,uTime; out vec4 o; void main(){ vec2 u=vU+vec2(sin(vU.y*17.+uTime*2.3),sin(vU.x*15.-uTime*1.9))*.014*(1.+uSinkD*.12); float r=length(u)*(5.5+uSinkD*.5), a=atan(u.y,u.x); float ball=smoothstep(.98,.80,r), k=clamp(uSinkD/10.,0.,1.);
+const sinkFS = `precision highp float; in vec2 vU; uniform vec4 uSink; uniform float uSinkD,uTime; out vec4 o; void main(){ vec2 u=vU+vec2(sin(vU.y*17.+uTime*2.3),sin(vU.x*15.-uTime*1.9))*.007*(1.+uSinkD*.12); float r=length(u)*(5.5+uSinkD*.5), a=atan(u.y,u.x); float ball=smoothstep(.98,.80,r), k=clamp(uSinkD/10.,0.,1.);
   vec3 near=vec3(1.5,1.28,.92), far=vec3(.06,.42,.50), c=mix(near,far,pow(k,.55)); float ray=.72+.28*sin(a*9.+uTime*.7)*sin(a*5.-uTime*.5); o=vec4(uSink.w*c*(ball*1.1+.62*exp(-r*1.05)*ray+.20*exp(-r*.42))*(1.-length(vU)*length(vU)),1.); }`;
 
 export default function (stage) {
@@ -244,8 +244,8 @@ export default function (stage) {
   seed(85); const globe = keep(stage.mesh(B => { T.shine(B, 0, () => B.ico([0, 0, 0], 1, 2, .015, hex("#ffe0b0"), [.85, 0, .3])); for (let i = 0; i < 6; i++) { const q = i / 6 * 6.283; B.sway = 0; T.shine(B, 0, () => B.tube(Array.from({ length: 9 }, (_, k) => { const e = -1.45 + k / 8 * 2.9; return [Math.cos(q + e * .6) * Math.cos(e) * 1.02, Math.sin(e) * 1.02, Math.sin(q + e * .6) * Math.cos(e) * 1.02]; }), .03, 3, T.C.glass[i], [0, 0], [1.6, 0, .3])); } }, { mat: paint.solid, shadow: false })); globe.visible = false; let swell = 0, lift = 0;
   function glass(dt) {
     const d = GLOBE - stage.s; globe.visible = d < 260 && d > -60 && lift >= 0; if (!globe.visible) return; const want = wish?.kind === "globe" ? wish.got / wish.n : lift > 0 ? 1 : swell; swell += (want - swell) * Math.min(1, dt * 1.6); if (lift > 0) lift += dt;
-    const p = beside(GLOBE, -1)(0, -4.4), y = 2.4 + 3.4 * swell + (lift > 0 ? 5.5 * (1 - Math.exp(-lift * .6)) : 0); a.set(p[0], y, stage.z(p[1])); globe.position.copy(a); globe.scale.setScalar(.4 + 3.3 * swell * (1 + .03 * Math.sin(stage.time * 5))); globe.rotation.y = stage.time * .3; halos.add(a.x, a.y, a.z, 4 + 9 * swell, [1, .72, .4], .5);
-    if (lift > 3.4) { for (let i = 0; i < 160; i++) { const e = Math.acos(1 - 2 * (i + .5) / 160), g = i * 2.4; one(petals, a.x, a.y, a.z, stage.time, Math.sin(e) * Math.cos(g) * 6, Math.cos(e) * 6 + 1, Math.sin(e) * Math.sin(g) * 6, 5, T.C.glass[i % 6], .16, 1, 7); } sound("crystal", 1, 3); sound("splash", .7); lift = -1; }
+    const p = beside(GLOBE, -1)(0, -4.4), y = 2.4 + 3.4 * swell + (lift > 0 ? 5 * (1 - Math.exp(-lift * .5)) : 0); a.set(p[0], y, stage.z(p[1])); globe.position.copy(a); globe.scale.setScalar(.4 + 3.3 * swell * (1 + .03 * Math.sin(stage.time * 5))); globe.rotation.y = stage.time * .3; halos.add(a.x, a.y, a.z, 4 + 9 * swell, [1, .72, .4], .5);
+    if (lift > 5) { for (let i = 0; i < 160; i++) { const e = Math.acos(1 - 2 * (i + .5) / 160), g = i * 2.4; one(petals, a.x, a.y, a.z, stage.time, Math.sin(e) * Math.cos(g) * 6, Math.cos(e) * 6 + 1, Math.sin(e) * Math.sin(g) * 6, 5, T.C.glass[i % 6], .16, 1, 7); } sound("crystal", 1, 3); sound("splash", .7); lift = -1; }
   }
 
   // ---- the night it all goes out
@@ -266,6 +266,8 @@ export default function (stage) {
     dark = t < 1.6 ? -60 : -8 + 22 * (t - 1.6) + 15 * (t - 1.6) ** 2; if (dark > 900) dark = 900;      // every light in the city, from near to far
     U.uCheer.value.set(0, 0);
   }
+  // A sentence that is never finished: it begins on the pull before the last one, and the rope takes the voice with it.
+  let warned = gone > 0; const warn = () => { if (!warned) { warned = true; stage.voice?.say?.("Listen to me. That rope is older than you think, and I", true); } };
   const still = t => smooth(1.2, 6, t);
   stage.tweak = m => { if (!gone) return m; const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
   // The camera stays with her for a while; the boat glides on without her.
@@ -286,7 +288,7 @@ export default function (stage) {
     else if (d.kind === "quiet") { faded = Math.max(loss(), faded - .17); beat = .5; if (n > 1) release(3, 8, 40); }
     else if (d.kind === "glide") { release(16); faded = Math.max(loss(), faded - .13); }
     else if (d.kind === "race") { rocket(165, spot().over() * .7, 24, n % 2, .1, undefined, .85); }
-    else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === d.n - 2) stage.voice?.say?.("Listen to me. That rope is older than you think, and I", true); }
+    else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === d.n - 1) warn(); }
   }
   /** The furnaces answer: fire out of the arches, sparks from every chimney. */
   function forge(n) {
@@ -307,10 +309,10 @@ export default function (stage) {
   return {
     tick(dt) {
       const last = RACES.some(q => stage.s > q[0] - 20 && stage.s < q[1] + 160); if (!last) won = -99; fires += ((wish?.kind === "fire" ? 1 : 0) - fires) * Math.min(1, dt); if (fires < .02) fires = 0;
-      lamps(dt); she(dt); lists(); flash(dt); far(dt); race(dt); dragon(dt); ferry(); catwalk(); child(dt); glass(dt); night(dt); up2(sparks); up2(petals); if (!gone && stage.s > END - 45) snap();
+      lamps(dt); she(dt); lists(); flash(dt); far(dt); race(dt); dragon(dt); ferry(); catwalk(); child(dt); glass(dt); night(dt); up2(sparks); up2(petals); if (!gone && stage.s > BREAK - 20) warn(); if (!gone && stage.s > END - 45) snap();
     },
     event(name, d) {
-      if (name === "drive") { if (!gone && ((wish?.kind === "last" && wish.got >= wish.n - 1) || stage.s > BREAK)) return snap(); goal = Math.max(goal, stage.s + lerp(8, 42, smooth(0, 250 * UNITS_PER_METRE, stage.s))) + 6; pulse = 0; beat = Math.max(beat, .5); if (gone) stage.sound?.quiet?.(); }
+      if (name === "drive") { if (!gone && ((wish?.kind === "last" && wish.got >= wish.n - 1) || stage.s > BREAK)) return snap(); goal = Math.max(goal, stage.s + lerp(27, 62, smooth(0, 110 * UNITS_PER_METRE, stage.s))) + 7; pulse = 0; beat = Math.max(beat, .5); if (gone) stage.sound?.quiet?.(); }
       else if (gone) return;
       else if (name === "graded" && !wish) { const k = play()?.lift ?? 0, calm = (stage.kinds?.back ?? 0) + (stage.kinds?.garden ?? 0); if (k > .7 && stage.s > 300 * UNITS_PER_METRE && calm < .5) { flowers(14); cheer = Math.min(1, cheer + .5); goal += 16; sound("cheer", .35); faded = clamp(faded + .05, 0, .9); } else if (d.clean && calm > .5) faded = Math.max(loss(), faded - .035); }
       else if (name === "beat" && d.do === "hello") { goal += 170; cheer = 1.3; beat = 1.5; pulse = 0; confetti(150); sound("cheer", 1); for (let i = 0; i < 5; i++) rocket(140 + 12 * i, spot().over() * .8, 20 + 3 * i, i % 3, .4 + i * .45); }
