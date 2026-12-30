@@ -1,0 +1,11 @@
+{
+  "name": "erg-game",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "A game played by rowing: live data from a Concept2 PM5 over Web Bluetooth.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test"
+  }
+}
