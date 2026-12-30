@@ -49,8 +49,9 @@ export class Hud {
     const s = this.svg = el("svg", { viewBox: `0 0 ${W} 390` }, this.root); this.root.replaceChildren(s);
     plate(s, [[13, 18], [118, 10], [250, 14], [266, 54], [250, 85], [120, 92], [21, 87], [8, 50]], 5); this.paceG = el("g", {}, s); this.paceL = label(s, "/500m", 0, 76.5, 16);
     const R = W - 844; plate(s, [[697 + R, 15], [770 + R, 10], [830 + R, 16], [836 + R, 56], [829 + R, 101], [764 + R, 107], [694 + R, 100], [688 + R, 54]], 8); this.wattG = el("g", {}, s); this.rateG = el("g", {}, s); label(s, "W", 783 + R, 50, 20); label(s, "spm", 783 + R, 95, 17); this.R = R;
-    // journey, bottom left
-    plate(s, [[12, 336], [110, 328], [252, 332], [264, 354], [250, 378], [116, 383], [20, 378], [7, 356]], 14); this.goal = label(s, "", 24, 352, 15); this.goalBar = el("rect", { x: 24, y: 360, width: 0, height: 9, fill: "#ffc545" }, s); el("rect", { x: 24, y: 360, width: 216, height: 9, fill: "none", stroke: "#2c6a77", "stroke-width": 1.5 }, s);
+    // the way to the next landmark, bottom left, so that the landmark itself stays in view. Top middle: one mark for every part of a challenge
+    const c = this.c = Math.round((266 + 688 + R) / 2); plate(s, [[12, 345], [110, 340], [252, 344], [263, 361], [250, 380], [116, 384], [20, 381], [7, 363]], 14); this.goal = label(s, "", 24, 361, 15); this.goalBar = el("rect", { x: 24, y: 367, width: 0, height: 7, fill: "#ffc545" }, s); el("rect", { x: 24, y: 367, width: 216, height: 7, fill: "none", stroke: "#2c6a77", "stroke-width": 1.5 }, s);
+    this.pips = el("g", {}, s);
     // boost, bottom right
     const X = this.X = 556 + R, Y = 338; plate(s, [[X - 46, Y - 5], [X + 40, Y - 13], [X + 170, Y - 9], [X + 244, Y - 11], [X + 251, Y + 15], [X + 239, Y + 38], [X + 110, Y + 41], [X - 34, Y + 37], [X - 53, Y + 16]], 21);
     const b = [[X - 22, Y - 3], [X - 38, Y + 17], [X - 28, Y + 17], [X - 33, Y + 32], [X - 14, Y + 11], [X - 24, Y + 11]]; poly([b[0], b[1], b[2], b[5]], "#ffe08a", s); poly([b[5], b[2], b[3], b[4]], "#ffab2e", s);
@@ -73,6 +74,7 @@ export class Hud {
     this.#if("boosting", v.boosting, on => this.svg.classList.toggle("boosting", on)); this.#if("ready", v.ready, on => this.svg.classList.toggle("ready", on));
     this.#if("score", v.score + (v.multiplier > 1 ? `  ×${v.multiplier}` : ""), t => { this.score.textContent = t; });
     this.#if("goal", v.goal, t => { this.goal.textContent = t; }); this.#if("bar", Math.round(v.progress * 216), w => this.goalBar.setAttribute("width", w));
+    this.#if("pips", v.n ? `${v.got}/${v.n}` : "", () => { this.pips.replaceChildren(); const w = Math.min(34, 300 / v.n); for (let i = 0; i < v.n; i++) { const x = this.c + (i - (v.n - 1) / 2) * w, y = 40, r = w * .38, on = i < v.got; poly([[x, y - r * 1.3], [x + r, y], [x, y + r * 1.3], [x - r, y]], on ? "#ffc545" : "#123b4a", this.pips, { stroke: on ? "#fff0b8" : "#cfe6e2", "stroke-width": 2 }); } });
     this.#if("power", v.power, t => { this.power.textContent = t; });
   }
 }

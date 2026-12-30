@@ -151,23 +151,73 @@ export function stones(B, p) {
   B.box(add(p, [3.4, 3.4, 1.6]), [.9, .5, 3.6], PAL.rock[1], .1);
 }
 
-/** The signal tower on its crag: the thing on the horizon you are rowing toward. Stands at the origin. */
-export function tower(B, tint = 0) {
+export function post(B, p) {
+  B.tube([p, add(p, [0, 3.4, 0])], .24, 7, PAL.dark, [0, 1]); B.tube([add(p, [0, 2.7, 0]), add(p, [0, 3.0, 0])], .32, 7, hex("#d2563c"), [1, 1]);
+  B.tube([add(p, [0, -.2, 1.8]), add(p, [0, 2.6, 0])], .12, 5, PAL.dark, [0, 0]);
+}
+/** The stone sides of a lock. The gates hang between them and are drawn apart, because they move. */
+export const LOCK_HALF = 5.4;
+export function lock(B, c, w, z) {
+  const st = () => pick(PAL.rock);
+  for (const s of [-1, 1]) {
+    const inner = c + s * LOCK_HALF, outer = c + s * (w + 5);
+    for (const [a, b, y] of [[-7, -2.5, 1.5], [-2.5, 2.5, 1.9], [2.5, 7, 1.5]]) { const x0 = Math.min(inner, outer), x1 = Math.max(inner, outer), q = (x, yy, zz) => [x, yy, z + zz]; B.jit = .08; for (let i = 0; i < 4; i++) { const u = lerp(x0, x1, i / 4), v = lerp(x0, x1, (i + 1) / 4); B.loft([[q(u, -1.4, a), q(v, -1.4, a), q(v, -1.4, b), q(u, -1.4, b)], [q(u, y, a), q(v, y, a), q(v, y, b), q(u, y, b)]], st, [0, 1]); } B.jit = .05; }
+    B.box([inner + s * .35, 2.2, z], [.7, .7, .7], PAL.cream); for (const k of [-6, 6]) B.tube([[inner + s * .6, 1.4, z + k], [inner + s * .6, 2.3, z + k]], .16, 6, hex("#2b2f3a"), [0, 1]);
+  }
+}
+/** The great weir: a wall right across the river between two old towers. */
+export function weir(B, c, w, z) {
+  const st = () => pick(PAL.rock), n = 14, W = w + 4;
+  B.jit = .08;
+  for (let i = 0; i < n; i++) { const a = lerp(-W, W, i / n), b = lerp(-W, W, (i + 1) / n), q = (x, y, d) => [c + x, y, z + d]; B.loft([[q(a, -1.4, 3.2), q(b, -1.4, 3.2), q(b, -1.4, -2.2), q(a, -1.4, -2.2)], [q(a, 1.5, 1.2), q(b, 1.5, 1.2), q(b, 1.5, -1.4), q(a, 1.5, -1.4)], [q(a, 1.9, .9), q(b, 1.9, .9), q(b, 1.9, -1.2), q(a, 1.9, -1.2)]], st, [0, 1]); }
+  for (const s of [-1, 1]) {
+    const x = c + s * (w + 3.2), R8 = (y, r) => Array.from({ length: 8 }, (_, k) => { const a = (k + .5) / 8 * 6.283; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; });
+    B.loft([R8(-1, 3.4), R8(3, 2.9), R8(8.5, 2.5)], st, [0, 0]); B.loft([R8(8.5, 3.1), R8(9.4, 3.1)], PAL.cream, [1, 1]); B.loft([R8(9.4, 2.7), R8(13.2, .1)], pick(PAL.roof), [0, 1]);
+    B.box([x - s * 2.6, 6.2, z + .4], [.3, 1.2, .8], PAL.lamp, 0, [2.6, 0, .5]);
+  }
+  B.jit = .05;
+}
+export function gate(B) {          // one leaf, hinged at the origin, reaching along +x
+  const plank = [hex("#7a4f34"), hex("#8a5c3d"), hex("#6b452e")];
+  for (let i = 0; i < 9; i++) B.box([.32 + i * .6, .35, 0], [.56, 3.1, .22], plank[i % 3]);
+  for (const y of [-.7, .5, 1.6]) B.box([2.72, y, .17], [5.4, .22, .14], PAL.dark);
+  B.box([2.4, 2.15, 0], [6.4, .26, .3], PAL.cream);
+}
+export function barge(B) {
+  const hull = hex("#3f6f7d"), dark = hex("#2f5562"), n = 10, ring = t => { const x = lerp(-5, 5, t), b = 1.25 * Math.pow(Math.max(0, 1 - Math.abs(t * 2 - 1) ** 5), .5) + .12; return [[x, .75, b], [x, -.35, b * .85], [x, -.35, -b * .85], [x, .75, -b]]; };
+  for (let i = 0; i < n; i++) { const a = ring(i / n), b = ring((i + 1) / n); for (let k = 0; k < 3; k++) B.quad(a[k], a[k + 1], b[k + 1], b[k], k === 1 ? dark : hull); B.quad(a[0], a[3], b[3], b[0], PAL.wood); B.quad(add(a[0], [0, .02, .02]), add(a[0], [0, -.18, .03]), add(b[0], [0, -.18, .03]), add(b[0], [0, .02, .02]), hex("#e8c25a")); }
+  B.box([-1.6, 1.4, 0], [3.4, 1.3, 1.8], hex("#c8553d")); B.box([-1.6, 2.1, 0], [3.8, .16, 2.1], PAL.cream); for (const x of [-2.6, -1.6, -.6]) for (const z of [-.92, .92]) B.box([x, 1.5, z], [.5, .5, .06], PAL.lamp, 0, [1.2, 0, .3]);
+  for (const [x, z] of [[1.4, .3], [2.4, -.3], [3.2, .25]]) B.box([x, 1.1, z], [.8, .7, .8], pick([PAL.wood, hex("#b98256"), hex("#8f6a4a")]), R());
+  B.tube([[-3.0, 2.1, .4], [-3.0, 3.0, .4]], .14, 6, PAL.dark, [0, 1]);
+}
+/** The iron ring of an old mooring, with a bit of someone else's rope. */
+export function ring(B) {
+  B.ico([0, 0, 0], [1.3, 1.5, 1.1], 1, .15, PAL.rock[1]); const iron = hex("#4a4650"), N = 12, P = a => [Math.cos(a) * .42, 1.0 + Math.sin(a) * .42, 1.0];
+  B.tube(Array.from({ length: N + 1 }, (_, i) => P(i / N * 6.283)), .07, 5, iron, [0, 0]); B.tube([[0, .6, 1.02], [.12, .1, 1.1], [.05, -.5, 1.15]], [.07, .06, .03], 5, hex("#d9b98a"), [1, 1]);
+}
+
+/** The signal tower on its crag: the thing on the horizon you are rowing toward. Stands at the origin.
+ *  part: "body", or its lamp alone, "lit" or "dark". */
+export function tower(B, tint = 0, part = "body") {
+  if (part !== "body") {
+    const lit = part === "lit", ring8 = (y, r) => Array.from({ length: 8 }, (_, k) => { const a = (k + .5) / 8 * 6.283; return [Math.cos(a) * r, y, Math.sin(a) * r]; }), glass = lit ? hex("#ffd27a") : hex("#5f7480");
+    B.loft([ring8(37.6, 2.3), ring8(41.6, 2.3)], glass, [0, 0], lit ? [5.5, 0, .75] : [0, .6, .2]);
+    for (const [y, a] of [[23, 1.35], [28.5, 1.9], [31, 1.0], [25, 4.2]]) B.box([Math.cos(a) * 3.5, y, Math.sin(a) * 3.5], [.95, 2.1, .7], lit ? PAL.lamp : hex("#4b5a68"), -a + 1.57, lit ? [3.6, 0, .6] : undefined);
+    for (const X of [-2.2, .4]) B.box([X - 7.2, 17, 3.05], [1, 1.8, .3], lit ? PAL.lamp : hex("#4b5a68"), 0, lit ? [3, 0, .6] : undefined);
+    return;
+  }
   const rk = [hex("#a08f93"), hex("#8d8092"), hex("#b3a19c")], c = [0, 0, 0];
   const ring = (y, r, n, j, ox = 0) => Array.from({ length: n }, (_, k) => { const a = k / n * 6.283 + .2; return [ox + Math.cos(a) * r * rr(1 - j, 1 + j), y, Math.sin(a) * r * rr(1 - j, 1 + j)]; });
   B.loft([ring(-6, 27, 11, .12), ring(4, 19, 11, .14), ring(11, 14, 11, .12), ring(17, 9.5, 11, .08)], (p, n) => Math.abs(n[1]) > .72 ? pick(PAL.grass) : pick(rk), [0, pick(PAL.grass)]);
   const st = [hex("#f0dfc6"), hex("#e6d0b4"), hex("#f7e9d2")], roof = [PAL.roof[0], hex("#3f7f93"), hex("#d99a2e"), hex("#7b5aa0")][tint % 4], R8 = (y, r) => Array.from({ length: 8 }, (_, k) => { const a = (k + .5) / 8 * 6.283; return [Math.cos(a) * r, y, Math.sin(a) * r]; }), stone = () => pick(st);
   B.loft([R8(15, 4.6), R8(19, 3.7), R8(34, 3.0)], stone, [0, 0]); B.loft([R8(34, 3.0), R8(36, 4.3), R8(37.6, 4.3)], stone, [0, hex("#d8c2a6")]);
   for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; B.box([Math.cos(a) * 3.8, 38.3, Math.sin(a) * 3.8], [1.3, 1.5, 1.3], st[k % 3], -a); }
-  B.loft([R8(37.6, 2.3), R8(41.6, 2.3)], hex("#ffd27a"), [0, 0], [5.5, 0, .75]);
   for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * 6.283; B.tube([[Math.cos(a) * 2.45, 37.6, Math.sin(a) * 2.45], [Math.cos(a) * 2.45, 41.8, Math.sin(a) * 2.45]], .28, 4, hex("#7b5a55"), [0, 0]); }
   B.loft([R8(41.6, 3.7), R8(43.4, 2.7), R8(49.5, .12)], roof, [mul(roof, .5), 1]);
-  for (const [y, a] of [[23, 1.35], [28.5, 1.9], [31, 1.0], [25, 4.2]]) B.box([Math.cos(a) * 3.5, y, Math.sin(a) * 3.5], [.95, 2.1, .7], PAL.lamp, -a + 1.57, [3.6, 0, .6]);
   const Q = (X, Y, Z) => [X - 7.2, Y, Z];
   B.loft([[Q(-4, 13, 3), Q(4.6, 13, 3), Q(4.6, 13, -3), Q(-4, 13, -3)], [Q(-4, 20.5, 3), Q(4.6, 20.5, 3), Q(4.6, 20.5, -3), Q(-4, 20.5, -3)]], stone, [0, 0]);
   B.tri(Q(-4, 20.5, 3), Q(-4, 20.5, -3), Q(-4, 24.5, 0), st[1]);
   for (const z of [3.7, -3.7]) B.quad(Q(-4.6, 20, z), Q(4.8, 20, z), Q(4.8, 24.7, 0), Q(-4.6, 24.7, 0), roof);
-  for (const X of [-2.2, .4]) B.box(Q(X, 17, 3.05), [1, 1.8, .3], PAL.lamp, 0, [3, 0, .6]);
   for (const [a, r, h] of [[2.6, 16, 7], [2.1, 18, 8], [.6, 16, 8], [1.1, 19, 7], [3.0, 20, 9], [.2, 20, 9], [1.6, 22, 7.5], [4.2, 17, 8], [5.1, 19, 9]]) pine(B, [c[0] + Math.cos(a) * r, r < 17 ? 7.5 : 3.5, Math.sin(a) * r], h, { tiers: 3, sides: 6 });
 }
 

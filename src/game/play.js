@@ -2,17 +2,24 @@
 //
 // A clean stroke has a pull about as strong as your last ones, after a recovery at least one and a half times
 // as long as the pull. Clean, not hard: going easy scores as well as going flat out.
+//
+// Challenges are the moments a world asks for something: { type, n, ... }. Each type rewards another skill:
+//   strong  pulls clearly stronger than usual          even  strokes at an even rhythm
+//   soft    a recovery at least twice the pull         hold  pulls of nearly the same strength
+//   rest    seconds without pulling
+// Nothing is ever lost by missing one.
 import { clamp } from "./maths.js";
 
 export const FULL = 9;                 // clean strokes that fill the boost
 export const BOOST_SECONDS = 30, POWER_SECONDS = 40, BIG = 1.15, BIG_PULLS = 3;
 export const POWERS = [{ id: "tailwind", name: "Tailwind", says: "Double score" }, { id: "magnet", name: "Magnet", says: "Every crystal comes to you" }, { id: "calm", name: "Still water", says: "Your streak is safe" }];
+export const STRONG = 1.12;             // how much stronger than usual a pull has to be in a challenge
 export const CATCH_STREAK = 3;         // clean strokes in a row needed to catch a big crystal
 
 export class Play extends EventTarget {
   constructor() {
     super();
-    Object.assign(this, { score: 0, crystals: 0, streak: 0, best: 0, charge: 0, boost: 0, power: null, powerLeft: 0, average: 0, strokes: 0, clean: 0, big: 0, recoveryAt: null, driveAt: null, lastRecovery: null, lastDrive: .9 });
+    Object.assign(this, { score: 0, crystals: 0, streak: 0, best: 0, charge: 0, boost: 0, power: null, powerLeft: 0, average: 0, strokes: 0, clean: 0, big: 0, recoveryAt: null, driveAt: null, lastRecovery: null, lastDrive: .9, beat: null, gaps: [], challenge: null, lift: 0, won: 0, boosts: true, resting: 0 });
   }
   #emit(type, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
@@ -21,15 +28,19 @@ export class Play extends EventTarget {
   get reach() { return this.boost > 0 || this.power === "magnet" ? 6 : 1 + .28 * Math.min(10, this.streak); }
   get ready() { return this.charge >= FULL && this.boost <= 0; }
 
-  drive(t) { this.lastRecovery = this.recoveryAt === null ? null : t - this.recoveryAt; this.driveAt = t; }
+  drive(t) {
+    this.beat = this.driveAt === null ? null : t - this.driveAt;
+    if (this.beat !== null && this.beat < 8) { this.gaps.push(this.beat); if (this.gaps.length > 5) this.gaps.shift(); }
+    this.resting = 0; this.lastRecovery = this.recoveryAt === null ? null : t - this.recoveryAt; this.driveAt = t;
+  }
   recovery(t) { if (this.driveAt !== null) this.lastDrive = t - this.driveAt; this.recoveryAt = t; }
 
   /** A finished pull. Judged at once, while the player slides forward. */
   stroke({ power, driveTime }) {
     this.strokes++;
     const drive = driveTime || this.lastDrive, settled = this.strokes > 3 && this.average > 0 && power !== null;
-    const strong = settled && power >= this.average * BIG;
-    const even = !settled || Math.abs(power / this.average - 1) <= .13 || ((this.ready || this.boost > 0) && strong);
+    const c = this.challenge, asked = this.ready || this.boost > 0 || c?.type === "strong", strong = settled && power >= this.average * (c?.type === "strong" ? STRONG : BIG);
+    const even = !settled || Math.abs(power / this.average - 1) <= .13 || (asked && strong);
     const patient = this.lastRecovery === null || this.lastRecovery >= drive * 1.5;
     const clean = even && patient;
     if (clean) { this.streak++; this.clean++; this.best = Math.max(this.best, this.streak); }
@@ -38,16 +49,33 @@ export class Play extends EventTarget {
     if (this.ready) {
       this.big = strong ? this.big + 1 : Math.max(0, this.big - .34);
       if (this.big >= BIG_PULLS) { this.charge = 0; this.big = 0; this.boost = BOOST_SECONDS; this.#emit("boost"); } else if (strong) this.#emit("big", { n: Math.round(this.big) });
-    } else if (clean && this.boost <= 0) { this.charge++; if (this.ready) { this.big = 0; this.#emit("ready"); } }
+    } else if (clean && this.boost <= 0 && this.boosts) { this.charge++; if (this.ready) { this.big = 0; this.#emit("ready"); } }
     // the average follows slowly, and strong pulls asked for by the game do not raise it
-    if (power) { if (this.strokes <= 3) this.average = this.average ? (this.average + power) / 2 : power; else if (!((this.ready || this.boost > 0) && strong)) this.average += (clamp(power, this.average * .7, this.average * 1.3) - this.average) * .14; }
+    if (power) { if (this.strokes <= 3) this.average = this.average ? (this.average + power) / 2 : power; else if (!(asked && strong)) this.average += (clamp(power, this.average * .7, this.average * 1.3) - this.average) * .14; }
+    if (c) this.#answer(c, { strong, power, settled });
+    // where the boat can rise and sink: a pull above your average lifts it, one below lets it down
+    this.lift = settled ? clamp((power / this.average - 1) / .16, -1, 1) : 0;
     const points = clean ? 10 * this.multiplier : 0;
     this.score += points;
     this.#emit("graded", { clean, even, patient, points, streak: this.streak });
     return clean;
   }
 
+  /** A world asks for something. seconds: after which it is over anyway. */
+  ask(c) { this.challenge = { got: 0, strokes: 0, left: c.seconds ?? 75, ...c }; this.#emit("challenge", this.challenge); }
+  #answer(c, { strong, power, settled }) {
+    c.strokes++;
+    const g = this.gaps, usual = g.length > 1 ? g.slice(0, -1).reduce((a, b) => a + b, 0) / (g.length - 1) : null;
+    const ok = c.type === "strong" ? strong : c.type === "even" ? usual !== null && Math.abs(this.beat / usual - 1) <= .07 : c.type === "soft" ? this.lastRecovery !== null && this.lastRecovery >= this.lastDrive * 1.95 : c.type === "hold" ? settled && Math.abs(power / this.average - 1) <= .07 : false;
+    if (ok) this.#step(c);
+  }
+  #step(c) {
+    c.got++; this.#emit("challengeStep", c);
+    if (c.got >= c.n) { this.challenge = null; this.won++; this.score += (c.points ?? 150) * (this.power === "tailwind" ? 2 : 1); this.#emit("challengeDone", c); }
+  }
   tick(dt) {
+    const c = this.challenge; this.resting += dt;
+    if (c) { if (c.type === "rest" && this.resting > c.got + 1.2) this.#step(c); if (this.challenge === c && (c.left -= dt) <= 0) { this.challenge = null; this.#emit("challengeOver", c); } }
     if (this.boost > 0 && (this.boost -= dt) <= 0) { this.boost = 0; this.#emit("boostEnd"); }
     if (this.power && (this.powerLeft -= dt) <= 0) { this.power = null; this.powerLeft = 0; this.#emit("powerEnd"); }
   }

@@ -10,12 +10,14 @@ A game played by rowing: live data from a Concept2 PM5 monitor, over Bluetooth, 
 | `src/sim.js` | A simulated rower that sends the same bytes as a PM5 |
 | `src/screen.js` | Full screen, landscape, screen kept on |
 | `src/game/main.js` | Menu, row, and the journey that is kept on the phone |
-| `src/game/play.js` | The rules: clean strokes, boost, crystals, power-ups. No pictures or sound, so it is tested alone |
-| `src/game/river.js` | Where the river runs and what lies along it, for any distance. Never loops |
-| `src/game/chunk.js`, `models.js`, `maths.js` | Build the land in a background worker, 48 units at a time |
-| `src/game/world.js`, `boat.js` | What moves: boat, jointed rower, crystals, camera |
-| `src/game/render.js` | Light, shadows, reflections, water |
-| `src/game/sound.js`, `hud.js` | Live sound and music; the display |
+| `src/game/play.js`, `story.js` | The rules (clean strokes, boost, crystals, power-ups, challenges) and the telling of the story. No pictures or sound, so they are tested alone |
+| `src/game/worlds/`, `src/game/actors/` | The worlds: what each place is, and what moves in it. **They hold the whole story, ending included** |
+| `src/game/course.js`, `chunk.js`, `flora.js`, `models.js`, `maths.js` | What worlds share, and the background worker that builds them 48 units at a time |
+| `src/game/stage.js`, `boat.js`, `moon.js` | What moves everywhere: boat, jointed rower, moon and rope, crystals, camera |
+| `src/game/render.js` | Light, shadows, reflections, water, ice, sky |
+| `src/game/sound.js`, `voice.js`, `hud.js` | Live sound and music; the spoken lines; the display |
+
+How to make a world: [docs/worlds.md](docs/worlds.md).
 
 `npm test` runs the tests. `npm start` serves the game at http://localhost:8080. Add `?fps` to the address to see the frame rate, and `?q=0` to `?q=5` to fix the sharpness.
 

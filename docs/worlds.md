@@ -1,0 +1,64 @@
+# How a world is made
+
+The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two files:
+
+- `src/game/worlds/<id>.js`: **what the place is**. Its course, ground, standing things, light, words and challenges. Pure functions of place, so any stretch can be built at any time and always comes out the same. It is loaded by the page *and* by the background worker, so it must never import three.js, `render.js`, `stage.js` or touch the page.
+- `src/game/actors/<id>.js`: **what moves**. Gets the stage, returns `{ tick(dt, o), event(name, data), dispose() }`. May import three.js. Registered with one line in `src/game/actors/index.js`.
+
+`worlds/river.js` and `actors/river.js` are the finished example. Read them first, then `course.js`, `stage.js` and `models.js`.
+
+## Measures
+
+- `s` is the distance along the course and `x` the place across it, in **world units**. 1 rowed metre = 2 units (`UNITS_PER_METRE`). Words, challenges in `spread()` and `metres` are in **rowed metres**.
+- Forward is -z in the scene: `stage.z(s)`. x is the same in both. Everything is shifted back by 512 units now and then, so never keep a z between frames: keep `s` and ask `stage.z(s)`, or handle `event("rebase", by)`.
+- The boat is about 10 units long and its oars reach 3.6 units to each side. The rower's head is about 2 units up. An easy pace is 5 to 6 units a second.
+
+## `defineWorld({ ... })`
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `metres` | `metres` is how long the world is to row |
+| `travel` | `"water"`, `"ice"`, `"dive"` or `"air"`. In the last two the boat rises with pulls stronger than your average and sinks with weaker ones, by up to `range` units (default 4) |
+| `surface` | `"water"`, `"ice"` or `"none"`: which sheet is drawn at `waterY(s)` |
+| `centre(s)`, `halfWidth(s)` | The course. Side slope below 1.1, never a loop. `path(s)` (the boat's line) follows from it, round `obstacles` |
+| `waterY(s)` | Height of the surface. May step down, as at falls |
+| `land(x, s, d)` | Height of the ground, or leave out for none. `d` is the distance from the bank: above zero on land |
+| `paint({ x, s, d, y, steep })` | Colour of one ground triangle `[r, g, b]` (linear), or `[colour, [glow, gloss, haze held back]]`, or null for no triangle |
+| `scenery({ B, w, index, s0, s1, len, put })` | Builds what stands still in the stretch s0 to s1 into Builder `B`, at `[x, height, -(s - s0)]`. `put(x, s, sink)` gives a place on the ground. Returns `[{ x, s, r }]` for soft shade on the ground. Use the seeded `R()`, `rr()`, `pick()` or `h2(i, key)`, never `Math.random()` |
+| `obstacles(s0, s1)` | `[{ s, x, side, kind, clear? }]`; the boat steers round them. Must be at least 5.4 units from the path (or `clear`) |
+| `kept(s)` | True near places of the story, where nothing else should be in the way |
+| `light` | `{ every, order: [names or moods] }`, or a function of `s` that returns a mood. See `MOODS` in `render.js` for the fields; also `aurora`, `nebula`, `caustic`, `lamp` |
+| `water` | Three colours from shallow to deep (for ice: ice, dark ice, deep) |
+| `rise` | How much far land is lifted into view (default .085; 0 for none) |
+| `horizon` | `false` for no mountains. `farDrop` moves them down |
+| `view` | Camera for this world: any of `{ dist, high, pitch, fov, side, off, free }` |
+| `marks`, `markWord` | Names of the landmarks, one per 1000 metres. Draw them in the actors |
+| `boost` | `{ name, call }` for the big boost; `boosts: false` switches it off |
+| `beats` | `[{ at, say, do }]`: a spoken line and/or a named event for the actors, at a rowed metre |
+| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`) |
+| `before` | `[[from metre, text], ...]`: what the portrait menu says before a row |
+| `after` | `{ crossing: "mist" / "white" / "dark", say }`: how it fades into the next world |
+
+`spread([first places], from, every, jitter, key)` gives a repeatable list of places.
+
+## The stage, for actors
+
+`stage.s`, `stage.pos`, `stage.ahead`, `stage.right`, `stage.speed`, `stage.u` (0 to 1 pull, 1 to 2 recovery), `stage.pulling`, `stage.boost`, `stage.alt`, `stage.time`, `stage.mood`, `stage.play` (score, streak, average, challenge).
+
+- `stage.mesh(B => ..., { mat, shadow, mirror, jit })`, `stage.remove(mesh)`: one moving thing. Call `seed(n)` first so it always looks the same.
+- `stage.along(source, { make, tick, drop, ahead, behind })`: things at fixed places that move or change. Made and removed as they come and go.
+- `stage.R.instances(geometry, count)`: many of the same thing in one draw call. Set matrices and the `tint` attribute (colour, and how much its glow counts). Add it to `stage.R.world`, remove it in `dispose()`.
+- `stage.halos.add(x, y, z, size, colour, strength)`: a soft glow, to be added again every frame. At most 160 at once in all.
+- `stage.rope(links, radius, colour)`, `stage.burst(place, colour, count, force)`, `stage.drop(...)`: ropes, bursts, single drops.
+- `stage.moon`: `present` (0 or 1), `dim` (0 to 1), `lampOn`, `ropeOn`. `stage.moonAt`: null for the usual place behind the boat, `"above"` for ahead and up, or `(out, dt) => ...` that puts her place in `out`.
+- `stage.tweak = mood => mood`: change the light. `stage.shot = () => ({ ... })`: change the camera for a while. `stage.liftBy`: lift the boat. `stage.R.U.uFlash.value`: lightning. `stage.cross(...)` is called for you at the end of the world.
+- Own materials: `stage.R.raw(vertex, fragment, options)` with `stage.R.COMMON` (light, sky, haze) and `stage.R.BEND`. Tell `addMirror` and `addDepth` about them if they should be reflected or cast shadows.
+
+`event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak }`, `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
+
+## Limits
+
+- At most about 55,000 triangles per stretch of 48 units and 160 draw calls in a picture. Anything there are many of belongs in the stretch or in instances.
+- `tick` runs up to 120 times a second: no new objects in it where that can be avoided, and nothing built there.
+- A line is at most 16 words, a call at most 24 characters. The player is out of breath, a metre away, and moving.
+- Missing a challenge never costs anything. Gold is for what can be collected; danger is dark and jagged.

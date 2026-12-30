@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { BIG, FULL, Play } from "../src/game/play.js";
-import { bank, centre, halfWidth, obstacles, path, treasure } from "../src/game/river.js";
+import { WORLDS } from "../src/game/worlds/index.js";
+import { Story } from "../src/game/story.js";
 import { Erg } from "../src/erg.js";
 import { SimErg } from "../src/sim.js";
 
@@ -70,14 +71,45 @@ test("a simulated steady rower fills the boost within a minute; a ragged one sco
   assert.ok(steady.ready); assert.ok(steady.score > ragged.score * 1.3, `${steady.score} and ${ragged.score}`);
 });
 
-test("the boat keeps to the water and clear of what lies in it, for 60 km", () => {
-  for (let s = 0; s < 120000; s += 7) assert.ok(bank(path(s), s) < -3.6, `too close to the bank at ${s}`);
-  for (const o of obstacles(0, 120000)) assert.ok(Math.abs(path(o.s) - o.x) > 5.4, `too close to ${o.kind} at ${o.s}`);
+test("a challenge counts what it asks for, pays once, and costs nothing when missed", () => {
+  const p = new Play(), done = count(p, "challengeDone"), over = count(p, "challengeOver");
+  row(p, 6); p.ask({ type: "strong", n: 3, kind: "x" }); row(p, 2); assert.equal(p.challenge.got, 0); row(p, 3, { power: 150 }); assert.equal(done.length, 1); assert.equal(p.challenge, null);
+  p.ask({ type: "even", n: 4 }); row(p, 5); assert.equal(done.length, 2);
+  p.ask({ type: "soft", n: 3 }); row(p, 4, { recovery: 2.4 }); assert.equal(done.length, 3);
+  p.ask({ type: "hold", n: 3 }); row(p, 3); assert.equal(done.length, 4);
+  p.ask({ type: "rest", n: 3 }); for (let i = 0; i < 60; i++) p.tick(.1); assert.equal(done.length, 5);
+  const before = p.score, streak = p.streak; p.ask({ type: "strong", n: 9, seconds: 5 }); p.tick(6); assert.equal(over.length, 1); assert.equal(p.score, before); assert.equal(p.streak, streak);
 });
-test("the river never turns back, and is the same every time", () => {
-  for (let s = 0; s < 120000; s += 5) assert.ok(Math.abs(centre(s + 1) - centre(s)) < 1.1);
-  assert.deepEqual(treasure(1000, 1200), treasure(900, 1300).filter(t => t.s >= 1000 && t.s < 1200));
-  assert.ok(halfWidth(5000) === halfWidth(5000));
+test("strong pulls asked for by a challenge count as clean", () => { const p = new Play(); row(p, 6); p.ask({ type: "strong", n: 4 }); const c = p.clean; row(p, 4, { power: 150 }); assert.equal(p.clean, c + 4); });
+
+for (const w of WORLDS) {
+  test(`${w.id}: the course never turns back, and the boat keeps clear of banks and obstacles`, () => {
+    let prev = w.path(0);
+    for (let s = 0; s < w.length + 600; s += 5) {
+      const x = w.path(s); assert.ok(Math.abs(x - prev) < 6, `turns too sharply at ${s}`); prev = x;
+      assert.ok(Number.isFinite(w.waterY(s)) && w.halfWidth(s) > 0);
+      if (w.surface !== "none") assert.ok(w.bank(x, s) < -3.6, `too close to the bank at ${s}: ${w.bank(x, s)}`);
+    }
+    for (const o of w.obstacles(0, w.length)) assert.ok(Math.abs(w.path(o.s) - o.x) > (o.clear ?? 5.4), `too close to ${o.kind} at ${o.s}`);
+  });
+  test(`${w.id}: the same place always comes out the same`, () => {
+    assert.deepEqual(w.treasure(1000, 1200), w.treasure(900, 1300).filter(t => t.s >= 1000 && t.s < 1200));
+    const whole = w.challenges(0, w.length).map(c => c.s), parts = []; for (let s = 0; s < w.length; s += 137) parts.push(...w.challenges(s, Math.min(w.length, s + 137)).map(c => c.s));
+    assert.deepEqual(parts.sort((a, b) => a - b), whole.sort((a, b) => a - b));
+  });
+  test(`${w.id}: what it says fits: short lines, in order, inside the world`, () => {
+    for (const b of w.beats) { assert.ok(b.at >= 0 && b.at <= w.metres); if (b.say) assert.ok(b.say.split(/\s+/).length <= 16, b.say); }
+    for (const c of w.challenges(0, w.length)) { assert.ok(["strong", "even", "soft", "hold", "rest"].includes(c.type)); assert.ok(c.n >= 2 && c.n <= 14); assert.ok(c.call.length <= 24, c.call); if (c.say) assert.ok(c.say.split(/\s+/).length <= 20, c.say); }
+    assert.ok(w.before.length && w.before[0][0] === 0); assert.ok(["mist", "white", "dark"].includes(w.after.crossing));
+  });
+}
+test("every challenge is asked, also when the PM5's tenths of a metre land exactly on it", () => {
+  for (const w of WORLDS) { const s = new Story(w, 0), asked = []; s.addEventListener("ask", e => asked.push(e.detail.s)); for (let i = 0; i <= w.metres * 10; i += 4) s.at(i / 10, false); assert.deepEqual(asked.sort((a, b) => a - b), w.challenges(0, w.length).map(c => c.s).sort((a, b) => a - b)); }
+});
+test("a story tells each line once, wherever the row starts and stops", () => {
+  const w = WORLDS[0], heard = []; let at = 0;
+  for (const stop of [300, 1010, 2500, w.metres]) { const s = new Story(w, at); s.addEventListener("beat", e => heard.push(e.detail)); for (; at < stop;) { at = Math.min(stop, at + 3.7); s.at(at, false); } }
+  assert.deepEqual(heard, w.beats.filter(b => b.at > 0));
 });
 
 const real = new URL("../recordings/first-row.txt", import.meta.url);
