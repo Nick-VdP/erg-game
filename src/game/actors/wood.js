@@ -85,7 +85,7 @@ export default function (stage) {
   const send = size => { ring = 2; ringSize = size; };
   stage.tweak = m => {
     const bright = lerp(.40, 1.10, Math.max(k, stage.o?.menu ? .55 : 0)) * (1 - .26 * bold * k);
-    m.hero = lerp(.30, .74, clamp(k * 1.6)); m.haze *= lerp(2.3, .88, k); m.lamp *= lerp(.4, 1.2, k); m.amb *= lerp(.72, 1.06, k); for (const c of m.sky) { c[0] *= bright; c[1] *= bright; c[2] *= bright; } for (let i = 0; i < 3; i++) m.sunCol[i] *= bright;
+    m.hero = lerp(lerp(.26, .54, awake), .80, clamp(k * 1.3)); m.haze *= lerp(2.3, .88, k); m.lamp *= lerp(.4, 1.2, k); m.amb *= lerp(.72, 1.06, k); for (const c of m.sky) { c[0] *= bright; c[1] *= bright; c[2] *= bright; } for (let i = 0; i < 3; i++) m.sunCol[i] *= bright;
     return m;
   };
   let sync = 0;

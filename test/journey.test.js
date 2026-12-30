@@ -78,7 +78,9 @@ test("a row cut short is counted once, and one that can't be read never stands i
 test("what one tab writes, the other takes over before it adds anything", () => {
   const s = new Store(), a = new Keeper(s, LENGTHS), b = new Keeper(s, LENGTHS), ja = a.load(), jb = b.load(); assert.equal(b.newer(), null);
   ja.crystals = 40; a.save(ja); assert.equal(a.newer(), null); assert.equal(b.newer().crystals, 40); assert.equal(b.newer(), null);
-  s.setItem(KEY, "{broken"); assert.equal(b.newer(), null); assert.equal(jb.crystals, 0);
+  settle(ja, { ...row(0), from: [0, 0], to: [0, 5000] }, LENGTHS); a.save(ja); jb.settings.size = 1.3; b.save(jb);             // a tab that has not noticed yet changes something of its own
+  const both = new Keeper(s, LENGTHS).load(); assert.deepEqual([both.rows.length, both.metres, both.settings.size], [1, 5000, 1.3]); assert.equal(jb.rows.length, 1);
+  b.text = null; b.save(FRESH(), true); assert.equal(new Keeper(s, LENGTHS).load().rows.length, 0, "erased is erased"); s.setItem(KEY, "{broken"); assert.equal(a.newer(), null);
 });
 test("a row that ends in the middle of the ending goes on from there; after it every row is at home, or a memory of an old place", () => {
   const j = Object.assign(FRESH(), { world: 2, metres: 14800, reached: 2 }), r = (to, more = {}) => ({ ...row(0), from: [2, 14800], to, bonus: 0, ...more });

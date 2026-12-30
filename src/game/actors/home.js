@@ -5,6 +5,7 @@ import { clamp, hex, lerp, seed, smooth } from "../maths.js";
 import river, { CABLE, HOME as JETTY } from "../worlds/river.js";
 import { elder, lantern } from "../worlds/empty-models.js";
 import water from "./river.js";
+import { makeWings } from "./empty-wings.js";
 
 export default function (stage) {
   const { R, halos } = stage, U = R.U, inner = water(stage), a = new Vector3(), b = new Vector3(), c = new Vector3(), dir = new Vector3(), moon = stage.moon, lamp = U.uMoonCol.value.clone(), far = 1500;
@@ -13,7 +14,7 @@ export default function (stage) {
   // ---- she, where she belongs: over the river, always ahead, and whole on the water
   let yaw = null;
   stage.skyward = (out, dt) => {
-    const cam = R.camera, menu = stage.o?.menu, tall = cam.aspect < 1, want = menu ? cam.rotation.y + (tall ? .085 : .30) : river.heading(stage.s + 60) * .35 - .02, up = menu ? (tall ? .150 : .165) : .315; if (yaw === null) yaw = want; yaw += (want - yaw) * Math.min(1, dt * (menu ? 3 : .25));
+    const cam = R.camera, menu = stage.o?.menu, tall = cam.aspect < 1, want = menu ? cam.rotation.y + (tall ? .085 : .30) : river.heading(stage.s + 60) * .35 - .02, up = menu ? (tall ? .150 : .165) : .280; if (yaw === null) yaw = want; yaw += (want - yaw) * Math.min(1, dt * (menu ? 3 : .25));
     dir.set(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)); out.copy(dir).multiplyScalar(far).add(cam.position); const t = Math.max(0, far * Math.cos(up) - 28); out.y -= U.uRise.value * (Math.sqrt(t * t + 3600) - 60);
     moon.pos.copy(out).addScaledVector(stage.moved, -.86); moon.vel.set(0, 0, 0); moon.full = 1; moon.grow = far * (menu && tall ? .064 : .076) / .95;
   };
@@ -44,11 +45,16 @@ export default function (stage) {
   seed(6); const post = [stage.mesh(B => { for (const x of [x0, x1]) B.tube([[x, .2, 0], [x, 7.9, 0]], .17, 6, hex("#6d4632"), [0, 1]); }), stage.mesh(B => { B.tube([[0, .5, 0], [0, 3.4, 0]], .10, 6, hex("#6d4632"), [0, 1]); B.tube([[0, 3.0, 0], [0, 3.5, 0]], [.20, .26], 6, hex("#ffcf73"), [1, 1], [6, 0, .6]); })], jx = river.centre(JETTY) - river.halfWidth(JETTY) + 3.0;
   function quay() { post[0].position.z = stage.z(CABLE); post[0].visible = Math.abs(CABLE - stage.s) < 420; post[1].position.set(jx, 0, stage.z(JETTY) + 1.0); post[1].visible = stage.s < 200; if (post[1].visible) { halos.add(jx, 3.3, stage.z(JETTY) + 1.0, 2.6, [1, .74, .38], .9); halos.add(jx, 3.2, stage.z(JETTY) + 1.0, 9, [1, .66, .3], .16); if (Math.abs(JETTY - stage.s) < 60) { U.uLamp2.value.set(jx, 3.3, stage.z(JETTY) + 1.0, 6); U.uLampCol2.value.set(1, .70, .34, .12); } } }
 
+  // ---- the feathers from the storm: every stroke on the way home leaves one on the water
+  const wings = aboard ? makeWings(stage) : null; let late = 0;
+  function moult(dt) { if (!wings) return; const still = stage.s < 40 && !stage.o?.menu; if (still !== !!stage.hush) stage.hush = stage.quiet = still;      // nothing is counted or called on the way home
+     if (stage.s > -24 && wings.left && (late += dt) > .35) { late = 0; wings.shed(); } wings.tick(dt); }
+
   // ---- while you rest, the view opens
-  let wide = 0; stage.shot = () => ({ dist: lerp(13, 15.5, wide), high: lerp(3.6, 3.2, wide), pitch: lerp(-.005, .03, wide), fov: lerp(47, 50, wide), side: lerp(.30, .24, wide) });
+  let wide = 0; stage.shot = () => ({ dist: lerp(13, 15.5, wide), high: lerp(3.6, 3.2, wide), pitch: lerp(.012, .036, wide), fov: lerp(47, 50, wide), side: lerp(.30, .24, wide) });
   return {
-    tick(dt, o) { inner.tick(dt, o); moon.dim = 0; wide += ((stage.still > 1.5 ? 1 : 0) - wide) * Math.min(1, dt * .35); sit(dt); mended(); quay(); glow(); },
-    event(name, d) { inner.event(name, d); },
-    dispose() { inner.dispose(); cable.dispose(); U.uLampCol.value.set(1, .86, .60, .22); for (const m of [...Object.values(parts), ...post, ...light]) stage.remove(m); U.uMoonCol.value.copy(lamp); },
+    tick(dt, o) { inner.tick(dt, o); moon.dim = 0; wide += ((stage.still > 1.5 ? 1 : 0) - wide) * Math.min(1, dt * .35); sit(dt); mended(); quay(); glow(); moult(dt); },
+    event(name, d) { inner.event(name, d); if (name === "recovery") wings?.shed(); },
+    dispose() { inner.dispose(); cable.dispose(); if (wings) { wings.dispose(); stage.quiet = stage.hush = false; } U.uLampCol.value.set(1, .86, .60, .22); for (const m of [...Object.values(parts), ...post, ...light]) stage.remove(m); U.uMoonCol.value.copy(lamp); },
   };
 }

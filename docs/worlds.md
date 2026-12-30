@@ -58,6 +58,8 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - Own materials: `stage.R.raw(vertex, fragment, options)` with `stage.R.COMMON` (light, sky, haze) and `stage.R.BEND`. Tell `addMirror` and `addDepth` about them if they should be reflected or cast shadows.
 
 - `stage.landMat`: a material of your own for the ground and the standing things of this world; set it while the actors are made. `stage.behind`: how many units of the course stay in place behind the boat (normally 46), for a camera that lingers. `stage.surfaceMat`: a material of your own for the sheet of water or ice. All three are put back when the world is left.
+- `stage.shot` may also return a view of its own that is not tied to the boat: `{ eye: Vector3, yaw, pitch, fov }`. `stage.skyward = (out, dt) => ...`: where the moon is, always, in the menu too, once she is no longer on the rope.
+- After the story `stage.home` is true, and Home River is built from `worlds/home.js` and `actors/home.js`: the same water at night, with her in the sky. The last world brings the row there with `stage.homeward()`, and `stage.keep(part)` remembers how far the ending has come, for a row that is ended in the middle of it (`whereabouts` in `journey.js`).
 - `stage.hush = true`: a landmark passed now counts, but nothing is said, played or thrown about it. For a moment that must not be interrupted.
 
 `event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak, run }` (run: clean ones without a slip between them; streak forgives a little), `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.

@@ -2,16 +2,17 @@
 import { Group, InstancedBufferAttribute, InstancedMesh, AdditiveBlending, BufferAttribute, BufferGeometry, Mesh, Vector3 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import empty, { BANKS, CALL, CHASE, DARK, FIGURES, HERD, LAKE, LENGTH, LITTLE, LOOK, RETURN, figureAt, flows, kindAt, palAt } from "../worlds/empty.js";
+import empty, { BANKS, BERTHS as berths, CALL, CHASE, DARK, FIGURES, HERD, LAKE, LENGTH, LITTLE, LOOK, RETURN, berthAt, figureAt, flows, kindAt, palAt } from "../worlds/empty.js";
 import * as E from "../worlds/empty-models.js";
 import { makeSky } from "./empty-sky.js";
 import { makeFigures } from "./empty-figures.js";
 import { makeEarth } from "./empty-earth.js";
 import { makeEnding } from "./empty-ending.js";
+import { makeWings } from "./empty-wings.js";
 const U = UNITS_PER_METRE, WARM = [1, .84, .56];
 
 export default function (stage) {
-  const { R, halos } = stage, G = R.U, sky = makeSky(stage), figures = makeFigures(stage, sky), earth = makeEarth(stage, sky), v = new Vector3(), a = new Vector3(), b = new Vector3(), moon = stage.moon, metre = () => stage.s / U;
+  const { R, halos } = stage, G = R.U, sky = makeSky(stage), figures = makeFigures(stage, sky), earth = makeEarth(stage, sky), wings = makeWings(stage, sky.paintI), v = new Vector3(), a = new Vector3(), b = new Vector3(), moon = stage.moon, metre = () => stage.s / U;
   stage.landMat = sky.paint; stage.surfaceMat = sky.river; moon.grow = 1.9; moon.ropeOn = false; const warmth = G.uMoonCol.value.clone(); G.uMoonCol.value.set(.80, .68, .50); G.uDawn.value.set(0, 0, 0, 0);
   let ask = null; const got = kind => (ask?.kind === kind ? ask.got / ask.n : 0), sound = (name, k = 1, n = 0) => stage.sound?.play(name, k, n);
 
@@ -20,7 +21,9 @@ export default function (stage) {
   const ending = makeEnding(stage, { gap, earth });
   function hole() {
     const m = metre(), up = lerp(.095, .155, smooth(9000, 14900, m)); gap.dir.set(0, Math.sin(up), -Math.cos(up)); gap.size = wide(m);
-    if (stage.o?.menu && ending.gone) { const cam = R.camera, tall = cam.aspect < 1, yaw = cam.rotation.y + (tall ? .13 : -.22), e = tall ? .015 : .12; gap.dir.set(-Math.sin(yaw) * Math.cos(e), Math.sin(e), -Math.cos(yaw) * Math.cos(e)); gap.size *= tall ? .8 : 1; }      // on the home screen she is where you look G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
+    if (stage.o?.menu && ending.gone) { const cam = R.camera, tall = cam.aspect < 1, yaw = cam.rotation.y + (tall ? .13 : -.22), e = tall ? .015 : .12; gap.dir.set(-Math.sin(yaw) * Math.cos(e), Math.sin(e), -Math.cos(yaw) * Math.cos(e)); gap.size *= tall ? .8 : 1; }
+    // (on the home screen she is where you look)
+     G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
     v.set(Math.sin(.62), Math.cos(.62), 0).cross(gap.dir).normalize(); G.uBand.value.copy(v);
     if (ending.t > 12) return; const g = earth.group, k = shots.look, cam = R.camera.position; g.visible = m < 13300; if (!g.visible) return; earth.tide = 2;
     const far = 300, size = lerp(.40, .15, smooth(0, 12000, m)); a.set(.02, -.235, -1).normalize().multiplyScalar(far).add(cam); b.set(stage.pos.x + 40, stage.pos.y - 150, stage.pos.z - 150); a.lerp(b, k); g.position.copy(a); g.scale.setScalar(lerp(size, .92, k)); g.rotation.set(lerp(.42, .12, k), 2.5 + m * .00006, 0); g.updateMatrixWorld(); G.uEarth.value = lerp(1.25, 1.5, k);
@@ -40,10 +43,12 @@ export default function (stage) {
   const send = () => { run = 4; };
 
   // ---- she floats ahead of you now, on a rope that hangs loose. Once she runs off, to be caught
-  let away = 0, chase = -1, skip = 0, wet = true, loops = -1; const spot = new Vector3(), rope = stage.rope(24, .035, [.72, .56, .36]);
+  let away = 0, chase = -1, skip = 0, wet = true, loops = -1; const spot = new Vector3(), rope = stage.rope(24, .04, [.72, .56, .36]), bridle = stage.rope(10, .04, [.72, .56, .36]);
   stage.moonAt = out => {
     const t = stage.time; const dark = smooth(13200, 13420, metre()), s = stage.s + away;
-    out.copy(stage.pos).addScaledVector(stage.ahead, lerp(5.6, 2.2, dark) + Math.sin(t * .23) * .6).addScaledVector(stage.right, lerp(-4.9, -2.6, dark) + Math.sin(t * .31) * .4); out.y += lerp(3.4, 3.3, dark) + Math.sin(t * .47) * .3;
+    out.copy(stage.pos).addScaledVector(stage.ahead, lerp(5.6, 2.2, dark) + Math.sin(t * .23) * .6).addScaledVector(stage.right, lerp(lerp(-4.9, 4.6, shots.little), -2.6, dark) + Math.sin(t * .31) * .4); out.y += lerp(3.4, 3.3, dark) + Math.sin(t * .47) * .3;
+    // the storm has let you go: at first you still hang from her, then she comes down beside you and the lines go slack
+    const hang = 1 - smooth(40, 190, stage.s); if (hang > 0) { spot.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, -1.5 + Math.sin(t * .31) * .5); spot.y += 7.1 + Math.sin(t * .9) * .25; out.lerp(spot, hang); }
     if (away > .5) { const k = smooth(.5, 12, away), hop = Math.abs(Math.sin(skip)); spot.set(empty.path(s) + Math.sin(skip * .5) * 4.5, empty.waterY(s) + 1.7 + hop * 7, stage.z(s)); out.lerp(spot, k); }
     if (loops >= 0) { const f = loops / 4.4, c = f * Math.PI * 4 - 2.2, r = 6.5 * Math.sin(Math.min(1, f * 1.0) * Math.PI) ** .5; spot.copy(stage.pos).addScaledVector(stage.ahead, Math.cos(c) * r + 1).addScaledVector(stage.right, Math.sin(c) * r); spot.y += 3.2 + Math.sin(c * .5) * 1.2; out.lerp(spot, smooth(0, .15, f) * smooth(1, .82, f)); }
   };
@@ -52,11 +57,12 @@ export default function (stage) {
     if (away > 4) { const was = Math.floor(skip / Math.PI); skip += dt * 2.5; if (Math.floor(skip / Math.PI) !== was) { splash(moon.pos.x, empty.waterY(stage.s + away) + .2, moon.pos.z); sound("skip", .8, Math.floor(skip / Math.PI) % 6); } }
   }
   function splash(x, y, z) { stage.rings.push({ x, y, z, age: 0, w: 1.5, c: [1.5, 1.2, .8], gold: 1 }); while (stage.rings.length > R.RINGS) stage.rings.shift(); for (let i = 0; i < 16; i++) { const f = i / 16 * 6.283; stage.drop(x, y, z, Math.cos(f) * 3.4, 3 + Math.random() * 3, Math.sin(f) * 3.4, .07 + Math.random() * .08, i % 3 ? WARM : [.75, .9, 1.1], 1.5, 3, 5); } }
-  /** The rope, from the bow, loose: it swings after her. When she goes it slips off her and sinks into the boat. */
+  /** The rope, from the stern as ever, but loose: it swings after her. When she goes it slips off her and sinks into the boat. */
   function cord() {
-    const g = stage.boat.group; g.updateMatrixWorld(); a.set(0, .40, -3.3).applyMatrix4(g.matrixWorld); const free = ending.slipped; if (free >= 1 && ending.t > 5) { rope.hide(); return; }
+    const g = stage.boat.group; g.updateMatrixWorld(); a.set(0, .34, 2.2).applyMatrix4(g.matrixWorld); const free = ending.slipped; if (free >= 1 && ending.t > 5) { rope.hide(); bridle.hide(); return; }
     b.subVectors(a, moon.pos).normalize().multiplyScalar(moon.size * .95).add(moon.pos); const t = stage.time; if (free > 0) { held ??= b.clone().sub(stage.pos); v.copy(held).add(stage.pos); const k = smooth(0, 1, free); v.lerp(a, k * .82); v.y -= 1.2 * Math.sin(k * Math.PI * .5) * k; v.x += Math.sin(t * 2 + free * 3) * .6 * (1 - k); b.copy(v); }
-    const d = a.distanceTo(b), slack = away > 6 ? .8 + away * .02 : Math.sqrt(Math.max(.02, 10.4 ** 2 - d * d)) * .24 * (1 - free * .6); rope.set(a, b, slack, { pulse: moon.pulse, strands: moon.strands, glow: [1, .85, .5] });
+    const d = a.distanceTo(b), slack = away > 6 ? .8 + away * .02 : Math.sqrt(Math.max(.4, 13.2 ** 2 - d * d)) * .21 * (1 - free * .92); const loose = smooth(60, 200, stage.s), sag = lerp(.03, slack, loose); if (loose < 1) { v.lerpVectors(a, b, .42); v.y -= sag * .97; spot.set(0, .30, -3.3).applyMatrix4(g.matrixWorld); v.lerp(spot, smooth(.45, 1, loose)); bridle.set(spot, v, .03 + loose * .5); } else bridle.hide();
+    rope.set(a, b, sag, { pulse: moon.pulse, strands: moon.strands, glow: [1, .85, .5] });
   }
   let held = null;
 
@@ -72,7 +78,7 @@ export default function (stage) {
     else if (f.kind === "dragon") { f.q.walk += dt * 3; const c = t * .55; x = empty.centre(s) + Math.sin(c) * 24; y = y0 + 15 + Math.cos(c * 1.3) * 5; f.yaw = turn + Math.cos(c) * -.7; }
     else if (f.kind === "whale") { f.q.walk += dt * 1.3; const c = smooth(0, .5, k) * smooth(1.1, .7, k); y = y0 - 13 + 26 * c + Math.sin(t * .4) * 1.5; f.pitch = .30 * (smooth(0, .3, k) - 2 * smooth(.6, .95, k)); f.yaw = turn - side * .12; }
     else if (f.kind === "jelly") { f.q.walk += dt * 2.0; y = y0 + 12 + k * 10 + Math.sin(f.q.walk) * .8; f.yaw = t * .1; }
-    else if (f.kind === "rower") { f.q.u = stage.u; y = y0 + 11 + Math.sin(t * .5) * .8; f.yaw = turn + Math.PI + .5; x += 0; }
+    else if (f.kind === "rower") { f.q.u = stage.u; y = y0 + 15 + Math.sin(t * .5) * .8; f.yaw = turn + Math.PI + .5; x += 0; }
     else if (f.kind === "lamp") { y = y0 - 1; f.yaw = 0; }
     f.x = x; f.y = y; f.z = stage.z(s);
   }
@@ -103,19 +109,19 @@ export default function (stage) {
   // ---- comets, tied to posts like boats, with their tails in the wind; and later, back again by themselves
   const comet = (n, r) => { seed(60 + n); const c = [["#9fd8ff", "#eaf8ff"], ["#ffb26a", "#fff0cc"], ["#c79aff", "#f4e8ff"], ["#8ff0c8", "#efffe4"], ["#ff9aa8", "#fff0e4"]][n % 5].map(hex); return { m: stage.mesh(B => E.head(B, r, c[0], c[1]), { mat: sky.paint, shadow: false }), c: c[0], r, p: new Vector3(), d: new Vector3(), last: new Vector3() }; };
   function trail(q, dx, dy, dz, long, k) { const { p, c, r } = q; for (let i = 0; i < 4; i++) { const w = (i - 1.5) * .10, l = long * (1 - .13 * i); sky.streak(p.x, p.y, p.z, p.x + (dx + dz * w) * l, p.y + (dy + Math.abs(w)) * l, p.z + (dz - dx * w) * l, r * lerp(1.5, .8, i / 3), .30, k * (.55 - .08 * i), c, i + r * 7); } halos.add(p.x, p.y, p.z, r * 4.6, c, .55 * k); }
-  const berths = Array.from({ length: 9 }, (_, i) => ({ i, s: (2992 + i * 26) * U, side: i % 2 ? 1 : -1, r: lerp(.85, 1.5, h2(i, 71)) })); let loosed = 0;
+  let loosed = 0;
   stage.along((s0, s1) => berths.filter(p => p.s >= s0 && p.s < s1), { ahead: 470, behind: 40,
-    make: p => ({ ...comet(p.i, p.r), post: stage.mesh(B => { seed(p.i); B.tube([[0, -3, 0], [0, 1.9, 0]], .16, 6, hex("#c98a4a"), [0, 1], [.2, 0, 0]); B.tube([[0, 1.3, 0], [0, 1.6, 0]], .24, 6, hex("#ffe0a0"), [1, 1], [.5, 0, 0]); }, { mat: sky.paint }), rope: stage.rope(9, .05, [.9, .75, .5]), go: loosed > p.i ? 9 : 0 }), drop: t => { stage.remove(t.m); stage.remove(t.post); t.rope.dispose(); },
+    make: p => ({ ...comet(p.i, p.r), rope: stage.rope(9, .045, [.9, .75, .5]), go: loosed > p.i ? 9 : 0 }), drop: t => { stage.remove(t.m); t.rope.dispose(); },
     tick(t, p, d, dt) {
-      const time = stage.time + p.i * 2.3, x = empty.centre(p.s) + p.side * (empty.halfWidth(p.s) - 9.5), y = empty.waterY(p.s), z = stage.z(p.s); if (p.i < loosed && !t.go) { t.go = .001; t.last.copy(t.p); sound("comet", 1, p.i); } t.post.position.set(x, y, z); a.set(x, y + 1.5, z);
-      if (!t.go) { const tug = got("comets") * .5 + .5; t.p.set(x - p.side * (2.6 + Math.sin(time * .7)), y + 4.6 + Math.sin(time * 1.1) * .8 * tug, z - 3.4 + Math.sin(time * .9) * 1.1 * tug); t.d.set(-p.side * .10, .22 + .06 * Math.sin(time), .95); t.rope.set(a, t.p, .25); }
+      const time = stage.time + p.i * 2.3, x = berthAt(p), y = empty.waterY(p.s), z = stage.z(p.s); if (p.i < loosed && !t.go) { t.go = .001; t.last.copy(t.p); sound("comet", 1, p.i); } a.set(x, y + 1.5, z);
+      if (!t.go) { const tug = got("comets") * .5 + .5; t.p.set(x - p.side * (2.6 + Math.sin(time * .7)), y + 4.6 + Math.sin(time * 1.1) * .8 * tug, z - 3.4 + Math.sin(time * .9) * 1.1 * tug); t.d.set(-.80, .34 + .08 * Math.sin(time), .42 + .10 * Math.sin(time * .6)); t.rope.set(a, t.p, .25); }
       else { t.go += dt; const g = t.go, u = g * g; t.p.set(t.last.x - p.side * (g * 1.6 + u * .5), t.last.y + g * 1.5 + u * 1.25, stage.z(p.s) - 3.4 - g * 12 - u * 3.4); t.d.set(p.side * .16, -.30, .94); b.copy(t.p).lerp(a, clamp(.3 + g * .5)); b.y = Math.max(y - .5, b.y - u * 1.5); if (g < 2.4) t.rope.set(a, b, .5 + g * .4); else t.rope.hide(); }
-      const k = t.go ? smooth(11, 7, t.go) : 1; t.m.visible = k > .02; t.m.position.copy(t.p); t.m.rotation.set(time * .4, time * .3, 0); if (k > .02) trail(t, t.d.x, t.d.y, t.d.z, 11 + p.r * 5 + (t.go ? 12 : 0), k);
+      const k = t.go ? smooth(11, 7, t.go) : 1; t.m.visible = k > .02; t.m.position.copy(t.p); t.m.rotation.set(time * .4, time * .3, 0); if (k > .02) trail(t, t.d.x, t.d.y, t.d.z, 11 + p.r * 5 + (t.go ? 12 : 0), k * 1.7);
     } });
   let back = -1, flight = null;
   function returning(dt) {
     if (back < 0) return; back += dt; if (back > 34) { flight?.forEach(q => stage.remove(q.m)); flight = null; back = -1; return; } flight ??= Array.from({ length: 9 }, (_, i) => comet(i, lerp(.9, 1.6, h2(i, 72))));
-    flight.forEach((q, i) => { const u = (back - i * 2.1) / 9.5; q.m.visible = u > 0 && u < 1; if (!q.m.visible) return; const side = i % 2 ? 1 : -1, near = 1 - (2 * u - 1) ** 2, ring = i === 4 ? Math.sin(clamp((u - .45) / .3) * Math.PI) : 0, at = lerp(330, -90, u); v.copy(q.p); q.p.copy(stage.pos).addScaledVector(stage.ahead, at).addScaledVector(stage.right, side * lerp(90 - i * 6, 8 + (i % 3) * 5, near ** .7) * (1 - ring * .6)); q.p.y += lerp(70, 7 + (i % 4) * 3, near); q.d.subVectors(v, q.p); const l = q.d.length(); if (l > .01 && l < 60) q.d.divideScalar(l); else q.d.set(0, .2, -1); q.m.position.copy(q.p); if (u < .52 && u + dt / 9.5 >= .52) sound("comet", .8, i); trail(q, q.d.x, q.d.y, q.d.z, 20 + q.r * 6, smooth(0, .15, u) * smooth(1, .88, u)); });
+    flight.forEach((q, i) => { const u = (back - i * 2.1) / 9.5; q.m.visible = u > 0 && u < 1; if (!q.m.visible) return; const side = i % 2 ? 1 : -1, near = 1 - (2 * u - 1) ** 2, ring = i === 4 ? Math.sin(clamp((u - .45) / .3) * Math.PI) : 0, at = lerp(330, -90, u); v.copy(q.p); q.p.copy(stage.pos).addScaledVector(stage.ahead, at).addScaledVector(stage.right, side * lerp(90 - i * 6, 8 + (i % 3) * 5, near ** .7) * (1 - ring * .6)); q.p.y += lerp(70, 7 + (i % 4) * 3, near); q.d.subVectors(v, q.p); const l = q.d.length(); if (l > .01 && l < 60) q.d.divideScalar(l); else q.d.set(0, .2, -1); q.m.position.copy(q.p); if (u < .52 && u + dt / 9.5 >= .52) sound("comet", .8, i); trail(q, q.d.x, q.d.y, q.d.z, 26 + q.r * 8, 1.7 * smooth(0, .15, u) * smooth(1, .88, u)); });
   }
 
   // ---- hoops of ice, one behind the other, that ring when they are touched
@@ -129,9 +135,9 @@ export default function (stage) {
 
   // ---- the lake: a slow whirl of stars, as wide as the eye can see
   const N = 6200, rnd = mulberry(15), tri = new BufferGeometry(); tri.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 1, -.86, 0, -.5, .86, 0, -.5]), 3)); tri.setAttribute("seed", new InstancedBufferAttribute(Float32Array.from({ length: N * 4 }, (_, i) => (i % 4 ? rnd() : rnd() ** .62)), 4)); const uWhirl = { value: { x: 0, y: 0, z: 0, w: 0 } }, uTurn = { value: { x: 0, y: 0, z: 0, w: 0 } };
-  const whirl = new InstancedMesh(tri, R.raw(`in vec3 position; in vec4 seed; uniform mat4 viewMatrix,projectionMatrix; uniform vec4 uWhirl,uTurn; uniform vec3 uCam; uniform float uTime; out vec3 vC; void main(){ float r=8.+seed.x*205., arm=floor(seed.y*3.)/3.*6.2832, spread=(seed.z-.5)*(1.-.35*seed.x), a=arm+r*.024+spread*spread*sign(spread)*2.3-uTurn.x*(1.4-.8*seed.x); vec3 c=vec3(uWhirl.x+cos(a)*r,uWhirl.y+.25+(seed.w-.5)*(1.2+6.*exp(-r*.05))+.5*sin(r*.10-uTime*.8),uWhirl.z+sin(a)*r); float t=uTime*(.5+seed.w)+seed.z*40.; float size=mix(.16,.80,pow(seed.w,3.))*(1.+uTurn.y*.35); vec3 q=position*size; q=vec3(q.x*cos(t)-q.z*sin(t),q.z*.35*sin(t*.7),q.x*sin(t)+q.z*cos(t)); vec3 p=c+q; float d=length(p-uCam), wave=exp(-pow((r-uTurn.z)/12.,2.))*uTurn.w; vec3 col=mix(vec3(1.,.80,.46),mix(vec3(.55,.62,1.1),vec3(.95,.55,.85),fract(seed.y*17.)),smoothstep(.05,.75,seed.x)); vC=col*(.75+1.6*pow(seed.w,4.))*(.8+uTurn.y*1.2+wave*2.6)*(1.-smoothstep(.15,.5,abs(spread))*.45)*smoothstep(2.,7.,d)*smoothstep(430.,300.,d); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`, { uniforms: { ...G, uWhirl, uTurn }, blending: AdditiveBlending, transparent: true, depthWrite: false }), N); whirl.frustumCulled = false; R.fx.add(whirl);
+  const whirl = new InstancedMesh(tri, R.raw(`in vec3 position; in vec4 seed; uniform mat4 viewMatrix,projectionMatrix; uniform vec4 uWhirl,uTurn; uniform vec3 uCam; uniform float uTime; out vec3 vC; void main(){ float r=8.+seed.x*205., arm=floor(seed.y*3.)/3.*6.2832, spread=(seed.z-.5)*(1.-.35*seed.x), a=arm+r*.024+spread*spread*sign(spread)*2.3-uTurn.x*(1.4-.8*seed.x); vec3 c=vec3(uWhirl.x+cos(a)*r,uWhirl.y+.25+(seed.w-.5)*(1.2+6.*exp(-r*.05))+.5*sin(r*.10-uTime*.8),uWhirl.z+sin(a)*r); float t=uTime*(.5+seed.w)+seed.z*40.; float size=mix(.16,.80,pow(seed.w,3.))*(1.+uTurn.y*.35); vec3 q=position*size; q=vec3(q.x*cos(t)-q.z*sin(t),q.z*.35*sin(t*.7),q.x*sin(t)+q.z*cos(t)); vec3 p=c+q; float d=length(p-uCam), wave=exp(-pow((r-uTurn.z)/12.,2.))*uTurn.w; vec3 col=mix(vec3(1.,.80,.46),mix(vec3(.55,.62,1.1),vec3(.95,.55,.85),fract(seed.y*17.)),smoothstep(.05,.75,seed.x)); vC=col*(.45+.9*pow(seed.w,4.))*(.8+uTurn.y*1.2+wave*2.6)*(1.-smoothstep(.15,.5,abs(spread))*.45)*smoothstep(2.,7.,d)*smoothstep(430.,300.,d); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`, { uniforms: { ...G, uWhirl, uTurn }, blending: AdditiveBlending, transparent: true, depthWrite: false }), N); whirl.frustumCulled = false; R.fx.add(whirl);
   let turning = 0, glow = 0, wave = 999;
-  function lake(dt) { const d = Math.abs(stage.s - LAKE); whirl.visible = d < 620; if (!whirl.visible) return; const k = got("lake"); glow += ((ask?.kind === "lake" ? .25 + .75 * k : .25) - glow) * Math.min(1, dt); turning += dt * (.030 + .12 * glow); wave += dt * 42; Object.assign(uWhirl.value, { x: empty.centre(LAKE), y: empty.waterY(LAKE), z: stage.z(LAKE) }); Object.assign(uTurn.value, { x: turning, y: glow, z: wave, w: Math.exp(-wave / 110) }); }
+  function lake(dt) { const d = Math.abs(stage.s - LAKE); whirl.visible = d < 620; G.uWhirl.value.z = smooth(640, 430, d); if (!whirl.visible) return; const k = got("lake"); glow += ((ask?.kind === "lake" ? .25 + .75 * k : .25) - glow) * Math.min(1, dt); turning += dt * (.030 + .12 * glow); wave += dt * 42; Object.assign(uWhirl.value, { x: empty.centre(LAKE), y: empty.waterY(LAKE), z: stage.z(LAKE) }); G.uWhirl.value.x = uWhirl.value.x; G.uWhirl.value.y = uWhirl.value.z; G.uWhirl.value.w = turning * 1.1; Object.assign(uTurn.value, { x: turning, y: glow, z: wave, w: Math.exp(-wave / 110) }); }
 
   // ---- how she was on the first evening: the little one by the water
   const first = new Vector3(); let little = null;
@@ -144,20 +150,21 @@ export default function (stage) {
   const shots = { lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
   stage.shot = () => {
     const end = ending.shot(); if (end) return end; const o = { side: .23 + .07 * Math.sin(stage.s / 380 + 1.2) }, mix = (k, to) => { if (k > .001) for (const n in to) o[n] = lerp(o[n] ?? { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, off: 1.15 }[n], to[n], k); };
-    mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 9.5, pitch: -.205, dist: 15, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .52, fov: 38, pitch: -.12, dist: 12 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
+    mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.4, pitch: -.150, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
     return o;
   };
-  function look(dt) { const m = metre(), d = 12030 * U - stage.s; toward("look", ask?.kind === "look", .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little", 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
+  function look(dt) { const m = metre(), d = 12030 * U - stage.s; const stays = at => stage.still > .3 && Math.abs(stage.s - at) < 40; toward("look", ask?.kind === "look" || stays(LOOK), .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little" || stays(LITTLE), 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
 
   let fell = .5, bloom = 0, silent = false;
   return {
     get t() { return ending.t; },
-    tick(dt) {
-      sky.clear(); figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord();
+    tick(dt, o) {
+      if (!ending.gone) moon.grow += ((o.menu ? 1 : 1.9) - moon.grow) * Math.min(1, dt * 1.2);
+      figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt);
       const m = metre(), dark = smooth(13150, 13480, m); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
       G.uAir.value.set(lerp(1, .05, dark) * (ending.gone ? 1 + G.uDawn.value.w * 6 : 1), 1 + bloom * 1.1, 1, fell);
       const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
-      sky.done(); figures.done();
+      sky.done(); sky.clear(); figures.done();      // the streaks of what stands along the way are added before this tick
     },
     event(name, d) {
       ending.event(name, d); const kind = d?.kind, p = stage.boat;
@@ -170,6 +177,6 @@ export default function (stage) {
       if (name === "enter") greeted = Math.floor(metre() / MARK_EVERY);
       if (name === "rebase") { if (little) little.position.z += d; for (const q of flight ?? []) q.p.z += d; }
     },
-    dispose() { ending.dispose(); earth.dispose(); figures.dispose(); for (const q of lone.values()) q.f.dispose(); herd?.forEach(q => q.f.dispose()); crowd?.forEach(q => q?.f.dispose()); flight?.forEach(q => stage.remove(q.m)); if (little) stage.remove(little); rope.dispose(); whirl.removeFromParent(); whirl.geometry.dispose(); whirl.material.dispose(); sky.dispose(); G.uMoonCol.value.copy(warmth); G.uDawn.value.set(0, 0, 0, 0); stage.liftBy = null; },
+    dispose() { ending.dispose(); earth.dispose(); figures.dispose(); for (const q of lone.values()) q.f.dispose(); herd?.forEach(q => q.f.dispose()); crowd?.forEach(q => q?.f.dispose()); flight?.forEach(q => stage.remove(q.m)); if (little) stage.remove(little); rope.dispose(); bridle.dispose(); wings.dispose(); whirl.removeFromParent(); whirl.geometry.dispose(); whirl.material.dispose(); sky.dispose(); G.uMoonCol.value.copy(warmth); G.uDawn.value.set(0, 0, 0, 0); stage.liftBy = null; },
   };
 }

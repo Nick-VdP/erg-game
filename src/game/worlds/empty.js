@@ -17,8 +17,11 @@ export const kindAt = s => PLAN[place(s)].kind;
 /** Something that depends on the kind of place, going over from one to the next. */
 const over = (table, s) => { const i = place(s), t = PLAN[i], v = table[t.kind], n = PLAN[i + 1]; if (i && s < t.s + BLEND) return lerp(table[PLAN[i - 1].kind], v, smooth(-BLEND, BLEND, s - t.s)); return n && s > n.s - BLEND ? lerp(v, table[n.kind], smooth(-BLEND, BLEND, s - n.s)) : v; };
 const WIDE = { open: 30, shallows: 13, meadow: 10.5, cliffs: 10.5, trees: 12, harbour: 27, lake: 128, rings: 34, reach: 19, moons: 21, banks: 15, dark: 34, gap: 34 };
-const FLOWS = { open: 0, shallows: 1, meadow: 1, cliffs: 1, trees: 1, harbour: 1, lake: .75, rings: 0, reach: 1, moons: 1, banks: 1, dark: 0, gap: 0 };
+const FLOWS = { open: 0, shallows: 1, meadow: 1, cliffs: 1, trees: 1, harbour: 1, lake: 1, rings: 0, reach: 1, moons: 1, banks: 1, dark: 0, gap: 0 };
 const SHORE = { open: 0, shallows: 1, meadow: 1, cliffs: 1, trees: .9, harbour: .8, lake: 0, rings: 0, reach: .85, moons: 1, banks: 1, dark: 0, gap: 0 };
+/** Where the comets are tied up. */
+export const BERTHS = Array.from({ length: 9 }, (_, i) => ({ i, s: (2992 + i * 26) * U, side: i % 2 ? 1 : -1, r: lerp(.85, 1.5, h2(i, 71)) }));
+export const berthAt = p => centre(p.s) + p.side * (halfWidth(p.s) - 9.5);
 /** How much of the river of stars there is, 0 to 1. */
 export const flows = s => over(FLOWS, s);
 
@@ -87,20 +90,22 @@ function scenery({ B, s0 }) {
   slots(s0, 74, 14, (s, j, r) => { if (!is.cliffs(s, 30) || nearFigure(s, 40)) return; const side = j % 2 ? 1 : -1, x = beside(s, side, halfWidth(s) + 13), y = height(s) + rr(17, 25), pal = palAt(s); E.crag(B, at(x + side * 7, height(s) - 4, s), y - height(s) + 6, 9.5, pal, { levels: 5 }); E.fall(B, at(x - side * 1.6, y, s + 4), at(x - side * 1.6, y, s - 4), y - height(s) + .4, pal, { bow: -side * 2.6 }); });
   slots(s0, 164, 15, (s, j, r) => { if (!is.cliffs(s, 40) || nearFigure(s, 60)) return; const w = halfWidth(s); E.arch(B, centre(s) - w - 9, centre(s) + w + 9, height(s) - 2, rr(15, 21), rr(2.1, 3.1), palAt(s), -(s - s0)); });
   // a wood of clouds
-  slots(s0, 11, 20, (s, j, r) => { if (!is.trees(s) || nearFigure(s, 30)) return; for (const side of [-1, 1]) { if (r(side + 2) < .25) continue; const h = lerp(11, 24, r(side + 5) ** 1.3), off = halfWidth(s) + h * .22 + 1 + 8 * r(side + 8); if (clear(s, side, off, h * .08)) E.tree(B, ground(beside(s, side, off), s, 1), h, palAt(s), { crowns: h > 17 ? 4 : 3 }); } });
-  slots(s0, 17, 21, (s, j, r) => { const w = is.trees(s) ? 1 : is.meadow(s) ? .30 : is.shallows(s) ? .28 : is.banks(s) ? .16 : is.reach(s) ? .3 : 0; if (r(1) > w) return; const side = r(2) < .5 ? -1 : 1, h = lerp(24, 48, r(3)); if (nearFigure(s, 90) && side === figureAt(Math.round((s - 60) / (MARK_EVERY * U))).side) return; const x = beside(s, side, halfWidth(s) + 26 + 34 * r(4)), y = height(s) + lerp(-9, 5, r(5)), pal = palAt(s); E.isle(B, at(x, y, s), h * .30, pal); E.tree(B, at(x, y - .4, s), h, pal, { crowns: 4, det: 1 }); });
+  slots(s0, 11, 20, (s, j, r) => { if (!is.trees(s) || nearFigure(s, 30)) return; for (const side of [-1, 1]) { if (r(side + 2) < .25) continue; const h = lerp(11, 24, r(side + 5) ** 1.3), off = halfWidth(s) + h * .22 + 1 + 8 * r(side + 8); if (clear(s, side, off, h * .08)) E.tree(B, ground(beside(s, side, off), s, 1), h, r(side + 11) < .36 ? otherAt(s) : palAt(s), { crowns: h > 17 ? 4 : 3 }); } });
+  slots(s0, 17, 21, (s, j, r) => { const w = is.trees(s) ? 1 : is.meadow(s) ? .30 : is.shallows(s) ? .28 : is.banks(s) ? .16 : is.reach(s) ? .3 : 0; if (r(1) > w) return; const side = r(2) < .5 ? -1 : 1, h = lerp(24, 48, r(3)); if (nearFigure(s, 90) && side === figureAt(Math.round((s - 60) / (MARK_EVERY * U))).side) return; const x = beside(s, side, halfWidth(s) + 26 + 34 * r(4)), y = height(s) + lerp(-9, 5, r(5)), pal = palAt(s); E.isle(B, at(x, y, s), h * .30, pal); E.tree(B, at(x, y - .4, s), h, r(6) < .62 ? otherAt(s) : pal, { crowns: 4, det: 1 }); });
   // things a boat would find in any harbour: posts, a jetty, steps of light
   slots(s0, 24, 25, (s, j, r) => { if (!is.harbour(s, 30)) return; for (const side of [-1, 1]) { const w = halfWidth(s), pal = palAt(s); if (r(side + 3) < .6) jetty(B, at(beside(s, side, w + 1.6), height(s), s), -side, lerp(6, 13, r(side + 6)), pal); } });
+  for (const p of BERTHS) if (p.s >= s0 && p.s < s0 + CHUNK) { const x = berthAt(p), y = height(p.s), pal = palAt(p.s); B.tube([at(x, y - 3, p.s), at(x, y + 1.9, p.s)], .16, 6, pal.sand, [0, 1], [.2, 0, 0]); B.tube([at(x, y + 1.3, p.s), at(x, y + 1.6, p.s)], .24, 6, pal.edge, [1, 1], [.5, 0, 0]); }
   // old shapes of hers
   slots(s0, 17, 30, (s, j, r) => { if (!is.moons(s) || nearFigure(s, 26)) return; const k = clamp((s / U - 11060) / 1000), side = j % 2 ? 1 : -1, part = clamp(.05 + k * .84 + .06 * (r(1) - .5), .05, .93), q = lerp(1.6, 6.4, r(2) ** 1.6), off = halfWidth(s) + q * .3 - 3 + 11 * r(3); if (!clear(s, side, off, q)) return; const flat = r(4) < .25; E.oldMoon(B, ground(beside(s, side, off), s, -q * (flat ? .25 : .62)), q, part, side * -.5 + .5 * (r(5) - .5), flat ? 1.4 * side : rr(-.55, .55), palAt(s)); });
   slots(s0, 46, 31, (s, j, r) => { if (!is.moons(s, 40) || nearFigure(s, 60)) return; const k = clamp((s / U - 11060) / 1000), side = j % 2 ? -1 : 1, q = lerp(11, 19, r(2)); E.oldMoon(B, at(beside(s, side, halfWidth(s) + 34 + 22 * r(3)), height(s) + q * .45, s), q, clamp(.08 + k * .8, .08, .9), side * -.55, rr(-.4, .4), palAt(s)); });
+  if (156 >= s0 && 156 < s0 + CHUNK) { const pal = palAt(156); E.star(B, at(empty.path(156) - 1.2, height(156) + 5.0, 156), 1.05, pal.tip, [1.5, 0, .5], .4); }      // the first star, just above your head
   if (LITTLE >= s0 && LITTLE < s0 + CHUNK) { seed(12); const x = centre(LITTLE) - 7.4, y = height(LITTLE), pal = palAt(LITTLE); B.ico(at(x, y - .2, LITTLE), [2.4, .55, 3.2], 1, .14, (q, n) => mix3(pal.sand, pal.edge, .5), [.24, 0, 0], y - .3); E.reeds(B, at(x - 1.6, y + .1, LITTLE + 1), 2.1, 9, pal, 3); }      // how she was, on the first evening
   // and everywhere, further off: heaps of coloured dust, big enough to have weather
   for (const side of [-1, 1]) {
-    slots(s0, 58, 40 + side, (s, j, r) => { if (["dark", "gap"].includes(kindAt(s + 60)) || kindAt(s) === "dark" || r(1) < (is.open(s) ? .55 : .25)) return; const q = lerp(20, 44, r(2)), off = Math.max(halfWidth(s) + 36, lerp(78, 150, r(3))) + q * .4; E.heap(B, at(beside(s, side, off), height(s) + lerp(-34, 26, r(4)) - q * .3, s), q, palAt(s + 200 * (r(5) - .5)), { n: 9, det: 1, flat: lerp(.5, .95, r(6)) }); });
-    slots(s0, 150, 44 + side, (s, j, r) => { if (s > DARK - 200 || r(1) < .3) return; const q = lerp(60, 96, r(2)); E.heap(B, at(beside(s, side, lerp(210, 300, r(3))), height(s) + lerp(-60, 20, r(4)), s), q, palAt(s + 260), { n: 10, det: 2, flat: lerp(.55, 1.1, r(6)), glow: .08 }); });
+    slots(s0, 58, 40 + side, (s, j, r) => { if (["dark", "gap"].includes(kindAt(s + 60)) || kindAt(s) === "dark" || r(1) < (is.open(s) ? .55 : .25)) return; const q = lerp(20, 44, r(2)), off = Math.max(halfWidth(s) + 36, lerp(78, 150, r(3))) + q * .4; E.heap(B, at(beside(s, side, off), height(s) + lerp(-34, 26, r(4)) - q * .3, s), q, r(7) < .42 ? otherAt(s) : palAt(s + 200 * (r(5) - .5)), { n: 9, det: 1, flat: lerp(.5, .95, r(6)) }); });
+    slots(s0, 150, 44 + side, (s, j, r) => { if (s > DARK - 200 || r(1) < .3) return; const q = lerp(60, 96, r(2)); E.heap(B, at(beside(s, side, lerp(210, 300, r(3))), height(s) + lerp(-60, 20, r(4)), s), q, r(7) < .5 ? otherAt(s) : palAt(s + 260), { n: 10, det: 2, flat: lerp(.55, 1.1, r(6)), glow: .08 }); });
   }
-  slots(s0, 15, 50, (s, j, r) => { if (s < 60 || s > LENGTH - 420 || flows(s) > .4 && !is.lake(s)) return; const dark = kindAt(s) === "dark"; if (r(1) < (dark ? .82 : .3)) return; const side = r(2) < .5 ? -1 : 1, q = lerp(.5, 1.9, r(3) ** 2), off = lerp(8.6, 24, r(4)); E.dissolve(B, () => .82, () => B.ico(at(beside(s, side, off), height(s) + lerp(-5, 6, r(5)), s), [q, q * .7, q * 1.2], 1, .22, (p, n) => mix3(palAt(s).mid, palAt(s).light, clamp(n[1])), [dark ? .03 : .3, 0, 0]), q); });      // crumbs, where there is no river: something always goes by
+  slots(s0, 15, 50, (s, j, r) => { if (s < 60 || s > LENGTH - 420 || flows(s) > .4 && !(is.lake(s) && r(1) > .55)) return; const dark = kindAt(s) === "dark"; if (r(1) < (dark ? .82 : .3)) return; const side = r(2) < .5 ? -1 : 1, q = lerp(.5, 1.9, r(3) ** 2), off = lerp(8.6, 24, r(4)); E.dissolve(B, () => .82, () => B.ico(at(beside(s, side, off), height(s) + lerp(-5, 6, r(5)), s), [q, q * .7, q * 1.2], 1, .22, (p, n) => mix3(palAt(s).mid, palAt(s).light, clamp(n[1])), [dark ? .03 : .3, 0, 0]), q); });      // crumbs, where there is no river: something always goes by
   B.jit = .05;
 }
 /** Pale boards on thin legs that reach down into nothing. */
@@ -139,6 +144,9 @@ function light(s) {
 const PAINTS = { dusk: "violet", teal: "teal", blue: "blue", wine: "wine", rose: "rose", amber: "amber", deep: "blue", violet: "violet", indigo: "gold", gold: "gold", mint: "mint", ice: "ice", silver: "silver", dark: "silver", gap: "silver" };
 /** The colours to build with at s. */
 export const palAt = s => E.PALS[PAINTS[PLAN[place(s)].light]];
+/** And a second set for some of the trees and heaps, so that no place has only one colour. */
+const SECOND = { dusk: "teal", teal: "gold", blue: "rose", wine: "violet", rose: "mint", amber: "teal", deep: "wine", violet: "mint", indigo: "teal", gold: "violet", mint: "rose", ice: "rose", silver: "amber", dark: "silver", gap: "silver" };
+const otherAt = s => E.PALS[SECOND[PLAN[place(s)].light]];
 
 // ---- what is asked. Gentle nearly all of it: long recoveries, equal pulls, rest. Once, two thirds of the way, she wants to play
 const asks = [
@@ -178,8 +186,8 @@ const empty = defineWorld({
     [13200, "It isn't far now. You could row slower. It would not help."],
   ],
   beats: [
-    { at: 6, say: "Listen. Nothing. It took me years to like it." }, { at: 84, say: "See the dark spot, among the stars? That is hers." }, { at: 1330, say: "Look at the rope. Nobody is pulling. She stays anyway." },
-    { at: 3820, say: "Still dark down there. They are waiting, and don't know for what." }, { at: 9270, say: "The small light beside the dark spot is mine. I went on ahead." }, { at: 10225, say: "I never once raced her. I was always so careful." },
+    { at: 6, say: "Mind the first star. It is lower than it looks." }, { at: 84, say: "See the dark spot, among the stars? That is hers." }, { at: 1330, say: "Look at the rope. Nobody is pulling. She stays anyway." },
+    { at: 3820, say: "Still dark down there. They are waiting, and don't know for what." }, { at: 9270, say: "The small light beside the dark spot is mine. I came the long way round." }, { at: 10225, say: "I never once raced her. I was always so careful." },
     { at: RETURN / U - 20, say: "Look who is back. And nobody pulled.", do: "return" }, { at: 11966, say: "That one is new." }, { at: 12885, say: "After I let her down to you, my hands stayed shut for a week." }, { at: 14570, say: "There I am. Don't wave. You are rowing." },
   ],
   after: { crossing: "dark" },

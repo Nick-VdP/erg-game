@@ -1,5 +1,5 @@
 // World 5. The Deep: down after her through everything that ever sank, and up again with her.
-import { R, clamp, fbm, h2, lerp, mix3, noise, pick, smooth } from "../maths.js";
+import { R, clamp, fbm, h2, hex, lerp, mix3, noise, pick, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE, defineWorld, spread } from "../course.js";
 import * as D from "./deep-models.js";
 
@@ -8,7 +8,7 @@ const U = UNITS_PER_METRE, at = m => m * U;
 export const FOUND = at(7500), END = at(15000), EDGE = at(1720);
 export const WHALE = at(2110), CALF = at(11560), TOWER = at(236), GREAT_SHIP = at(3400), HULL = [at(3560), at(3622)], STATUES = [at(4560), at(10600)], ANGLER = at(5190);
 const hums = spread([1010, 4330, 6200, 6790]), arches = spread([2560, 2700, 2860, 2985, 4950, 5075, 5290, 9790, 9930, 10070, 10190]);
-const reefs = spread([1330, 1560, 5620, 8590, 8850, 12900, 13130]), schools = spread([1470, 6005, 9010, 11830, 13040]), pools = spread([6080, 6190, 6330, 6455, 7930, 8130, 8290]);
+const reefs = spread([1330, 1560, 5620, 8590, 8850, 12900, 13130]), schools = spread([1470, 5715, 9010, 11830, 13040]), pools = spread([6080, 6190, 6330, 6455, 7930, 8130, 8290]);
 
 // ---- what the sea floor is like from here on, in rowed metres. Cold and asleep on the way down, the same kinds awake on the way up.
 export const STRETCHES = [
@@ -73,17 +73,18 @@ const path = s => deep.path(s);
 export const room = s => [Math.max(blend(s, k => LOWEST[k] ?? -40), Math.max(land(path(s), s), land(path(s + 7), s + 7)) - waterY(s) + 2.1), blend(s, k => HIGHEST[k] ?? 8)];
 
 const { PAL, SLEEPS, ANSWERS } = D;
-const hits = (n, at, w) => Math.abs(n - at) < w;
+const hits = (n, at, w) => Math.abs(n - at) < w, ICE_LIGHT = [hex("#7fe4ff"), hex("#d6f6ff")];
 const PAINT = {
   street: ({ d }) => (d < -1 ? pick(PAL.paving) : d < 2 ? mix3(pick(PAL.paving), PAL.sand[0], .4) : R() < .25 ? pick(PAL.moss) : mix3(pick(PAL.paving), PAL.moss[0], .35)),
   kelp: ({ x, s, steep }) => (steep > .3 ? pick(PAL.rock) : mix3(mix3(pick(PAL.sand), PAL.slate[0], .35), pick(PAL.moss), .25 + .6 * smooth(.3, .65, noise(x * .12, s * .12)))),
-  reef: ({ x, s, steep }) => { const n = noise(x * .10 + 9, s * .10); return steep > .16 || n > .62 ? [pick(n > .5 ? PAL.crust : PAL.rock), [SLEEPS(0), 0, 0]] : mix3(mix3(pick(PAL.sand), PAL.slate[0], .62), PAL.crust[0], .16 * n); },
+  reef: ({ x, s, steep }) => { const n = noise(x * .10 + 9, s * .10); if (s > 10800 && s < 11960 && hits(noise(x * .075 + 50, s * .075), .5, .014 + .016 * noise(x * .3, s * .3))) return [ICE_LIGHT[R() < .6 ? 0 : 1], [ANSWERS(1.9), 0, 0]];      // threads of cold light between the corals that sleep
+    return steep > .16 || n > .62 ? [pick(n > .5 ? PAL.crust : PAL.rock), [SLEEPS(0), 0, 0]] : mix3(mix3(pick(PAL.sand), PAL.slate[0], .62), PAL.crust[0], .16 * n); },
   blue: ({ steep }) => mix3(pick(PAL.slate), PAL.sand[1], steep < .2 ? .2 : 0),
   canyon: ({ x, s, y, steep }) => { const n = (y - waterY(s)) / 3.1 + 2.2 * noise(s * .03, x * .02 + 3), c = PAL.strata[((Math.floor(n) % 5) + 5) % 5]; return steep < .14 ? mix3(c, PAL.sand[1], .4) : c; },
   ships: ({ x, s }) => mix3(mix3(pick(PAL.silt), PAL.slate[1], .68), PAL.moss[1], .25 * smooth(.5, .2, noise(x * .05, s * .05)) + .1),
-  meadow: ({ x, s }) => (noise(x * .13 + 2, s * .13) > .60 && R() < .55 ? [PAL.plankton[R() < .7 ? 0 : 1], [ANSWERS(.9), 0, 0]] : mix3(pick(PAL.dusk), PAL.slate[1], .62)),
+  meadow: ({ x, s }) => (noise(x * .13 + 2, s * .13) > .60 && R() < .55 ? [D.plankton(s)[R() < .7 ? 0 : 1], [ANSWERS(s < 10000 || s > 15000 ? .9 : .6), 0, 0]] : mix3(pick(PAL.dusk), PAL.slate[1], .62)),
   ruins: ({ d, steep }) => (steep > .2 ? PAL.marble[2] : d < 45 ? mix3(mix3(pick(PAL.marble), PAL.slate[1], .5), PAL.moss[1], R() < .2 ? .5 : .1) : mix3(pick(PAL.marble), pick(PAL.slate), .6)),
-  vents: ({ x, s, steep }) => { const n = noise(x * .085 + 30, s * .085); return hits(n, .5, .022 + .02 * noise(x * .3, s * .3)) ? [PAL.ember[R() < .5 ? 0 : 1], [SLEEPS(2.2), 0, 0]] : mix3(mix3(PAL.basalt[0], pick(PAL.basalt), .5), PAL.slate[2], steep < .08 ? .55 : .15); },
+  vents: ({ x, s, steep }) => { const n = noise(x * .085 + 30, s * .085); return hits(n, .5, .022 + .02 * noise(x * .3, s * .3)) ? [PAL.ember[R() < .5 ? 0 : 1], [s < FOUND ? ANSWERS(2.3) : SLEEPS(2.2), 0, 0]] : mix3(mix3(PAL.basalt[0], pick(PAL.basalt), .5), PAL.slate[2], steep < .08 ? .55 : .15); },
   bones: ({ x, s }) => mix3(pick(PAL.dusk), PAL.bone[1], .22 + .3 * noise(x * .06, s * .06)),
   ice: () => pick(PAL.slate),
   crevasse: ({ steep, y, s }) => { const h = y - waterY(s), c = pick(PAL.ice); return [steep < .3 ? mix3(c, [1, 1, 1], .45) : mix3(c, PAL.ice[3], .3 * noise(y * .25, s * .05)), [clamp(.16 + h * .006, .03, .34), .6, 0]]; },
@@ -105,7 +106,7 @@ function obstacles(s0, s1) {
 }
 
 // ---- the bells that hang from nowhere, one every 1000 metres
-export const bellAt = i => { const s = at(i * MARK_EVERY) + 40, side = i % 2 ? 1 : -1; return { i, s, side, x: centre(s) + side * 14, y: waterY(s) + 5 }; };
+export const bellAt = i => { const s = at(i * MARK_EVERY) + 40, side = i % 2 ? 1 : -1, tight = halfWidth(s) < 13; return { i, s, side, x: centre(s) + side * (tight ? 7.6 : 14), y: waterY(s) + (tight ? 11.5 : 5) }; };      // between narrow walls it hangs higher, or it would hang in the rock
 
 // ---- crystals hang at different depths: some to sink to, some to climb to
 function treasure(s0, s1) {
@@ -124,8 +125,10 @@ function treasure(s0, s1) {
 }
 
 // ---- light. The colour of the water is the sky here: first the way ahead, last straight up. below: how black it is beneath.
-// shaft: beams from above. snow: what drifts down.
-const L = (horizon, high, top, sunCol, o = {}) => ({ sky: [horizon, mix3(horizon, high, .35), high, top], sun: [.30, .92, -.52], sunCol, glow: [0, 0, 0], amb: 1, haze: 3.2, lamp: 1, caustic: 0, shaft: 0, snow: .4, below: .8, ...o });
+// shaft: beams from above. snow: what drifts down. pulse: what the ring of light of every pull shows of the place.
+// Every dark stretch has a colour of its own, held from its first to its last metre, or four kilometres of dark would all be the same dark.
+const L = (horizon, high, top, sunCol, o = {}) => ({ sky: [horizon, mix3(horizon, high, .35), high, top], sun: [.30, .92, -.52], sunCol, glow: [0, 0, 0], amb: 1, haze: 3.2, lamp: 1, caustic: 0, shaft: 0, snow: .4, below: .8, pulse: [.22, .62, .85], ...o });
+const HERS = [1.0, .68, .38];      // what she adds to it
 const LIGHT = [
   [0, L([.010, .034, .075], [.016, .060, .120], [.030, .11, .20], [.10, .20, .32], { haze: 3.0, amb: 1.3, glow: [.01, .03, .05] })],
   [330, L([.014, .062, .115], [.030, .13, .20], [.07, .27, .36], [.30, .55, .65], { haze: 3.2, amb: 1.15, shaft: .35, caustic: .15 })],
@@ -134,23 +137,43 @@ const LIGHT = [
   [1690, L([.012, .150, .290], [.04, .33, .52], [.14, .62, .85], [.95, 1.4, 1.45], { haze: 2.6, shaft: 1, caustic: .35, glow: [.03, .14, .20], below: 1 })],
   [2060, L([.006, .060, .185], [.015, .15, .36], [.05, .33, .62], [.25, .55, .9], { haze: 2.7, shaft: .8, amb: 1, glow: [.01, .06, .12], below: 1 })],
   [2440, L([.009, .030, .115], [.014, .062, .21], [.022, .12, .34], [.08, .18, .42], { haze: 3.2, amb: 1.25, shaft: .25 })],
-  [3060, L([.010, .050, .086], [.018, .098, .140], [.040, .19, .24], [.22, .48, .52], { haze: 3.5, amb: 1.45, shaft: .3, snow: .7 })],
-  [3700, L([.006, .016, .060], [.008, .030, .105], [.012, .055, .17], [.04, .09, .20], { haze: 2.8, amb: 1.5, snow: .6 })],
-  [4260, L([.012, .022, .072], [.020, .040, .125], [.036, .080, .21], [.12, .17, .36], { haze: 3.2, amb: 1.55, shaft: .15 })],
-  [4840, L([.004, .009, .030], [.006, .016, .055], [.008, .028, .09], [.02, .04, .10], { haze: 4.4, amb: 1.75, snow: .7 })],
-  [5250, L([.003, .006, .020], [.004, .011, .036], [.006, .020, .06], [.012, .02, .05], { haze: 5.2, amb: 1.65, snow: .8 })],
-  [5450, L([.007, .032, .082], [.012, .062, .145], [.024, .115, .24], [.10, .22, .36], { haze: 3.0, amb: 1.9 })],
-  [5960, L([.006, .026, .058], [.010, .045, .098], [.018, .085, .17], [.05, .13, .22], { haze: 3.2, amb: 1.95, snow: 1, glow: [.0, .02, .03] })],
-  [6540, L([.004, .010, .040], [.006, .018, .070], [.009, .032, .11], [.02, .05, .12], { haze: 2.9, amb: 1.8, snow: .8 })],
-  [7420, L([.004, .010, .034], [.006, .018, .058], [.009, .030, .09], [.02, .04, .10], { haze: 3.0, amb: 1.65, snow: .7 })],
+  [2980, L([.009, .030, .115], [.014, .062, .21], [.022, .12, .34], [.08, .18, .42], { haze: 3.2, amb: 1.25, shaft: .25 })],
+  // green-black among the ships
+  [3110, L([.007, .040, .031], [.010, .080, .055], [.030, .175, .115], [.22, .52, .35], { haze: 3.4, amb: 1.4, shaft: .75, snow: .9, glow: [.0, .05, .02], pulse: [.25, 1.0, .55] })],
+  [3640, L([.005, .032, .030], [.008, .066, .052], [.022, .145, .108], [.17, .42, .31], { haze: 3.4, amb: 1.45, shaft: .55, snow: .9, glow: [.0, .05, .02], pulse: [.25, 1.0, .55] })],
+  // the bluest of blues, over the first meadow
+  [3760, L([.005, .018, .080], [.008, .036, .145], [.014, .075, .25], [.05, .12, .30], { haze: 2.8, amb: 1.45, snow: .6, pulse: [.12, .55, 1.15] })],
+  [4190, L([.006, .015, .074], [.010, .030, .135], [.018, .062, .23], [.05, .11, .28], { haze: 2.8, amb: 1.45, snow: .6, pulse: [.12, .55, 1.15] })],
+  // wine red over the older city
+  [4330, L([.036, .006, .016], [.050, .010, .027], [.074, .022, .058], [.30, .14, .20], { haze: 3.2, amb: 1.3, shaft: .35, snow: .6, glow: [.05, .01, .02], pulse: [1.15, .34, .50] })],
+  [4780, L([.032, .005, .018], [.044, .009, .030], [.064, .019, .062], [.25, .11, .18], { haze: 3.2, amb: 1.3, shaft: .28, snow: .6, glow: [.05, .01, .02], pulse: [1.15, .34, .50] })],
+  // violet, and then hardly anything
+  [4910, L([.016, .006, .046], [.026, .010, .080], [.040, .018, .125], [.08, .03, .14], { haze: 4.0, amb: 1.7, snow: .7, pulse: [.75, .30, 1.15] })],
+  [5250, L([.006, .004, .022], [.010, .006, .038], [.016, .010, .064], [.03, .015, .06], { haze: 5.0, amb: 1.65, snow: .8, pulse: [.65, .28, 1.05] })],
+  // ice blue over the reef that sleeps
+  [5470, L([.014, .064, .108], [.022, .105, .170], [.046, .19, .29], [.24, .50, .64], { haze: 2.9, amb: 1.3, shaft: .6, snow: .5, glow: [.02, .06, .08], pulse: [.35, .85, 1.05] })],
+  [5890, L([.012, .054, .096], [.019, .090, .150], [.038, .165, .26], [.20, .42, .56], { haze: 3.0, amb: 1.3, shaft: .5, snow: .6, glow: [.02, .06, .08], pulse: [.35, .85, 1.05] })],
+  // rust round the chimneys: down here it is the ground that is warm
+  [6040, L([.082, .026, .012], [.086, .034, .024], [.066, .040, .060], [.26, .13, .10], { haze: 3.0, amb: 1.45, snow: 1, glow: [.10, .03, .01], pulse: [1.15, .50, .22] })],
+  [6460, L([.072, .022, .014], [.072, .028, .030], [.052, .034, .066], [.22, .11, .10], { haze: 3.0, amb: 1.5, snow: 1, glow: [.10, .03, .01], pulse: [1.15, .50, .22] })],
+  // violet dusk over the last meadow, where the flowers are nearly her colour
+  [6610, L([.024, .012, .070], [.040, .021, .115], [.060, .036, .180], [.12, .07, .20], { haze: 2.8, amb: 1.5, snow: .8, pulse: [.70, .55, .95] })],
+  [6980, L([.018, .010, .056], [.030, .018, .092], [.044, .030, .145], [.09, .06, .16], { haze: 2.8, amb: 1.55, snow: .8, pulse: [.70, .55, .95] })],
+  [7120, L([.005, .012, .040], [.008, .022, .068], [.012, .040, .11], [.03, .06, .13], { haze: 2.9, amb: 1.6, snow: .7, pulse: [.40, .50, .75] })],
+  [7420, L([.004, .010, .034], [.006, .018, .058], [.009, .030, .09], [.02, .04, .10], { haze: 3.0, amb: 1.65, snow: .7, pulse: [.40, .45, .60] })],
   [7510, L([.006, .012, .036], [.009, .020, .058], [.012, .032, .09], [.03, .05, .10], { haze: 2.6, amb: 1.4, lamp: 1.5, snow: .7 })],
   [7640, L([.060, .022, .046], [.056, .032, .095], [.034, .046, .16], [.13, .08, .13], { haze: 2.8, amb: 1.05, lamp: 1.7, glow: [.05, .02, .02], snow: 1 })],
   [8300, L([.088, .030, .055], [.075, .040, .105], [.040, .060, .19], [.16, .10, .14], { haze: 3.0, amb: 1.1, lamp: 1.7, glow: [.09, .03, .02], snow: .8 })],
   [8560, L([.026, .036, .130], [.040, .060, .215], [.050, .13, .36], [.20, .22, .34], { haze: 2.6, amb: 1.05, lamp: 1.9, glow: [.05, .02, .06], snow: .4 })],
-  [9040, L([.018, .058, .130], [.030, .095, .20], [.045, .19, .34], [.24, .28, .34], { haze: 2.7, amb: 1.0, lamp: 1.9, glow: [.03, .03, .05], snow: .4 })],
-  [9300, L([.008, .062, .118], [.018, .118, .190], [.034, .24, .36], [.24, .36, .38], { haze: 2.7, amb: 1.15, lamp: 1.8, shaft: .5, glow: [.10, .06, .02], snow: .7 })],
+  [9020, L([.018, .058, .130], [.030, .095, .20], [.045, .19, .34], [.24, .28, .34], { haze: 2.7, amb: 1.0, lamp: 1.9, glow: [.03, .03, .05], snow: .4 })],
+  // petrol and gold: the fleet, lamp by lamp
+  [9160, L([.005, .070, .096], [.011, .130, .165], [.030, .26, .31], [.34, .46, .40], { haze: 2.6, amb: .95, lamp: 1.9, shaft: .6, glow: [.16, .09, .02], snow: .7 })],
+  [9640, L([.006, .062, .096], [.013, .115, .165], [.032, .23, .31], [.32, .42, .40], { haze: 2.6, amb: .95, lamp: 1.9, shaft: .6, glow: [.16, .09, .02], snow: .7 })],
   [9720, L([.052, .028, .150], [.070, .055, .25], [.060, .13, .42], [.26, .20, .46], { haze: 3.0, amb: 1.15, lamp: 1.9, glow: [.08, .03, .09] })],
-  [10320, L([.020, .078, .175], [.045, .14, .26], [.075, .28, .46], [.55, .48, .36], { haze: 2.8, amb: 1.0, lamp: 1.7, shaft: .4, glow: [.14, .09, .03] })],
+  [10180, L([.052, .028, .150], [.070, .055, .25], [.060, .13, .42], [.26, .20, .46], { haze: 3.0, amb: 1.1, lamp: 1.9, glow: [.08, .03, .09] })],
+  // the first light from above that is more than a guess, and it falls on gold
+  [10380, L([.050, .092, .100], [.100, .165, .150], [.19, .36, .34], [1.15, .86, .42], { haze: 2.7, amb: .84, lamp: 1.7, shaft: .8, glow: [.34, .20, .05] })],
+  [10800, L([.044, .094, .120], [.085, .170, .185], [.16, .37, .40], [1.0, .80, .46], { haze: 2.7, amb: .86, lamp: 1.7, shaft: .8, glow: [.28, .18, .06] })],
   [10880, L([.012, .078, .190], [.026, .16, .32], [.060, .34, .56], [.32, .42, .50], { haze: 2.7, amb: 1.0, lamp: 1.6, shaft: .45, glow: [.03, .08, .10] })],
   [11400, L([.010, .140, .330], [.03, .32, .58], [.13, .64, .90], [.90, 1.25, 1.35], { haze: 2.3, amb: 1, lamp: 1.4, shaft: .9, glow: [.05, .16, .20], below: 1 })],
   [11930, L([.010, .150, .290], [.03, .33, .50], [.14, .66, .80], [1.0, 1.3, 1.2], { haze: 2.4, amb: 1, lamp: 1.3, shaft: 1, glow: [.07, .18, .16], below: 1 })],
@@ -161,6 +184,7 @@ const LIGHT = [
   [14560, L([.022, .190, .380], [.08, .46, .70], [.42, .96, 1.12], [1.1, 1.5, 1.6], { haze: 2.3, amb: .9, lamp: 1.3, shaft: 1.1, glow: [.12, .26, .32], below: .85 })],
   [14960, L([.060, .300, .480], [.18, .62, .82], [.66, 1.05, 1.15], [1.3, 1.6, 1.7], { haze: 2.2, amb: .95, lamp: 1.3, shaft: 1.3, glow: [.25, .36, .40] })],
 ];
+for (const [m, l] of LIGHT) if (m > 7460) l.pulse = HERS;
 function light(s) {
   const m = s / U; let i = 0; while (i < LIGHT.length - 2 && LIGHT[i + 1][0] <= m) i++;
   const [m0, a] = LIGHT[i], [m1, b] = LIGHT[i + 1], k = smooth(m0, m1, m), o = {};
@@ -179,7 +203,7 @@ const ASKS = [
   [5152, "angler", "strong", 5, "Not her! 5 strong pulls", "Gone"],
   [6163, "lake", "rest", 5, "Rest. Listen.", "That was her"],
   [6790, "hum", "soft", 5, "5 long glides", "Closer"],
-  [7466, "found", "rest", 5, "Stop. Be still.", "Her"],
+  [7473, "found", "rest", 5, "Stop. Be still.", "Her"],
   [7560, "haul", "hold", 6, "6 steady pulls", "She's off the bottom", "Tied. Now lift. Steady, or the knot slips."],
   [8640, "reef", "even", 8, "8 even: wake the reef", "Awake", "It was never grey down here. Only dark."],
   [9330, "ships", "hold", 6, "6 equal pulls", "All hands lit", "Those lamps went out with their crews. See if they remember."],

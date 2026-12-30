@@ -60,8 +60,11 @@ export class Keeper {
     if (text) this.note = "broken";
     return FRESH();
   }
-  /** Writes the journey, after moving the last good one to the second place. Returns false if the phone refused. */
-  save(j) {
+  /** Another tab may have written since. Whatever this one has not changed itself is taken from there, above all a row. */
+  #join(j) { const own = this.text, other = this.newer(); if (!other) return; const was = this.#parse(own) ?? FRESH(); for (const k in other) if (JSON.stringify(j[k]) === JSON.stringify(was[k])) j[k] = other[k]; }
+  /** Writes the journey, after moving the last good one to the second place. alone: it takes the place of whatever is there. Returns false if the phone refused. */
+  save(j, alone = false) {
+    if (!alone) this.#join(j);
     for (const tight of [1, 2, 6, 40]) {
       if (tight > 1 || j.rows.length > FINE) j.rows = slim(j.rows, tight);
       const text = JSON.stringify(j);

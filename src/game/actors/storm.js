@@ -156,7 +156,7 @@ export default function (stage) {
   // ---- the oars grow feathers: one more pair with every long glide beside the birds
   const N = 9, plume = keep(R.instances(stage.geo(T.feather, .03), N * 2)); plume.material = paint.inst; plume.userData.noMirror = true; R.world.add(plume); let plumes = stage.s > 560 * M ? 1 : 0, grown = plumes, spread = 0; const dir = new Vector3(), sideways = new Vector3(), over = new Vector3(), foot = new Vector3();
   function wings(dt) {
-    grown += (plumes - grown) * Math.min(1, dt * 2); spread += ((stage.pulling ? 1 : lull > .2 ? .65 : 0) - spread) * Math.min(1, dt * 4); const g = stage.boat.group.matrixWorld; let n = 0;
+    if (stage.metres > 640) plumes = 1; grown += (plumes - grown) * Math.min(1, dt * 2); spread += ((stage.pulling ? 1 : lull > .2 ? .65 : 0) - spread) * Math.min(1, dt * 4); const g = stage.boat.group.matrixWorld; let n = 0;
     for (const s of [-1, 1]) { const e = stage.boat.parts["oar" + s].matrix.elements; for (let i = 0; i < N; i++) {
       const u = i / (N - 1), k = clamp(grown * N - i); if (k <= 0) continue; const at = .10 + 1.62 * u; foot.set(e[12] + e[8] * at, e[13] + e[9] * at, e[14] + e[10] * at);
       dir.set(s * (.10 + .95 * u ** 1.8), -.20 - .16 * Math.sin(stage.time * 5 + i * .7) * .35 - .10 * spread, 1.05 - .62 * u ** 2.2).normalize(); over.set(-s * .25, 1, .22 + .3 * spread).normalize(); sideways.crossVectors(over, dir).normalize(); over.crossVectors(dir, sideways);
@@ -311,7 +311,7 @@ export default function (stage) {
   };
   return {
     tick(dt, o) {
-      Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 2, 11, .5, 0); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
+      Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 1, 9, .36, 0); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
       larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
       stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
     },

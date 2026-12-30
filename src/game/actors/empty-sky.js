@@ -20,24 +20,26 @@ function facets(detail) {
 
 export function makeSky(stage) {
   const { R } = stage, U = R.U, made = [];
-  U.uGap ??= { value: new Vector4(0, .1, -1, .02) }; U.uRim ??= { value: 1 }; U.uDawn ??= { value: new Vector4(0, 0, 0, 0) }; U.uBand ??= { value: new Vector3() }; U.uNeb ??= { value: [0, 1, 2].map(() => new Vector3()) }; U.uFlow ??= { value: new Vector4(1, 0, 0, 0) }; U.uAir ??= { value: new Vector4(1, 1, 0, 0) };
+  U.uGap ??= { value: new Vector4(0, .1, -1, .02) }; U.uRim ??= { value: 1 }; U.uDawn ??= { value: new Vector4(0, 0, 0, 0) }; U.uBand ??= { value: new Vector3() }; U.uNeb ??= { value: [0, 1, 2].map(() => new Vector3()) }; U.uFlow ??= { value: new Vector4(1, 0, 0, 0) }; U.uAir ??= { value: new Vector4(1, 1, 0, 0) }; U.uWhirl ??= { value: new Vector4(0, 0, 0, 0) };
   const keep = m => { made.push(m); return m; }, raw = (v, f, o) => keep(R.raw(v, f, o));
 
   // ---- the sky: every facet one colour, stars and the gap drawn sharp on top
-  const skyVS = m => `in vec3 position; in vec4 face; uniform mat4 viewMatrix,projectionMatrix; uniform vec3 uCam; uniform float uPlane; out vec3 vD; flat out vec4 vF; void main(){ vD=position; vF=face; vec3 p=uCam+position*2000.; ${m ? "p.y=2.*uPlane-p.y;" : ""} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-  const skyFS = R.COMMON + NOISE + SKY + `in vec3 vD; flat in vec4 vF; out vec4 o;
-    vec3 starry(vec3 d,float dens){ vec3 c=vec3(0.); for(int k=0;k<2;k++){ vec3 p=d*(k==0?52.:96.), i=floor(p), f=fract(p)-.5; float h=hs(i+float(k)*9.1), cut=mix(.955,.72,dens); if(h>cut){ vec3 off=(vec3(hs(i+1.7),hs(i+4.3),hs(i+8.9))-.5)*.6; float l=length(f-off), b=(h-cut)/(1.-cut); c+=mix(vec3(.72,.86,1.1),vec3(1.15,.88,.62),hs(i+2.2))*smoothstep(k==0?.21:.17,.02,l)*(.55+4.2*b*b*b)*(.72+.28*sin(uTime*(.6+2.*b)+h*900.)); } } return c; }
-    void main(){ vec3 d=normalize(vD), f=vF.xyz; float r=vF.w; vec3 c=dome(f,r);
+  // what is the same for a whole facet is worked out at its corners, which is far less work than for every pixel
+  const skyVS = m => `precision highp float; in vec3 position; in vec4 face; uniform mat4 viewMatrix,projectionMatrix; uniform vec3 uCam,uSky[4]; uniform float uPlane; out vec3 vD; flat out vec3 vC; flat out vec3 vQ;` + NOISE + SKY + `
+    void main(){ vD=position; vec3 f=face.xyz; float r=face.w; vec3 c=dome(f,r);
       vec3 q=f*vec3(1.,1.35,1.); float n1=ns(q*2.1+vec3(3.,1.,7.))*.62+ns(q*4.7+2.)*.28+ns(q*11.)*.10, n2=ns(q*1.8+vec3(9.,4.,1.))*.66+ns(q*4.1+5.)*.34, n3=ns(q*2.6+vec3(1.,8.,3.))*.6+ns(q*6.3)*.4;
-      c+=uNeb[0]*.24*pow(smoothstep(.50,.80,n1+(r-.5)*.07),1.1)+uNeb[1]*.20*pow(smoothstep(.50,.82,n2+(r-.5)*.07),1.1)+uNeb[2]*.17*pow(smoothstep(.56,.84,n3+(r-.5)*.08),1.4);
+      c+=uNeb[0]*.27*pow(smoothstep(.50,.80,n1+(r-.5)*.07),1.1)+uNeb[1]*.26*pow(smoothstep(.50,.82,n2+(r-.5)*.07),1.1)+uNeb[2]*.27*pow(smoothstep(.56,.84,n3+(r-.5)*.08),1.4);
       // the river of stars, running up the sky ahead and round the gap
-      float a=away(d), af=away(f), x=dot(f,uBand)+(n2-.5)*.20, w=.12+.10*smoothstep(.9,.0,af); float band=exp(-x*x/(w*w)), lane=smoothstep(.0,.06,abs(x+.03*sin(f.y*14.))+(n1-.5)*.10);
+      float af=away(f), x=dot(f,uBand)+(n2-.5)*.20, w=.12+.10*smoothstep(.9,.0,af), band=exp(-x*x/(w*w)), lane=smoothstep(.0,.06,abs(x+.03*sin(f.y*14.))+(n1-.5)*.10);
       c+=(mix(uNeb[0],vec3(1.,.86,.62),.45)*.15*band*lane+uNeb[1]*.06*exp(-x*x/(w*w*3.6)))*(.86+.28*r)*(.35+.65*uStars); c*=.93+.14*r;
-      float hole=smoothstep(uGap.w*.97,uGap.w*1.03,a); c+=starry(d,clamp(.30+.62*band,0.,1.))*uStars;
+      vC=c; vQ=vec3(band,af,r); vec3 p=uCam+position*2000.; ${m ? "p.y=2.*uPlane-p.y;" : ""} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  const skyFS = R.COMMON + NOISE + SKY + `in vec3 vD; flat in vec3 vC; flat in vec3 vQ; out vec4 o;
+    vec3 starry(vec3 d,float dens){ vec3 c=vec3(0.); for(int k=0;k<2;k++){ vec3 p=d*(k==0?52.:96.), i=floor(p), f=fract(p)-.5; float h=hs(i+float(k)*9.1), cut=mix(.955,.72,dens); if(h>cut){ vec3 off=(vec3(hs(i+1.7),hs(i+4.3),hs(i+8.9))-.5)*.6; float l=length(f-off), b=(h-cut)/(1.-cut); c+=mix(vec3(.72,.86,1.1),vec3(1.15,.88,.62),hs(i+2.2))*smoothstep(k==0?.21:.17,.02,l)*(.55+4.2*b*b*b)*(.72+.28*sin(uTime*(.6+2.*b)+h*900.)); } } return c; }
+    void main(){ vec3 d=normalize(vD), c=vC; float band=vQ.x, af=vQ.y, r=vQ.z, a=away(d), hole=smoothstep(uGap.w*.97,uGap.w*1.03,a); c+=starry(d,clamp(.30+.62*band,0.,1.))*uStars;
       // round the gap the stars stand closer
-      vec3 gx=normalize(cross(uGap.xyz,vec3(0.,1.,0.))), gy=cross(gx,uGap.xyz); float th=atan(dot(d,gy),dot(d,gx)), t2=a/uGap.w, cells=34., ci=floor(th/6.2831853*cells), cf=fract(th/6.2831853*cells)-.5, h=hs(vec3(ci,2.,5.)); vec2 at=vec2((cf-(h-.5)*.6)*6.2831853/cells*t2,t2-1.06-.20*h*h); float sz=(.045+.060*h*h);
-      vec3 rim=mix(vec3(.80,.90,1.15),vec3(1.2,.95,.70),fract(h*7.))*(smoothstep(sz,sz*.25,length(at))*(1.6+2.2*h)*(.75+.25*sin(uTime*(1.+h*2.)+h*40.)));
-      c+=(rim+vec3(.36,.42,.62)*exp(-max(t2-1.,0.)*2.6)*.36)*uRim; c=mix(vec3(.0,.0,.002)+c*.012,c,hole);
+      if(a<uGap.w*3.4){ vec3 gx=normalize(cross(uGap.xyz,vec3(0.,1.,0.))), gy=cross(gx,uGap.xyz); float th=atan(dot(d,gy),dot(d,gx)), t2=a/uGap.w, cells=34., ci=floor(th/6.2831853*cells), cf=fract(th/6.2831853*cells)-.5, h=hs(vec3(ci,2.,5.)); vec2 at=vec2((cf-(h-.5)*.6)*6.2831853/cells*t2,t2-1.06-.20*h*h); float sz=(.045+.060*h*h);
+        vec3 rim=mix(vec3(.80,.90,1.15),vec3(1.2,.95,.70),fract(h*7.))*(smoothstep(sz,sz*.25,length(at))*(1.6+2.2*h)*(.75+.25*sin(uTime*(1.+h*2.)+h*40.))); c+=(rim+vec3(.36,.42,.62)*(exp(-max(t2-1.,0.)*2.6)-.0025)*.36)*uRim; }
+      c=mix(vec3(.0,.0,.002)+c*.012,c,hole);
       // her light going out over everything
       float k=smoothstep(uDawn.x,uDawn.x-.5,af+(r-.5)*.10)*uDawn.y, edge=exp(-pow((af-uDawn.x)/.085,2.)); c=c*(1.+.9*k)+vec3(.022,.042,.100)*k*(.7+.5*r)*hole+vec3(1.,.92,.74)*edge*uDawn.z*(.5+.8*r);
       o=vec4(c,1.); }`;
@@ -56,7 +58,7 @@ export function makeSky(stage) {
 
   // ---- the river: dark glass with slow stars in it. dat.z tells where it thins out into nothing
   const river = raw(`in vec3 position; in vec3 dat; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uTime,uCalm; out vec3 vP; flat out vec3 vQ; out float vD,vDry; flat out float vR; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vQ=p; p.y+=(sin(p.x*.5+p.z*.3436117+uTime*.8)+sin(-p.x*.31+p.z*.6872234+uTime*1.1)*.7)*.045*uCalm; vP=p; vD=-dat.x; vR=dat.y; vDry=dat.z; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    R.COMMON + NOISE + SKY + `in vec3 vP; flat in vec3 vQ; in float vD,vDry; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${R.RINGS}]; uniform vec4 uRingCol[${R.RINGS}]; uniform vec4 uBoat,uWake,uFlow; uniform float uGold; uniform vec3 uRiver[3];
+    R.COMMON + NOISE + SKY + `in vec3 vP; flat in vec3 vQ; in float vD,vDry; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${R.RINGS}]; uniform vec4 uRingCol[${R.RINGS}]; uniform vec4 uBoat,uWake,uFlow,uWhirl; uniform float uGold; uniform vec3 uRiver[3];
     float ns2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); i.y=mod(i.y,512.); float a=hs(vec3(i,1.)),b=hs(vec3(i.x+1.,i.y,1.)),c=hs(vec3(i.x,mod(i.y+1.,512.),1.)),d=hs(vec3(i.x+1.,mod(i.y+1.,512.),1.)); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
     void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,170.,dist))); float r=vR; vec3 foam=vec3(0.); float bright=0.;
       float left=smoothstep(.0,.9,1.-vDry), ragged=step(r*.97+.02,left); if(ragged<.5||dist>mix(372.,480.,r)) discard;
@@ -65,6 +67,7 @@ export function makeSky(stage) {
       // slow light that drifts along, and stars that come up and go under
       float z=vQ.z*.0625, cur=ns2(vec2(vQ.x*.16,z*2.+uTime*.10*uFlow.x))*.6+ns2(vec2(vQ.x*.42+7.,z*8.+uTime*.42*uFlow.x))*.4, spark=0.; for(int k=0;k<2;k++){ float g=k==0?.70:1.7; vec2 u=vec2(vP.x*g+float(k)*3.7,vP.z*(k==0?.75:1.75)-uTime*(.22+.2*float(k))*uFlow.x), i=floor(u), f=fract(u)-.5; i.y=mod(i.y,k==0?384.:896.); float h=hs(vec3(i,3.+float(k))); if(h>.80){ vec2 off=(vec2(hs(vec3(i,7.)),hs(vec3(i,11.)))-.5)*.7; float pt=length((f-off)/vec2(1.,1.+dist*.02)); spark+=smoothstep(k==0?.11:.13,.02,pt)*(.4+1.8*pow((h-.8)*5.,3.))*(.6+.4*sin(uTime*(1.+h*3.)+h*300.)); } }
       vec3 a=mix(uRiver[0],uRiver[1],smoothstep(.2,3.4,vD+(r-.5)*1.4)); a=mix(a,uRiver[2],smoothstep(2.4,10.,vD+(r-.5)*2.)); vec3 c=a*(.13+.17*r)+uRiver[1]*pow(smoothstep(.46,.86,cur),1.6)*.42+mix(uRiver[0],vec3(1.,.93,.80),.5)*spark*1.3*smoothstep(95.,30.,dist)*(.4+.6*uStars);
+      if(uWhirl.z>0.){ vec2 m=vQ.xz-uWhirl.xy; float R=length(m)+(r-.5)*7., g=atan(m.y,m.x)-R*.024+uWhirl.w, arm=pow(.5+.5*cos(g*3.),2.4)*smoothstep(225.,120.,R)*(1.-.5*smoothstep(30.,6.,R)); vec3 hue=mix(vec3(1.,.66,.26),mix(vec3(.62,.30,.85),vec3(.20,.42,.95),smoothstep(80.,190.,R)),smoothstep(14.,95.,R)); c=c*(1.-.45*uWhirl.z)+hue*(arm*(.18+.60*r)+.8*exp(-R*R/150.)*(.4+.6*r))*uWhirl.z; }
       vec3 q=uLamp.xyz-vP; float d2=dot(q,q); c+=uLampCol.rgb*a*uLamp.w*.30/(1.2+d2*.10)+a*uSunCol*.10;
       float k=clamp(8./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.40,-abs(n.z)*.30-(r-.5)*.020)*k; vec3 rf=texture(tRef,clamp(uv,.002,.998)).rgb; float F=.10+.75*pow(1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.),3.); c=mix(c,rf*vec3(.92,.97,1.04),F*.80);
       float shore=smoothstep(.9,.0,vD-.35*fract(r*7.3)); c+=uRiver[0]*shore*(.10+.30*fract(r*5.1+uTime*.05)); float ahead=dot(b,uBoat.zw)-uFlow.z; c+=(uRiver[0]*.5+vec3(.5,.45,.32))*uFlow.w*(exp(-ahead*ahead/90.)+.16*smoothstep(4.,-30.,ahead)*step(0.,uFlow.z))*(.5+.8*r); c+=foam*(.55+bright*.7); c*=1.+uDawn.w*.7;

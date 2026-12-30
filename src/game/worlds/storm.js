@@ -63,7 +63,7 @@ function walls(B, s0, weight, tall) {      // both sides of a canyon: a row besi
   }
 }
 function heads(B, s0) {       // heaps that rise out of the sea of clouds
-  slots(s0, 16, 1, (s, j, r) => { const l = look(s), k = l.sea + .8 * l.keepers + .5 * l.lost + .35 * l.rain + .7 * l.hollow + .5 * l.eye; if (r(1) > k * .8) return; const side = r(2) < .5 ? -1 : 1, R = lerp(5, 18, r(3) ** 1.6), x = centre(s) + side * (R * 1.7 + lerp(16, 120, r(4) ** 1.3)), q = sea(x, s); if (q[3] > .5) T.cumulus(B, [x, q[0] - R * .1, -(s - s0)], R, { seen: facing(side) }); });
+  slots(s0, 16, 1, (s, j, r) => { const l = look(s), k = l.sea + .8 * l.keepers + .5 * l.lost + .35 * l.rain + .2 * l.hollow + .5 * l.eye; if (r(1) > k * .8) return; const side = r(2) < .5 ? -1 : 1, R = lerp(5, 18, r(3) ** 1.6), x = centre(s) + side * (R * 1.7 + lerp(16, 120, r(4) ** 1.3)), q = sea(x, s); if (q[3] > .5) T.cumulus(B, [x, q[0] - R * .1, -(s - s0)], R, { seen: facing(side) }); });
   slots(s0, 118, 2, (s, j, r) => { const l = look(s), k = l.sea + .7 * l.keepers + .6 * l.rain + .5 * l.lost; if (r(1) > k * .9) return; const side = j % 2 ? 1 : -1, R = lerp(17, 27, r(3)), h = lerp(60, 110, r(4)), x = centre(s) + side * lerp(105, 185, r(5)); T.column(B, [x, floorAt(s) - 10, -(s - s0)], h, R, { shape: r(6) < .55 ? "pillar" : "tower", anvil: r(6) < .55 ? lerp(2.3, 3, r(7)) : 0, big: .56, small: .6, seen: facing(side) }); });
   slots(s0, 11, 3, (s, j, r) => { if (s < 90 || r(1) > .55) return; const side = r(2) < .5 ? -1 : 1, R = lerp(.9, 3, r(3) ** 1.7), x = centre(s) + side * lerp(9, 26, r(4)), y = height(s) + lerp(-9, 7, r(5)); T.shred(B, [x, y, -(s - s0)], R); });      // shreds of cloud close by, so the flight can be felt
 }
@@ -97,7 +97,7 @@ function hall(B, s0) {
   for (const side of [-1, 1]) for (const [row, step, off, h0, h1, R0, R1] of [[0, 30, 0, 34, 62, 15, 22], [1, 46, 34, 70, 110, 24, 32], [2, 70, 78, 130, 190, 34, 46]]) slots(s0, step, 40 + row * 3 + side, (s, j, r) => { if (look(s).eye < .5) return; const R = lerp(R0, R1, r(1)); T.column(B, [centre(s) + side * (halfWidth(s) + off + R), floorAt(s) - 10, -(s - s0)], lerp(h0, h1, r(2)), R, { shape: r(3) < .6 ? "tower" : "heap", lean: [side * R * .9, 0], big: row ? .68 : .6, small: row ? .2 : .7, seen: facing(side) }); });
 }
 /** Pillars that hold up the roof of the hollow. */
-function pillars(B, s0) { for (const side of [-1, 1]) slots(s0, 92, 50 + side, (s, j, r) => { if (look(s).hollow < .6) return; const R = lerp(9, 14, r(1)), y = floorAt(s) - 8; T.column(B, [centre(s) + side * lerp(32, 62, r(2)), y, -(s - s0)], roofAt(s) - y + 6, R, { shape: "pillar", big: .74, small: .35, seen: facing(side) }); }); }
+function pillars(B, s0) { for (const side of [-1, 1]) slots(s0, 108, 50 + side, (s, j, r) => { if (look(s).hollow < .6) return; const R = lerp(9, 14, r(1)), y = floorAt(s) - 8; T.column(B, [centre(s) + side * lerp(32, 62, r(2)), y, -(s - s0)], roofAt(s) - y + 6, R, { shape: "pillar", big: .74, small: .35, seen: facing(side) }); }); }
 /** On the anvil, one after the other: smooth domes that broke through from below, a forest of frost, and waves of cloud that break without ever falling. */
 const FROST = [13230 * U, 13800 * U], WAVES = [14080 * U, 14580 * U], during = ([s0, s1], s) => smooth(s0 - 30, s0 + 50, s) * smooth(s1 + 30, s1 - 50, s);
 function summit(B, s0) {
@@ -125,9 +125,9 @@ function scenery({ B, s0 }) {
 const KEYS = [
   [0, { sky: [[.17, .18, .34], [.19, .21, .41], [.14, .19, .42], [.07, .11, .31]], sun: [-.60, .14, -.78], sunCol: [.75, .55, .70], glow: [.5, .25, .22], amb: .95, haze: .9, lamp: 2.2, stars: .5, belly: [.12, .14, .32] }],
   [110, { sky: [[.36, .27, .42], [.33, .29, .49], [.20, .25, .50], [.09, .14, .38]], sun: [-.62, .15, -.77], sunCol: [1.6, .90, .75], glow: [.8, .4, .3], amb: .9, haze: .8, lamp: 1.7, stars: .3, belly: [.18, .17, .40] }],
-  [200, { sky: [[1.0, .56, .36], [.90, .52, .52], [.40, .42, .70], [.14, .22, .54]], sun: [-.62, .18, -.76], sunCol: [3.8, 1.85, .95], glow: [1, .45, .22], amb: .85, haze: .65, lamp: 1.2, stars: .1, belly: [.30, .24, .56] }],
-  [460, { sky: [[1.0, .64, .42], [.84, .60, .60], [.36, .46, .74], [.11, .22, .56]], sun: [-.90, .30, -.22], sunCol: [4.0, 2.15, 1.05], glow: [.9, .45, .22], amb: .85, haze: .6, lamp: 1, belly: [.27, .27, .60] }],
-  [900, { sky: [[1.0, .72, .48], [.80, .68, .70], [.32, .50, .78], [.08, .22, .58]], sun: [.88, .36, -.24], sunCol: [3.5, 2.05, 1.0], glow: [.9, .5, .25], amb: .80, haze: .55, lamp: .9, belly: [.26, .31, .66] }],
+  [200, { sky: [[1.0, .56, .36], [.90, .52, .52], [.40, .42, .70], [.14, .22, .54]], sun: [-.62, .18, -.76], sunCol: [4.8, 2.25, 1.0], glow: [1.1, .45, .18], amb: .72, haze: .5, lamp: 1.2, stars: .1, belly: [.21, .15, .46] }],
+  [460, { sky: [[1.0, .64, .42], [.84, .60, .60], [.36, .46, .74], [.11, .22, .56]], sun: [-.90, .30, -.22], sunCol: [4.7, 2.35, 1.05], glow: [1, .45, .2], amb: .72, haze: .48, lamp: 1, belly: [.18, .18, .52] }],
+  [900, { sky: [[1.0, .72, .48], [.80, .68, .70], [.32, .50, .78], [.08, .22, .58]], sun: [.88, .36, -.24], sunCol: [3.5, 2.05, 1.0], glow: [.9, .5, .25], amb: .74, haze: .5, lamp: .9, belly: [.19, .25, .60] }],
   [2000, { sky: [[.94, .78, .60], [.62, .74, .86], [.22, .50, .84], [.05, .22, .62]], sun: [-.84, .46, -.08], sunCol: [3.3, 2.2, 1.2], glow: [.7, .5, .3], amb: .80, haze: .55, lamp: .7, belly: [.22, .36, .76] }],
   [2600, { sky: [[.90, .74, .62], [.52, .66, .82], [.18, .42, .74], [.05, .18, .52]], sun: [-.60, .34, .30], sunCol: [3.2, 2.1, 1.2], glow: [.6, .4, .2], amb: .9, haze: .7, lamp: .8, belly: [.20, .30, .62] }],
   [2900, { sky: [[.80, .70, .62], [.40, .56, .70], [.13, .34, .56], [.04, .14, .38]], sun: [.42, .36, .78], sunCol: [3.4, 2.2, 1.2], glow: [.3, .2, .1], amb: .82, haze: .75, lamp: 1, belly: [.13, .22, .46] }],
@@ -211,7 +211,7 @@ const storm = defineWorld({
   beats: [
     { at: 6, say: "There. You did not fall." }, { at: 96, say: "Pull to steer. She does the rest." }, { at: 296, say: "So this is what she looks at all night." }, 
     { at: 1512, say: "Weather keepers. They leave a lamp on. Nobody knows who for." }, { at: 2394, say: "Don't stare. They think you are the strange one." }, { at: 2720, say: "Long way down. You have been to the bottom of that." }, { at: 3905, say: "Everything the wind ever took. It has to go somewhere." },
-    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? She is not going round it." }, { at: 5806, do: "strike" }, { at: 6158, do: "strike" }, { at: 6452, say: "Somebody still home. In this." }, { at: 7455, do: "strike" }, { at: 8262, do: "strike" }, { at: 8598, do: "strike" }, { at: 9030, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
+    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? She is not going round it." }, { at: 5806, do: "strike" }, { at: 6158, do: "strike" }, { at: 7455, do: "strike" }, { at: 8262, do: "strike" }, { at: 8598, do: "strike" }, { at: 9030, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
     { at: 9425, do: "strike" }, { at: 9790, do: "strike" }, { at: 10035, say: "Hear that? Nothing." }, { at: 10528, say: "Down there. Every light you left on." }, { at: 10660, say: "One of those is my kitchen." }, { at: 11835, say: "And that one. From the city. It got here first." },
     { at: 12710, say: "The top of the storm. I was never up here." }, { at: 14020, say: "Highest house there is. Nobody home. The lamp is on." }, { at: 14500, say: "I could not lift her any more. Now look at the two of you." },
   ],

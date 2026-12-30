@@ -9,6 +9,7 @@ A game played by rowing: live data from a Concept2 PM5 monitor, over Bluetooth, 
 | `src/bluetooth.js`, `src/protocol.js`, `src/erg.js` | The PM5: connection, packets, and rower state and events (`drive`, `stroke`, `pause`, ...) |
 | `src/sim.js` | A simulated rower that sends the same bytes as a PM5 |
 | `src/screen.js` | Full screen, landscape, screen kept on |
+| `sw.js` | Keeps a whole copy of the game on the phone, for a slow network or none. A new version is taken over only once all of it has arrived |
 | `src/game/main.js`, `row.js`, `rower.js` | What ties it together; one row from Start to End; the connected or simulated rower |
 | `src/game/screens/`, `style.css`, `draw.js` | The screens around the row, and the pictures in them |
 | `src/game/journey.js`, `log.js` | What is kept on the phone: a save with a second copy, older versions carried over, and every row in a few hundred characters |

@@ -62,7 +62,7 @@ const game = {
   visit(world, metres) { journey.visit = { world, metres }; this.save(); this.settleIn(); screens.home(); },
   leaveVisit() { journey.visit = null; this.save(); this.settleIn(); if (screens.top) screens.home(); else this.home.show(); },
   /** Another journey takes this one's place: from a backup, begun again, or (null) erased. */
-  replace(j) { if (!j) { localStorage.removeItem(KEY); localStorage.removeItem(COPY); } trying = false; keeper.text = null; keeper.save(j ?? FRESH()); keeper.dropRow(); history.go(-screens.stack.length); setTimeout(() => location.replace(location.pathname), 120); },
+  replace(j) { if (!j) { localStorage.removeItem(KEY); localStorage.removeItem(COPY); } trying = false; keeper.text = null; keeper.save(j ?? FRESH(), true); keeper.dropRow(); history.go(-screens.stack.length); setTimeout(() => location.replace(location.pathname), 120); },
   saveFile(text, name, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); },
   saveBackup() { this.saveFile(keeper.backup(journey), `let-it-run-${new Date().toISOString().slice(0, 10)}.json`, "application/json"); },
   saveRecording() { this.saveFile(this.recording.join("\n"), "rower-recording.txt", "text/plain"); },
@@ -85,7 +85,7 @@ const game = {
     if (!this.rowing) return;
     const { row } = this, from = along(...row.from), said = row.over; if (row.home && !row.visit) row.over = true; const r = row.record();       // on the way home the end of the row is the end of the story
     this.rowing = false; this.rower.stop(); sound.quiet(); echo.stop(); stage.rest(); voice.hush(); words.clear(); document.body.classList.remove("rowing", "tools"); leaveRowingScreen();
-    if (row.pretend) { this.note = r ? "That was only to look at. Nothing of it is kept." : ""; screens.leaveRow(); this.rower.disconnect(); this.rower.look(); return; }      // and the real rower can be connected
+    if (row.pretend) { this.note = r ? "That was only to look at. Nothing of it is kept." : ""; screens.leaveRow(); this.rower.disconnect(); this.settleIn(); this.rower.look(); return; }      // and the real rower can be connected
     if (!r) { keeper.dropRow(); this.unlock?.(); screens.leaveRow(); this.home.show(); return; }
     this.catchUp(); const earlier = journey.rows.slice(); settle(journey, r, lengths); const last = journey.rows.at(-1), medals = award(journey, last);
     if (this.save()) keeper.dropRow(); else keeper.keepRow(r);         // refused: it stays the row in progress, for the next time the game opens
@@ -137,9 +137,9 @@ function frame() {
 /** Everything that happens in a slice of time. */
 function step(t, dt) {
   const { rowing, row } = game, play = rowing ? row.play : null, at = rowing ? null : whereabouts(journey);
-  voice.tick(t); if (rowing) row.tick(t, dt);
+  stage.safely(() => voice.tick(t)); if (rowing) stage.safely(() => row.tick(t, dt));
   const world = rowing ? row.world : at.world, metres = rowing ? row.place : at.metres;
-  sound.tick?.(dt, play, metres / WORLDS[world].metres);
+  stage.safely(() => sound.tick(dt, play, metres / WORLDS[world].metres));
   stage.tick(dt, { metres, speed: rowing && !row.silent ? row.erg.state.speed : 0, menu: !rowing, reach: play?.reach ?? 1, boost: rowing && play.boost > 0, power: play?.power ?? null, calm: play?.power === "calm", streak: play ? play.streak : 5, lift: play?.lift ?? 0, pass: item => row.play.pass(item) });
   const [w, m] = rowing && !row.visit ? [world, metres] : [journey.world, journey.metres]; stage.moon.full = stage.home ? 1 : fullness(along(w, m) / TOTAL); document.body.classList.toggle("bare", rowing && !!stage.bare);
   if (rowing && !stage.crossing && row.world === stage.index) { row.show(t); echo.tick(dt, row.time, row.erg.state.metres, row.base - row.offset); }

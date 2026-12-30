@@ -87,7 +87,7 @@ export const KINDS = {
   moth: { rig: moth, col: c4("#ffe2a8", "#a8764c", "#e89a58", "#fff6dc"), size: 9 }, cat: { rig: fourLegs({ leg: .66, neck: [.16, .20], body: .25, long: .95, head: .20, tail: [.24, .62], ears: .17, stride: .24 }), col: c4("#7a4f86", "#a86a94", "#54376e", "#ffc46a"), size: 10 },
   dragon: { rig: dragon, col: c4("#e85a44", "#ffc04a", "#ffd878", "#fff0c0"), size: 9 }, whale: { rig: fish({ r: [.24, .48, .60, .58, .46, .32, .19, .08], long: 1.9, side: false, wave: .11, fluke: .36, fins: .46 }), col: c4("#3f6fb0", "#7fb0e0", "#2c4f94", "#cfe6ff"), size: 13 },
   jelly: { rig: jelly, col: c4("#8fd8e8", "#c890e0", "#e8f4ff", "#ffb0d0"), size: 12 }, deer: { rig: fourLegs({ leg: 1.0, neck: [.34, .34], body: .33, head: .34, horns: RACK, beam: [0, 1, 2, 3], ears: .13 }), col: c4("#cfe0f0", "#ffffff", "#9fb4d8", "#e8d8c0"), size: 11 },
-  swan: { rig: bird({ leg: 0, neck: 1.25, body: .36, wing: 1.9 }), col: c4("#f4f0ff", "#ffffff", "#c8bce8", "#ff9a5c"), size: 11 }, rower: { rig: rower, col: c4("#e8a85c", "#f0705c", "#5a7ac0", "#ffe0c0"), size: 9 }, lamp: { rig: lamp, col: c4("#fff0d0", "#e8cfa8", "#e07050", "#ffd070"), size: 8 },
+  swan: { rig: bird({ leg: 0, neck: 1.25, body: .36, wing: 1.9 }), col: c4("#f4f0ff", "#ffffff", "#c8bce8", "#ff9a5c"), size: 11 }, rower: { rig: rower, col: c4("#e8a85c", "#f0705c", "#5a7ac0", "#ffe0c0"), size: 12 }, lamp: { rig: lamp, col: c4("#fff0d0", "#e8cfa8", "#e07050", "#ffd070"), size: 8 },
 };
 
 const MOST = 64, F3 = n => new Float32Array(n * 3);

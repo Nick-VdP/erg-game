@@ -60,7 +60,9 @@ export class Moon {
   constructor(R, halos) {
     this.R = R; this.halos = halos;
     const vs = m => `in vec3 position; in vec3 nrm; in vec4 col; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND} flat out vec3 vN; flat out float vC; out vec3 vP; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vP=p; vN=normalize(mat3(modelMatrix)*nrm); vC=col.r*1.275; ${m ? "p.y=2.*uPlane-p.y;" : ""} p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-    const fs = m => `precision highp float; flat in vec3 vN; flat in float vC; in vec3 vP; out vec4 o; uniform mat4 viewMatrix; uniform vec4 uMoon; uniform vec3 uMoonCol,uSky[4],uSunCol; uniform float uPlane; void main(){ ${m ? "if(vP.y<uPlane) discard;" : ""} vec3 n=normalize(mat3(viewMatrix)*vN); float lit=smoothstep(-.10,.16,dot(n,normalize(vec3(uMoon.x,.10,uMoon.y)))); vec3 c=mix(vec3(.085,.10,.17)*(.5+uMoon.z*.5)+(uSky[1]*.05+uSky[2]*.15)*min(1.,uSunCol.g),uMoonCol*uMoon.z*(1.+.22*min(1.,uSunCol.g)),lit)*vC; o=vec4(c,1.); }`;
+    const fs = m => `precision highp float; flat in vec3 vN; flat in float vC; in vec3 vP; out vec4 o; uniform mat4 viewMatrix; uniform vec4 uMoon; uniform vec3 uMoonCol,uSky[4],uSunCol; uniform float uPlane; void main(){ ${m ? "if(vP.y<uPlane) discard;" : ""} vec3 n=normalize(mat3(viewMatrix)*vN), l=normalize(vec3(uMoon.x,.10,uMoon.y)); float k=dot(n,l), lit=smoothstep(-.10,.16,k), body=smoothstep(-.10,.92,k/(uMoon.y>0.?1.:max(.4,uMoon.x))*.84+n.y*.16);
+      // a lantern of many small panes and no paper disc: palest where the light falls straight on her, amber where she turns away
+      vec3 pane=mix(vec3(.50,.33,.17),vec3(1.05,1.02,.98),body)*(1.+1.4*(vC-.96)); vec3 c=mix(vec3(.085,.10,.17)*(.5+uMoon.z*.5)+(uSky[1]*.05+uSky[2]*.15)*min(1.,uSunCol.g),uMoonCol*uMoon.z*(1.+.22*min(1.,uSunCol.g))*pane,lit)*vC; o=vec4(c,1.); }`;
     Object.assign(R.U, { uMoon: { value: new Vector4(0, 1, 1, 0) }, uMoonCol: { value: new Vector3(1.35, 1.16, .84) } });
     const mat = R.raw(vs(0), fs(0)); R.addMirror(mat, R.raw(vs(1), fs(1)));
     this.mesh = new Mesh(sphere(), mat); this.mesh.frustumCulled = false; this.mesh.userData.noShadow = true; R.world.add(this.mesh);
@@ -98,7 +100,7 @@ export class Moon {
     this.mesh.visible = this.shown > .02; this.mesh.position.copy(pos); this.mesh.scale.setScalar(Math.max(.001, s)); this.spin += dt * .12; this.mesh.rotation.set(.3, this.spin, .15);
     const angle = Math.acos(clamp(2 * this.full - 1, -1, 1)); U.uMoon.value.x = Math.sin(angle); U.uMoon.value.y = Math.cos(angle); U.uMoon.value.z = .30 + .62 * seen + .18 * mood.stars * seen;
     // behind her, so that she keeps her edge; by day only a little, or it lies over the picture like milk
-    if (this.mesh.visible) { const night = 1 - .72 * clamp(mood.sunCol[1] / 1.3); this.halos.add(pos.x, pos.y, pos.z, -s * 5, [1, .80, .48], .80 * night * seen * this.shown); this.halos.add(pos.x, pos.y, pos.z, -s * 13, [.70, .66, .80], .10 * night * seen * this.shown * Math.min(1.6, mood.lamp * .5)); }
+    if (this.mesh.visible) { const night = 1 - .72 * clamp(mood.sunCol[1] / 1.3); this.halos.add(pos.x, pos.y, pos.z, -s * 5, [1, .80, .48], .62 * night * seen * this.shown); this.halos.add(pos.x, pos.y, pos.z, -s * 13, [.70, .66, .80], .10 * night * seen * this.shown * Math.min(1.5, (mood.lamp * .34) ** 2)); }
     U.uLamp.value.set(pos.x, pos.y, pos.z, mood.lamp * glow * this.shown * (.75 + .6 * this.full) * this.lampOn); U.uLampCol.value.set(1, .86, .60, .22);
     if (this.pulse >= 0) { this.pulse += dt * 1.7; if (this.pulse > 1.25) { this.pulse = -1; } }
     if (this.ropeOn && this.shown > .05) {
