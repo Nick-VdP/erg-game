@@ -24,7 +24,7 @@ So far this holds the technical base and a connection test page. The game itself
 
 ## Not yet confirmed
 
-- Nothing here has met a real rower. Status packets are tested against frames recorded from a real PM5; stroke, power and force-curve packets only against the simulator, which follows the same documentation as the reader.
+- First real row on 2026-12-30, in Chrome on Android: it connected, the pull showed up as it happened, and the numbers matched the PM5, as reported by the rower. Exact delay, reconnecting and the force curve have not been checked on a real machine.
 - Concept2's own specification could not be opened from the build environment. Layouts come from two open-source projects that agree.
 
 ## Sources
