@@ -1,4 +1,5 @@
 // Keeps the phone right for rowing: full screen, landscape, and never going dark mid-row.
+// Menus are in portrait; the rowing screen turns the page sideways for the phone's mount.
 let lock = null, wanted = false;
 
 async function takeLock() {
@@ -19,4 +20,14 @@ export async function enterRowingScreen() {
     await document.documentElement.requestFullscreen({ navigationUI: "hide" });
     await screen.orientation.lock("landscape");
   } catch { /* the page still works in the browser's own window */ }
+}
+
+/** Back to the menu: portrait again, and the screen may go dark. */
+export async function leaveRowingScreen() {
+  wanted = false;
+  lock?.release().catch(() => {});
+  try {
+    screen.orientation.unlock();
+    if (document.fullscreenElement) await document.exitFullscreen();
+  } catch { /* nothing to leave */ }
 }

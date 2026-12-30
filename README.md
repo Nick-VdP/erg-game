@@ -19,7 +19,7 @@ So far this holds the technical base and a connection test page. The game itself
 
 - **Browser:** Web Bluetooth works in Chrome on Android and in Chrome and Edge on computers. iPhone Safari does not have it.
 - **Address:** Bluetooth only works on an `https://` address or on localhost, so a phone needs the page hosted. A Claude artifact does not work: its frame refuses the `bluetooth` feature (tried in Chrome on Android). Artifacts can still show the simulated rower.
-- **Screens:** designed for a phone in landscape first. A TV should work by mirroring the phone, which keeps the Bluetooth link, so layouts must hold from about 19.5:9 to 16:9. Mirroring adds delay, which is untested.
+- **Screens:** menus are in portrait. The Start button goes full screen and landscape, for the phone's mount on the rower; End returns to portrait with the rower still connected. The rowing screen is designed for a phone first. A TV should work by mirroring the phone, which keeps the Bluetooth link, so layouts must hold from about 19.5:9 to 16:9. Mirroring adds delay, which is untested.
 - **Timing:** the start of a pull is seen within about 0.1 s plus the Bluetooth delay. Power is known only after the pull. Anything that must feel instant should follow `drive`; anything that judges a stroke should follow `stroke`.
 
 ## Not yet confirmed
