@@ -56,6 +56,18 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 
 `event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak }`, `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
 
+## Sound
+
+`stage.sound` makes all of it, from the first tap on. Call it from actors; before that tap, or with a name it does not know, it does nothing. Always the same names, whatever the player listens to: over their own music the same call becomes something short and dull without a note in it.
+
+- `stage.sound.play(name, strength, n)`: one sound. Strength is 0 to 1; `n` counts where things come in a row. All names are in `src/game/sound/effects.js`: `rope`, `moths`, `splash`, `drum` and many more. Strokes, crystals, challenges, boosts and landmarks are already heard; don't play them again.
+- `stage.sound.near(name, strength)`: something that goes on while the boat is near it, such as `waterfall`. Call it as often as you like, and with 0 at the end.
+- `stage.hum(strength)`: one pure tone that stays until you change it.
+- `stage.sound.quiet()`: the music lets go. Called at every stroke it stays away.
+- `stage.sound.energy` and `.beat`: how full the music is and where its beat falls, 0 to 1, for things that glow.
+
+What a world sounds like (key, chords, instruments, layers) is its entry in `src/game/sound/scores.js`.
+
 ## Limits
 
 - At most about 55,000 triangles per stretch of 48 units and 160 draw calls in a picture. Anything there are many of belongs in the stretch or in instances.

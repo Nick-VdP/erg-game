@@ -1,0 +1,51 @@
+// The home screen: where you are, one big button, and a door to everything else.
+import { WORLDS } from "../worlds/index.js";
+import { MARK_EVERY } from "../course.js";
+import { Story } from "../story.js";
+import { chosen, title } from "../plans.js";
+import { weeks, far } from "../records.js";
+import { whereabouts } from "../journey.js";
+import { KINDS, state } from "../looks.js";
+import { facts } from "../medals.js";
+import { bar, crystals, h, pic, sign, wishes } from "./ui.js";
+import { wishStar } from "../draw.js";
+
+const DOORS = [["map", "map", "Map"], ["boathouse", "boat", "Boathouse"], ["journal", "book", "Journal"], ["settings", "gear", "Settings"]];
+/** Something in the boathouse that has come within reach since it was last opened, or was earned. */
+const wares = j => { const f = facts(j); return KINDS.some(k => k.items.some(x => (x.need && state(j, k.id, x, f) === "own" && !j.seen[`${k.id}:${x.id}`]) || (x.price && state(j, k.id, x, f) === "buy" && x.price <= j.crystals && !j.seen[`${k.id}:${x.id}`]))); };
+
+export class Home {
+  constructor(game, root, chips) { this.game = game; this.root = root; this.chips = chips; this.show(); }
+  /** What this place says. */
+  words(at) {
+    const { journey: j } = this.game, w = WORLDS[at.world];
+    if (j.finished && !j.visit) return "The way is rowed, from one end to the other. Go back to any place on the map, or set out again.";
+    if (at.visit) return `Back on ${w.name}, for the pleasure of it. Your journey waits where you left it.`;
+    return Story.before(w, at.metres);
+  }
+  show() {
+    const { game, root } = this, { journey: j, rower } = game, at = whereabouts(j), w = WORLDS[at.world], i = Math.floor(at.metres / MARK_EVERY) + 1, end = Math.min(i * MARK_EVERY, w.metres), first = !j.rows.length, plan = chosen(j.plan);
+    const open = name => () => game.screens.open(name);
+    root.replaceChildren(
+      h("p#where", w.name), h("h1#title", this.words(at)),
+      h("div#next", h("span", h("b", w.markName(i)), h("span", `${far(end - at.metres)} ahead`)), bar(1 - (end - at.metres) / MARK_EVERY)),
+      h("p#message", { role: "status" }, game.note || rower.message || (first && !rower.ready ? "Pull the handle once to wake the rower." : "")),
+      h("button.main#connect", { hidden: rower.ready, disabled: rower.busy, onclick: () => rower.connect() }, rower.busy ? "Connecting…" : first ? "Connect to the rower" : "Connect"),
+      h("button.main#go", { hidden: !rower.ready, onclick: () => game.start() }, "Start"),
+      h("button#tonight", { hidden: first && !rower.ready, onclick: open("tonight"), "aria-label": `Tonight's row: ${title(plan)}` }, h("span", title(plan)), h("span.gems", wishes(game.wishes()))),
+      h("button.quiet#simulate", { hidden: rower.ready || !first, onclick: () => { rower.simulate(); } }, "Watch it row by itself"),
+      h("nav#doors", DOORS.map(([to, picture, name]) => h(`button${this.fresh(to) ? ".new" : ""}`, { onclick: open(to), "aria-label": this.fresh(to) ? `${name}, something new` : null }, sign(picture), name))),
+    );
+    this.frame();
+    const week = weeks(j.rows, Date.now(), 1)[0];
+    this.chips.replaceChildren(
+      j.visit ? h("button", { onclick: () => game.leaveVisit(), "aria-label": "Back to the journey" }, sign("back"), "Journey") : null, h("span", { style: "flex:1" }),
+      first ? null : h("button", { onclick: open("journal"), "aria-label": `${week.days} of ${j.weekly} rows this week` }, Array.from({ length: j.weekly }, (_, k) => pic(wishStar(k < week.days)))),
+      first ? null : h("button", { onclick: open("boathouse"), "aria-label": `${j.crystals} crystals` }, crystals(j.crystals)),
+    );
+    for (const c of [...this.chips.childNodes]) if (c.nodeName === "#text") c.remove();
+  }
+  /** Moves the camera so that the boat is seen above the words, however many there are. */
+  frame() { const free = this.root.offsetTop / innerHeight; if (!this.root.offsetHeight) return; const up = innerWidth < innerHeight ? Math.min(1, Math.max(0, (.58 - free) / .2)) : 0; this.game.stage.homeView = up ? { dist: 8.6 + 1.7 * up, pitch: -.36 - .075 * up, moon: [1.55 + .2 * up, 2.95 - .75 * up] } : null; }
+  fresh(door) { const j = this.game.journey; return door === "journal" ? Object.keys(j.medals).some(id => !j.seen[`medal:${id}`]) : door === "boathouse" ? j.rows.length > 0 && wares(j) : false; }
+}

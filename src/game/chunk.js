@@ -61,7 +61,7 @@ function surface(w, s0) {
   triangles(pts, s0, (a, b, c, x, s) => {
     if (w.bank(x, s) > 1.6) return;
     const r = h2(x * 3.7, s * 5.1);
-    for (const p of [a, b, c]) { P.push(p[0], w.waterY(p[1]), -(p[1] - s0)); D.push(w.bank(p[0], p[1]), r, w.dry(p[1])); }
+    for (const p of [a, b, c]) { P.push(p[0], w.sheetY ? w.sheetY(p[0], p[1]) : w.waterY(p[1]), -(p[1] - s0)); D.push(w.bank(p[0], p[1]), r, w.dry(p[1])); }
   });
   return { position: new Float32Array(P), dat: new Float32Array(D) };
 }

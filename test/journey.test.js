@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { BROKEN, COPY, FRESH, KEY, Keeper, VERSION, migrate, anew, settle, slim, whereabouts } from "../src/game/journey.js";
+import { Curves, Log, fastest, metresAt, pack, thin, unpack, unpackCurve } from "../src/game/log.js";
+
+const LENGTHS = [15000, 15000, 15000];
+class Store { constructor(room = Infinity) { this.m = new Map(); this.room = room; } getItem(k) { return this.m.get(k) ?? null; } setItem(k, v) { let n = String(v).length; for (const [q, w] of this.m) if (q !== k) n += w.length; if (n > this.room) throw new Error("QuotaExceededError"); this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
+const row = (i, extra = {}) => ({ at: 1.7e12 + i * 86400000, world: 0, metres: 5000, seconds: 1500, strokes: 550, clean: 70, score: 9000, crystals: 500, best: 22, ...extra });
+const samples = (n, seed = 1) => pack({ step: 10, metres: Array.from({ length: n }, (_, i) => 33 + ((i * 7 + seed) % 9) / 10), rate: Array(n).fill(22), watts: Array(n).fill(140), heart: null });
+
+test("the first version's save is carried over, spread over the worlds, with every row", () => {
+  const j = migrate({ metres: 16200, crystals: 320, score: 1000, rows: [{ at: 1, metres: 9000, seconds: 2400, strokes: 900, clean: 60, score: 500, crystals: 200, best: 9 }, { at: 2, metres: 7200, seconds: 2000, strokes: 700, clean: 60, score: 500, crystals: 120, best: 9 }] }, LENGTHS);
+  assert.equal(j.version, VERSION); assert.equal(j.world, 1); assert.equal(j.metres, 1200); assert.equal(j.total, 16200); assert.equal(j.crystals, 320); assert.equal(j.earned, 320); assert.equal(j.rows.length, 2); assert.equal(j.reached, 1);
+});
+test("version 2 is carried over", () => {
+  const j = migrate({ version: 2, world: 1, metres: 400, total: 15400, crystals: 900, score: 5, finished: false, rows: [row(0)] }, LENGTHS);
+  assert.deepEqual([j.world, j.metres, j.total, j.crystals, j.rows.length, j.settings.words], [1, 400, 15400, 900, 1, true]);
+});
+test("nonsense inside a save is repaired, what a newer game added is kept", () => {
+  const j = migrate({ version: 9, world: 77, metres: "far", total: null, crystals: -4, rows: [null, 3, { at: 5 }, row(1)], look: [1], visit: { world: 5 }, echo: "?", future: { a: 1 } }, LENGTHS);
+  assert.equal(j.world, 2); assert.equal(j.metres, 0); assert.equal(j.crystals, 0); assert.equal(j.rows.length, 1); assert.deepEqual(j.look, {}); assert.equal(j.visit, null); assert.equal(j.echo, "off"); assert.equal(j.version, 9); assert.deepEqual(j.future, { a: 1 });
+  for (const bad of [null, 5, "x", [], {}, { hello: 1 }]) assert.equal(migrate(bad, LENGTHS), null);
+});
+test("a save that can't be read is replaced by the second copy, and kept aside", () => {
+  const s = new Store(), k = new Keeper(s, LENGTHS), j = k.load(); j.total = j.metres = 1000; k.save(j); j.total = j.metres = 2000; k.save(j);
+  s.setItem(KEY, '{"version":3,"metr'); const again = new Keeper(s, LENGTHS), got = again.load();
+  assert.equal(got.metres, 1000); assert.equal(again.note, "copy"); assert.equal(s.getItem(BROKEN), '{"version":3,"metr');
+  again.save(got); assert.equal(new Keeper(s, LENGTHS).load().metres, 1000);
+  s.setItem(KEY, "null"); s.setItem(COPY, "oops"); const none = new Keeper(s, LENGTHS); assert.equal(none.load().total, 0); assert.equal(none.note, "broken");
+});
+test("a phone without storage still plays", () => { const k = new Keeper({ getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); }, removeItem() { throw new Error("no"); } }, LENGTHS), j = k.load(); assert.equal(j.world, 0); assert.equal(k.save(j), false); });
+test("five years of rows fit twice over, and the newest keep all their detail", () => {
+  const s = new Store(5_000_000), k = new Keeper(s, LENGTHS), j = k.load();
+  for (let i = 0; i < 1300; i++) j.rows.push(row(i, { ...samples(270, i), plan: { kind: "waves", size: 1, done: true, caught: 5, of: 6 }, bests: { 500: 121.4, 1000: 250.2, 2000: 511, 5000: 1320 }, curve: "a".repeat(26), slow: 200, wishes: [["40 clean strokes", 1], ["Reach a light", 0], ["Gather 200 crystals", 1]] }));
+  assert.equal(k.save(j), true); assert.equal(k.save({ ...j, crystals: 1 }), true); const size = s.getItem(KEY).length; assert.ok(size < 1_600_000, `${size} characters`);
+  const back = new Keeper(s, LENGTHS).load(); assert.equal(back.rows.length, 1300); assert.equal(unpack(back.rows.at(-1)).metres.length, 270); assert.ok(unpack(back.rows[0]).metres.length <= 30); assert.equal(back.rows[0].bests[500], 121.4);
+});
+test("when the phone is nearly full, old detail goes before anything else does", () => {
+  const s = new Store(400_000), k = new Keeper(s, LENGTHS), j = k.load(); for (let i = 0; i < 700; i++) j.rows.push(row(i, samples(300, i)));
+  assert.equal(k.save(j), true); assert.equal(new Keeper(s, LENGTHS).load().rows.length, 700);
+});
+test("a backup brings everything back, and other files are refused with a sentence", () => {
+  const k = new Keeper(new Store(), LENGTHS), j = { ...FRESH(), world: 1, metres: 300, total: 15300, crystals: 77, owned: ["hull:heron"], rows: [row(0, samples(100))] };
+  const back = new Keeper(new Store(), LENGTHS).restore(k.backup(j)); assert.deepEqual(back, migrate(JSON.parse(JSON.stringify(j)), LENGTHS)); assert.equal(back.owned[0], "hull:heron");
+  assert.throws(() => k.restore("hello"), /can't be read/); assert.throws(() => k.restore('{"a":1}'), /no journey/);
+});
+
+test("slices are packed and read back; thinning keeps the distance", () => {
+  const d = { step: 10, metres: [31.4, 40, 0, 38.2, 39.9], rate: [22, 24, 0, 23, 22], watts: [140, 260, 0, 150, 149], heart: [120, 130, 131, 140, 150] }, r = { metres: 149.5, ...pack(d) }, u = unpack(r);
+  assert.deepEqual(u, d); assert.equal(r.t.length, 25);
+  const t = unpack(thin(r, 3)); assert.equal(t.step, 20); assert.equal(t.metres.length, 3); assert.ok(Math.abs(t.metres.reduce((a, b) => a + b) - 149.5) < .5);
+  assert.equal(unpack({ t: "abc" }), null); assert.equal(unpack({ t: "<<<<<" }), null); assert.equal(unpack({}), null);
+});
+test("the log finds the fastest 500 m inside a row, also after a gap in the connection", () => {
+  const log = new Log(); let m = 0; for (let t = 0; t <= 600; t += .1) { const v = t > 200 && t < 340 ? 5 : 3.5; m += v * .1; if (t < 400 || t > 420) log.add(t, { metres: m, rate: 22, watts: 130 }); }
+  const b = log.bests(); assert.ok(Math.abs(b[500] - 100) < .6, `${b[500]}`); assert.ok(b[2000] > b[1000]); assert.equal(b[5000], undefined); assert.equal(b.half, undefined);
+  assert.equal(fastest([0, 1, 2], 500), null); const s = log.slices(); assert.ok(s.metres.length >= 59); assert.ok(Math.abs(s.metres.reduce((a, x) => a + x) - m) < 45);
+});
+test("an echo is where the kept row was at that moment, and gone when that row was over", () => { const d = { step: 10, metres: [30, 40, 50] }; assert.equal(metresAt(d, 0), 0); assert.equal(metresAt(d, 15), 50); assert.equal(metresAt(d, 29.99) > 119, true); assert.equal(metresAt(d, 31), null); });
+test("force curves of different lengths become one average", () => { const c = new Curves(); for (const n of [30, 45, 60]) c.add(Array.from({ length: n }, (_, i) => 100 * Math.sin(Math.PI * i / (n - 1)))); const u = unpackCurve(c.pack()); assert.equal(u.top, 100); assert.ok(u.points[0] < .05 && Math.max(...u.points) === 1); assert.equal(new Curves().pack(), null); });
+test("slimming leaves the numbers of a row alone", () => { const rows = Array.from({ length: 300 }, (_, i) => row(i, samples(200, i))), s = slim(rows); assert.equal(s[0].metres, 5000); assert.ok(s[0].t.length < s.at(-1).t.length); });
+
+test("a row moves the journey on; a visit does not; a row that stops at the end of a world begins the next one", () => {
+  const j = FRESH(), r = (from, to, more = {}) => ({ ...row(0), from, to, bonus: 40, granted: 2, ...more });
+  settle(j, r([0, 0], [0, 5000]), LENGTHS); assert.deepEqual([j.world, j.metres, j.total, j.crystals, j.granted], [0, 5000, 5000, 540, 2]);
+  settle(j, r([0, 5000], [1, 200]), LENGTHS); assert.deepEqual([j.world, j.metres, j.reached], [1, 200, 1]);
+  settle(j, r([0, 1000], [0, 6000], { visit: 1 }), LENGTHS); assert.deepEqual([j.world, j.metres, j.visit.metres, j.total], [1, 200, 6000, 15000]); assert.equal(whereabouts(j).visit, true); j.visit = null;
+  settle(j, r([1, 200], [1, 15000]), LENGTHS); assert.deepEqual([j.world, j.metres, j.reached], [2, 0, 2]);
+  settle(j, r([2, 0], [2, 15000], { over: 1 }), LENGTHS); assert.equal(j.finished, true); assert.equal(j.laps, 1); assert.equal("over" in j.rows.at(-1), false); assert.deepEqual(whereabouts(j), { world: 0, metres: 0, visit: true });
+  const n = j.rows.length; anew(j); assert.deepEqual([j.world, j.metres, j.finished, j.laps, j.reached, j.rows.length], [0, 0, false, 1, 2, n]);
+});

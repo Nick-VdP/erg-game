@@ -4,76 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Let It Run</title>
-<meta name="theme-color" content="#123b4a">
+<meta name="description" content="A game you play by rowing.">
+<meta name="theme-color" content="#0d2f3d">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg">
-<style>
-@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url(lib/chakra-petch-latin-700-normal.woff2) format("woff2"); }
-:root { color-scheme: dark; --deep: #0d2f3d; --plate: #164453; --gold: #ffc545; --ink: #fff6e6; --soft: #cfe6e2; }
-* { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: var(--deep); color: var(--ink); font: 700 17px/1.35 "Chakra Petch", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
-[hidden] { display: none !important; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--deep); font-size: 22px; transition: opacity .8s; }
-.ready #loading { opacity: 0; pointer-events: none; }
-
-/* menu: the river above, everything a thumb needs below */
-#menu { position: fixed; left: 0; right: 0; bottom: 0; padding: 56px 22px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 14px; background: linear-gradient(#0d2f3d00, #0d2f3dd9 34%, #0d2f3d 70%); }
-#menu > * { width: 100%; max-width: 520px; margin-inline: auto; }
-.rowing #menu { display: none; }
-#where { color: var(--gold); font-size: 19px; margin-bottom: -8px; }
-h1 { font-size: 25px; line-height: 1.22; font-weight: 700; }
-#next { font-size: 19px; color: var(--soft); }
-#facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px; color: var(--soft); font-size: 14px; }
-#facts b { display: block; font-size: 24px; line-height: 1.1; color: var(--ink); }
-#last { display: grid; gap: 12px; }
-#message { min-height: 1.35em; color: var(--gold); }
-button { font: inherit; font-size: 19px; min-height: 54px; padding: 0 20px; border: 0; color: var(--ink); background: #1b5160; clip-path: polygon(10px 0, calc(100% - 6px) 0, 100% 12px, calc(100% - 10px) 100%, 6px 100%, 0 calc(100% - 12px)); }
-button:active { filter: brightness(1.15); }
-button:focus-visible { outline: 3px solid var(--ink); outline-offset: -5px; }
-#connect, #go { background: linear-gradient(100deg, #ffd45e, #ff9a24); color: #3b1c00; font-size: 23px; min-height: 68px; }
-#go { font-size: 34px; min-height: 92px; }
-#save { justify-self: start; width: auto; min-height: 48px; font-size: 16px; }
-@media (orientation: landscape) { #menu { right: auto; top: 0; width: min(440px, 52vw); padding: 24px 22px; align-content: end; overflow: auto; background: linear-gradient(90deg, #0d2f3d 40%, #0d2f3d00); } h1 { font-size: 22px; } #go { min-height: 70px; } }
-
-/* rowing */
-#hud { position: fixed; inset: 0; display: none; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.rowing #hud { display: block; }
-#hud svg { width: 100%; height: 100%; display: block; }
-#hud .lit { filter: drop-shadow(0 0 5px #ffb52cb0); }
-#hud .ready .lit { animation: pulse .7s ease-in-out infinite alternate; }
-#hud .boosting .lit { filter: drop-shadow(0 0 9px #ffd45e); }
-@keyframes pulse { to { filter: drop-shadow(0 0 12px #fff0b8) brightness(1.5); } }
-#call { position: fixed; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(34px, 13vmin, 84px); line-height: 1; color: #fff; paint-order: stroke; -webkit-text-stroke: 10px var(--deep); opacity: 0; transform: scale(.9); transition: opacity .35s, transform .35s; pointer-events: none; padding: 0 20px; }
-#line { position: fixed; left: calc(3% + env(safe-area-inset-left)); bottom: calc(14% + env(safe-area-inset-bottom)); width: 54%; text-align: left; font-size: clamp(22px, 7vmin, 46px); line-height: 1.12; color: #fff6e6; paint-order: stroke; -webkit-text-stroke: 7px var(--deep); opacity: 0; transition: opacity .5s; pointer-events: none; }
-#line.on { opacity: 1; }
-#call.gold { color: #ffd45e; }
-#call.on { opacity: 1; transform: none; }
-#tools { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: none; gap: 12px; }
-.tools #tools { display: flex; }
-#fps { position: fixed; left: 50%; bottom: 6px; translate: -50% 0; font-size: 13px; background: var(--deep); padding: 2px 8px; }
-@media (prefers-reduced-motion: reduce) { #call, #loading { transition: none; } #hud .ready .lit { animation: none; } }
-</style>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="lib/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="src/game/style.css">
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="hud"></div>
 <div id="call" role="status"></div>
 <div id="line" aria-live="polite"></div>
-<main id="menu">
-  <p id="where"></p>
-  <h1 id="title"></h1>
-  <p id="next"></p>
-  <section id="last" hidden><div id="facts"></div><button id="save" hidden>Save recording</button></section>
-  <p id="message" role="status"></p>
-  <button id="connect">Connect to the rower</button>
-  <button id="simulate">Watch it row by itself</button>
-  <button id="go" hidden>Start</button>
-  <button id="disconnect" hidden>Disconnect</button>
-</main>
+<div id="chips"></div>
+<main id="menu"></main>
 <div id="tools"><button id="end">End row</button><button id="mute">Sound off</button></div>
 <p id="fps" hidden></p>
-<div id="loading" role="status">Building the river…</div>
+<div id="loading" role="status"><img src="icon.svg" alt="" width="132" height="132"><span>Building the world</span><span id="built" class="soft"></span></div>
 <script type="module" src="src/game/main.js"></script>
 </body>
 </html>

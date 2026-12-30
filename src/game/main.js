@@ -1,198 +1,144 @@
-// Ties it together: the portrait menu, the landscape row, the rower's strokes, and the journey that is kept.
-import { Erg } from "../erg.js";
-import { connect, supported } from "../bluetooth.js";
-import { SimErg } from "../sim.js";
+// Ties it together: what is kept on the phone, the rower, the row, the screens around it, and the picture.
 import { enterRowingScreen, leaveRowingScreen } from "../screen.js";
 import { makeRenderer } from "./render.js";
 import { Stage } from "./stage.js";
-import { Story } from "./story.js";
 import { Voice } from "./voice.js";
-import { TOTAL, WORLDS, along } from "./worlds/index.js";
-import { CATCH_STREAK, FULL, POWERS, Play } from "./play.js";
-import { Hud } from "./hud.js";
 import { Sound } from "./sound.js";
-import { MARK_EVERY } from "./course.js";
-import { clamp } from "./maths.js";
+import { Hud } from "./hud.js";
+import { Echo, echoOf } from "./echo.js";
+import { Words } from "./words.js";
+import { Row } from "./row.js";
+import { Rower } from "./rower.js";
+import { Play } from "./play.js";
+import { Sharpness } from "./sharp.js";
+import { TOTAL, WORLDS, along } from "./worlds/index.js";
+import { MARK_EVERY, UNITS_PER_METRE } from "./course.js";
+import { FRESH, KEY, COPY, Keeper, settle, whereabouts } from "./journey.js";
+import { chosen, expected, suits } from "./plans.js";
+import { ahead, usual, wishesFor } from "./wishes.js";
+import { award } from "./medals.js";
+import { wear } from "./looks.js";
+import { fullness } from "./draw.js";
+import { Screens } from "./screens/ui.js";
+import { Home } from "./screens/home.js";
+import tonight from "./screens/tonight.js";
+import after, { kept } from "./screens/after.js";
+import map, { setout } from "./screens/map.js";
+import boathouse from "./screens/boathouse.js";
+import journal, { medal } from "./screens/journal.js";
+import settings, { over, restore } from "./screens/settings.js";
 
-const $ = id => document.getElementById(id), now = () => performance.now() / 1000;
-const Q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id), now = () => performance.now() / 1000, Q = new URLSearchParams(location.search);
 
-// ---- the journey: which world, how far into it, and every row, kept on this phone
-const KEY = "erg-journey", FRESH = { version: 2, world: 0, metres: 0, total: 0, crystals: 0, score: 0, rows: [], finished: false };
-const journey = (() => { try { const j = { ...FRESH, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; if (!j.total) j.total = j.metres; j.version = 2; return j; } catch { return { ...FRESH, rows: [] }; } })();
-if (Q.has("at")) { const [id, m] = Q.get("at").split(":"); Object.assign(journey, { world: Math.max(0, WORLDS.findIndex(w => w.id === id)), metres: +m || 0 }); }      // for testing: ?at=river:1200
-const keep = () => { if (Q.has("at")) return; try { localStorage.setItem(KEY, JSON.stringify(journey)); } catch { /* private window: this row still works */ } };
-const here = () => WORLDS[journey.world];
+// ---- what is kept, and the row that was going on when the page last closed
+const lengths = WORLDS.map(w => w.metres), keeper = new Keeper(localStorage, lengths), journey = keeper.load(), lost = keeper.lostRow(); let trying = Q.has("at");
+if (lost?.strokes && lost.metres > 20 && !trying) { settle(journey, lost, lengths); award(journey, journey.rows.at(-1), lost.at); keeper.save(journey); } keeper.dropRow();
+if (trying) { const [id, m] = Q.get("at").split(":"); Object.assign(journey, { world: Math.max(0, WORLDS.findIndex(w => w.id === id)), metres: +m || 0, visit: null, finished: false }); }      // for testing: ?at=river:1200 starts there and keeps nothing
 
-const R = makeRenderer($("view")), stage = new Stage(R), hud = new Hud($("hud")), sound = new Sound(), voice = new Voice();
-let rower = null, rowing = false, erg = null, play = new Play(), story = null, recording = [], first = null, last = null, lastPacket = 0, passed = 0;
-let base = journey.metres, offset = 0;      // the boat is at base + (rowed since Start - offset) in this world
-const place = () => base + (erg ? erg.state.metres - offset : 0);
-stage.enter(journey.world, journey.metres);
+const R = makeRenderer($("view")), stage = new Stage(R), hud = new Hud($("hud")), sound = new Sound(), voice = new Voice(sound), words = new Words(), echo = new Echo(stage), sharp = new Sharpness();
+voice.show = (text, seconds) => words.say(text, seconds); stage.sound = sound; stage.voice = voice;
 
-const clock = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
-const far = m => (m >= 1000 ? `${(m / 1000).toFixed(m >= 9950 ? 0 : 1)} km` : `${Math.round(m)} m`);
-const say = text => { $("message").textContent = text; };
+/** What every part of the game around the row works with. */
+const game = {
+  journey, keeper, stage, hud, sound, voice, words, echo, row: null, rowing: false, recording: null, home: null,
+  note: lost?.strokes && !trying ? "Your last row was cut short, and is kept." : keeper.note === "copy" ? "Your journey was damaged. This is the second copy." : "",
+  save() { if (!trying) keeper.save(journey); },
+  /** Settings that work at once. */
+  apply() {
+    const { size, sharp: s, still, words: shown } = journey.settings; hud.size = size; sharp.set(Q.get("q") ?? s); stage.calm = still; words.lines = shown;
+    document.body.classList.toggle("still", still); document.documentElement.style.setProperty("--big", Math.sqrt(size));
+  },
+  /** The three wishes for the next row. They fit the plan, and how this player rows. */
+  wishes() { const at = whereabouts(journey), w = WORLDS[at.world], want = expected(chosen(journey.plan)), u = usual(journey.rows), reach = want?.metres ?? (want?.seconds ? want.seconds * u.metres / Math.max(1, u.seconds) : u.metres); return wishesFor(journey.rows, ahead(w, at.metres, reach, UNITS_PER_METRE, type => suits(journey.plan.kind, type)), want); },
+  /** Medals that something other than a row has earned. */
+  check() { award(journey); },
+  settleIn() { const at = whereabouts(journey); stage.enter(at.world, at.metres); sound.world(WORLDS[at.world].id, at.metres / WORLDS[at.world].metres); if (journey.finished && !journey.visit) { stage.moon.present = stage.moon.shown = 0; stage.moon.ropeOn = false; } },
+  visit(world, metres) { journey.visit = { world, metres }; this.save(); this.settleIn(); screens.home(); },
+  leaveVisit() { journey.visit = null; this.save(); this.settleIn(); if (screens.top) screens.home(); else this.home.show(); },
+  /** Another journey takes this one's place: from a backup, begun again, or (null) erased. */
+  replace(j) { if (!j) { localStorage.removeItem(KEY); localStorage.removeItem(COPY); } trying = false; keeper.text = null; keeper.save(j ?? FRESH()); keeper.dropRow(); history.go(-screens.stack.length); setTimeout(() => location.replace(location.pathname), 120); },
+  saveFile(text, name, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); },
+  saveBackup() { this.saveFile(keeper.backup(journey), `let-it-run-${new Date().toISOString().slice(0, 10)}.json`, "application/json"); },
+  saveRecording() { this.saveFile(this.recording.join("\n"), "rower-recording.txt", "text/plain"); },
 
-// ---- words during the row: few, large, and never in a hurry
-let callTimer;
-function call(text, kind = "", seconds = 2.6) { const c = $("call"); c.textContent = text; c.className = kind; void c.offsetWidth; c.classList.add("on"); clearTimeout(callTimer); callTimer = setTimeout(() => c.classList.remove("on"), seconds * 1000); }
-
-function tell() {        // the story of the world we are in, from here on
-  const w = here(); story = new Story(w, base); play.boosts = w.boosts !== false; passed = Math.floor(base / MARK_EVERY); stage.play = play;
-  story.addEventListener("beat", e => { voice.say(e.detail.say); if (e.detail.do) stage.event("beat", e.detail); });
-  story.addEventListener("ask", e => { const c = e.detail; voice.say(c.say); play.ask(c); });
-  story.addEventListener("end", e => { const next = journey.world + 1; voice.say(e.detail.say); stage.event("end"); if (next < WORLDS.length) stage.cross(next, e.detail.crossing, () => { offset = erg.state.metres; base = 0; journey.world = next; journey.metres = 0; keep(); tell(); call(here().name, "gold", 5); sound.arrive(); }); else { journey.finished = true; keep(); } });
-  stage.event("enter", { metres: base });
-}
-function newRow() {
-  erg = new Erg(); play = new Play(); recording = []; first = last = null; base = journey.metres; offset = 0;
-  tell();
-  let drive = .9, rest = 1.9, began = null, ended = null;
-  erg.addEventListener("drive", e => {
-    const t = e.detail.t;
-    if (first === null) { first = t; $("call").classList.remove("on"); } if (ended !== null && t - ended < 5) rest = rest * .4 + (t - ended) * .6;
-    began = t; play.drive(t); stage.drive(drive); sound.drive(clamp((erg.state.power || 90) / Math.max(120, play.average * 1.4)));
-  });
-  erg.addEventListener("recovery", e => { ended = last = e.detail.t; if (began !== null) drive = clamp(drive * .3 + (ended - began) * .7, .45, 1.6); play.recovery(ended); stage.recovery(rest); sound.recovery(); });
-  erg.addEventListener("stroke", e => play.stroke(e.detail));
-  erg.addEventListener("pause", () => { play.pause(); stage.rest(); sound.quiet(); });
-  play.addEventListener("graded", e => { stage.graded(e.detail); if (e.detail.clean) sound.clean(e.detail.streak); if (e.detail.streak && e.detail.streak % 10 === 0 && e.detail.clean) call(`${e.detail.streak} clean`, "gold", 2); });
-  play.addEventListener("ready", () => { if (!play.challenge) call(here().boost.call, "gold", 5); sound.ready(); });
-  play.addEventListener("big", e => { call(["", "One!", "Two!", "Three!"][e.detail.n] || "Again!", "gold", 1.6); sound.big(e.detail.n); });
-  play.addEventListener("boost", () => { call(`${here().boost.name}!`, "gold", 2.6); sound.boost(); stage.burst(stage.pos, [1, .7, .25], 90, 5); stage.event("boost"); });
-  play.addEventListener("boostEnd", () => stage.event("boostEnd"));
-  play.addEventListener("power", e => { call(e.detail.name, "gold", 3); sound.power(); stage.event("power", e.detail); });
-  play.addEventListener("crystal", () => { sound.crystal(play.crystals); });
-  play.addEventListener("missed", () => { sound.missed(); });
-  play.addEventListener("challenge", e => { call(e.detail.call, "gold", 5); sound.ready(); stage.event("challenge", e.detail); });
-  play.addEventListener("challengeStep", e => { if (e.detail.got < e.detail.n) sound.step?.(e.detail.got, e.detail.n); stage.event("challengeStep", e.detail); });
-  play.addEventListener("challengeDone", e => { call(e.detail.done || "Done!", "gold", 3); sound.power(); stage.event("challengeDone", e.detail); });
-  play.addEventListener("challengeOver", e => stage.event("challengeOver", e.detail));
-}
-
-function onPacket(id, bytes, t) {
-  if (!rowing) return;
-  lastPacket = now();
-  recording.push(`${t.toFixed(3)} ${id.toString(16)} ${Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("")}`);
-  erg.feed(id, bytes, t);
-}
-
-// ---- the menu
-function setRower(next, text) {
-  rower = next;
-  for (const id of ["go", "disconnect"]) $(id).hidden = !rower;
-  for (const id of ["connect", "simulate"]) $(id).hidden = !!rower;
-  say(text);
-}
-function showJourney() {
-  const w = here(), i = Math.floor(journey.metres / MARK_EVERY) + 1, left = Math.min(i * MARK_EVERY, w.metres) - journey.metres, r = journey.rows.at(-1);
-  $("where").textContent = w.name; $("title").textContent = Story.before(w, journey.metres);
-  $("next").textContent = `${w.markName(i)}: ${far(left)} ahead`;
-  $("last").hidden = !r;
-  if (r) $("facts").replaceChildren(...[[far(r.metres), "last row"], [clock(r.seconds), "time"], [`${r.clean}%`, "clean"], [r.score.toLocaleString("en"), "score"]].map(([v, l]) => { const d = document.createElement("div"), b = document.createElement("b"); b.textContent = v; d.append(b, l); return d; }));
-  $("save").hidden = !recording.length || self !== top;
-}
-voice.show = (text, seconds) => { const c = $("line"); c.textContent = text; c.classList.add("on"); clearTimeout(voice.timer); voice.timer = setTimeout(() => c.classList.remove("on"), seconds * 1000); };
-const LINK = { connecting: "Connecting…", reconnecting: "Connection lost. Reconnecting…", lost: "The rower is out of reach. Connect again." };
-$("connect").onclick = async () => {
-  if (!supported()) return say("This browser can't use Bluetooth. Open this page in Chrome on Android.");
-  say("");
-  try {
-    const link = await connect({ onPacket, onState: s => { if (rowing && s !== "live") call(s === "lost" ? "Rower lost" : "Reconnecting", "", 6); if (s === "live" && rower) say(`Connected to ${rower.name}`); else if (s === "lost") setRower(null, LINK.lost); else if (LINK[s]) say(LINK[s]); } });
-    setRower({ name: link.name, start() {}, stop() {}, close: () => link.close() }, `Connected to ${link.name}`);
-  } catch (e) { say(e.name === "NotFoundError" ? "No rower chosen." : e.name === "SecurityError" ? "The site showing this page blocks Bluetooth." : `Could not connect. ${e.message}`); }
+  start() {
+    if (!this.rower.ready || this.rowing) return;
+    const at = whereabouts(journey); if (at.visit && !journey.visit) journey.visit = { world: at.world, metres: at.metres };
+    if (stage.index !== at.world || Math.abs(stage.metres - at.metres) > 30) this.settleIn(); stage.moon.present = 1; stage.moon.ropeOn = true;
+    navigator.storage?.persist?.().catch(() => {}); this.note = "";
+    screens.begin(); sound.start(); globalThis.speechSynthesis?.getVoices();
+    this.row = new Row(this, {
+      at, visit: at.visit, plan: journey.plan, wishes: this.wishes(),
+      arrived(world) { journey.world = world; journey.metres = 0; journey.reached = Math.max(journey.reached, world); game.save(); }, finished() { journey.finished = true; game.save(); },
+    });
+    echo.start(echoOf(journey.rows, journey.echo)); this.rowing = true; document.body.classList.add("rowing"); document.body.classList.remove("tools");
+    this.rower.start(); enterRowingScreen(); words.call("Pull when you're ready", "", 6, 0);
+  },
+  end() {
+    if (!this.rowing) return;
+    const { row } = this, from = along(...row.from), r = row.record(), earlier = journey.rows.slice();
+    this.rowing = false; this.rower.stop(); sound.quiet(); echo.stop(); stage.rest(); voice.hush(); words.clear(); document.body.classList.remove("rowing", "tools"); leaveRowingScreen(); keeper.dropRow();
+    if (!r) { screens.leaveRow(); this.home.show(); return; }
+    voice.say("Let it run."); this.recording = row.lines; settle(journey, r, lengths); const last = journey.rows.at(-1), medals = award(journey, last); this.save(); this.home.show();
+    screens.open("after", { row: { ...last, over: r.over }, earlier, medals, before: r.visit || row.over ? along(journey.world, journey.metres) : from, after: along(journey.world, journey.metres) }, true);
+  },
 };
-$("simulate").onclick = () => {
-  let sim, timer;
-  setRower({ name: "Simulated rower", sim: () => sim, start() {
-    sim = new SimErg({ onPacket, watts: 150, rate: 22, wobble: .05 }); sim.start();
-    timer = setInterval(() => { sim.watts = play.challenge?.type === "rest" ? 0 : play.ready || play.challenge?.type === "strong" ? 205 : 150; }, 200);       // it answers the call for big pulls
-  }, stop() { sim?.stop(); clearInterval(timer); }, close() {} }, "Simulated rower ready");
-};
-$("disconnect").onclick = () => { rower.close(); setRower(null, "Disconnected"); };
-$("go").onclick = () => {
-  sound.start(); newRow(); rowing = true; document.body.classList.add("rowing"); document.body.classList.remove("tools");
-  rower.start(); enterRowingScreen(); call("Pull when you're ready", "", 6); voice.on && globalThis.speechSynthesis?.getVoices();
-};
-function endRow() {
-  if (!rowing) return;
-  rowing = false; rower?.stop(); sound.quiet(); stage.rest(); voice.hush(); document.body.classList.remove("rowing", "tools"); leaveRowingScreen(); $("call").classList.remove("on");
-  const m = erg.state.metres, at = Math.min(place(), here().metres);
-  if (play.strokes) {
-    journey.metres = at; journey.total += m; voice.say("Let it run."); journey.crystals += play.crystals; journey.score += play.score;
-    journey.rows.push({ at: Date.now(), world: journey.world, metres: Math.round(m), seconds: Math.round(last - first), strokes: play.strokes, clean: Math.round(100 * play.clean / play.strokes), score: play.score, crystals: play.crystals, best: play.best });
-    journey.rows = journey.rows.slice(-400); keep();
-  }
-  showJourney();
-}
-$("end").onclick = endRow;
+game.rower = new Rower({ packet, changed: () => { game.home?.show(); if (!game.rowing && ["tonight", "settings"].includes(screens.top?.name)) screens.again(); }, dropped: s => { if (game.rowing) words.call(s === "lost" ? "Rower lost" : "Reconnecting", "", 6, 3); }, play: () => game.row?.play });
+const screens = game.screens = new Screens(game, { tonight, after, row: kept, map, setout, boathouse, journal, medal, settings, restore, over });
+game.apply(); stage.dress(wear(journey)); game.settleIn(); game.home = new Home(game, $("menu"), $("chips"));
+if (!trying) game.rower.look();
+
+function packet(id, bytes, t) { if (game.rowing) game.row.feed(id, bytes, t); }
+
+$("end").onclick = () => game.end();
 $("mute").onclick = () => { $("mute").textContent = sound.toggle() ? "Sound off" : "Sound on"; };
-$("save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([recording.join("\n")], { type: "text/plain" })); a.download = "rower-recording.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
 // a tap while rowing shows the buttons for a moment, and asks for full screen again if it was left
 let toolTimer;
-document.addEventListener("click", e => {
-  if (!rowing || e.target.closest("button")) return;
-  if (!document.fullscreenElement) enterRowingScreen();
-  document.body.classList.add("tools"); clearTimeout(toolTimer); toolTimer = setTimeout(() => document.body.classList.remove("tools"), 5000);
-});
+game.tools = () => { document.body.classList.add("tools"); clearTimeout(toolTimer); toolTimer = setTimeout(() => document.body.classList.remove("tools"), 5000); };
+document.addEventListener("click", e => { if (!game.rowing || e.target.closest("button")) return; if (!document.fullscreenElement) enterRowingScreen(); game.tools(); });
 // the row so far is kept every few seconds, in case the page closes
-setInterval(() => { if (rowing && play.strokes && !stage.crossing) { journey.metres = Math.min(place(), here().metres); keep(); } }, 5000);
-document.addEventListener("visibilitychange", () => { if (document.hidden && !rowing) sound.stop(); });
+setInterval(() => { if (game.rowing && !stage.crossing && !trying) { const r = game.row.record(); if (r) keeper.keepRow(r); } }, 5000);
+document.addEventListener("visibilitychange", () => { if (document.hidden && !game.rowing) sound.stop(); if (!document.hidden && !trying && !game.rowing) game.rower.look(); });
 
-// ---- how sharp to draw. Starts high, goes down only if the phone cannot keep up, and up if it easily can.
-const HEIGHTS = [540, 720, 900, 1080, 1260, 1440], tune = { i: +(Q.get("q") ?? 3), times: [], worst: 6, settled: 0 };
-function sharpness(ms) {
-  if (Q.has("q") || document.hidden) return;
-  tune.times.push(ms); if (tune.times.length < 90) return;
-  const t = tune.times.sort((a, b) => a - b), mid = t[45], slow = t[80]; tune.times = [];
-  if (mid > 18.5 || slow > 26) { if (tune.i > 0) { tune.worst = tune.i; tune.i--; tune.settled = 0; } } else if (++tune.settled > 3 && tune.i + 1 < Math.min(tune.worst, HEIGHTS.length)) { tune.i++; tune.settled = 0; }
-}
-function fit() {
-  const w = innerWidth, h = innerHeight, full = Math.min(w, h) * devicePixelRatio, side = Math.min(full, HEIGHTS[tune.i]), k = side / Math.min(w, h);
-  R.resize(Math.round(w * k), Math.round(h * k)); hud.layout(w / h);
-}
-
+// ---- sixty times a second
 let fast = false, before = now(), ready = false, frames = 0, fpsAt = before;
 function frame() {
   requestAnimationFrame(frame);
-  const t = now(), dt = Math.min(.1, t - before); sharpness((t - before) * 1000); before = t;
-  fit(); if (!fast) step(t, dt);
-  stage.render();
-  if (!ready) { const l = stage.loaded; $("loading").textContent = stage.failed || `Building the world… ${Math.round(l * 100)}%`; if (l >= 1) { ready = true; document.body.classList.add("ready"); } }
+  if (fast) return;
+  const t = now(), dt = Math.min(.1, t - before), covered = ready && screens.covers; if (!covered) sharp.took((t - before) * 1000); before = t;
+  R.resize(...sharp.fit(innerWidth, innerHeight)); const box = $("hud"); hud.layout(box.clientHeight ? box.clientWidth / box.clientHeight : innerWidth / innerHeight); step(t, dt);
+  if (!covered) stage.render();          // behind a closed screen there is nothing to see, and the phone stays cool
+  if (!ready) { const l = stage.loaded; $("built").textContent = stage.failed || `${Math.round(l * 100)}%`; if (l >= 1) { ready = true; document.body.classList.add("ready"); } }
   if (Q.has("fps")) { frames++; if (t - fpsAt > 1) { $("fps").hidden = false; $("fps").textContent = `${Math.round(frames / (t - fpsAt))} fps, ${R.size().join("×")}, ${(R.gl.info.render.triangles / 1e6).toFixed(2)}M triangles`; frames = 0; fpsAt = t; } }
 }
 /** Everything that happens in a slice of time. */
 function step(t, dt) {
-  const world = journey.world, metres = rowing ? place() : journey.metres, silent = rowing && now() - lastPacket > 1.6;
-  play.tick(rowing ? dt : 0); voice.tick(t);
-  if (rowing && !stage.crossing) story.at(metres, !!play.challenge);
-  stage.tick(dt, { metres, speed: rowing && !silent ? erg.state.speed : 0, menu: !rowing, reach: play.reach, boost: rowing && play.boost > 0, power: rowing ? play.power : null, calm: rowing && play.power === "calm", streak: rowing ? play.streak : 5, lift: rowing ? play.lift : 0, pass: item => play.pass(item) });
-  stage.moon.full = .08 + .92 * Math.pow(clamp(along(journey.world, metres) / TOTAL), .7);
-  if (rowing && journey.world === world) {
-    const s = erg.state, w = here(), i = Math.floor(metres / MARK_EVERY) + 1, left = Math.max(0, i * MARK_EVERY - metres), reached = i - 1, c = play.challenge;
-    if (reached > passed) { passed = reached; call(`${w.markName(reached)}!`, "gold", 4); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); play.score += 500; stage.event("mark", reached); }
-    if (stage.nextBig < 42 && stage.nextBig > 30 && play.streak < CATCH_STREAK && play.boost <= 0 && !c) hint();
-    hud.update({ pace: s.rowing && s.pace > 0 && s.pace < 600 ? clock(s.pace) : "-:--", watts: s.power || 0, rate: s.rowing ? s.strokeRate : 0, charge: play.boost > 0 ? Math.ceil(play.boost / 30 * FULL) : Math.min(FULL, play.charge), ready: play.ready, boosting: play.boost > 0, score: play.score, multiplier: play.multiplier, goal: `${w.markName(i)}  ${far(left)}`, progress: 1 - left / MARK_EVERY, power: play.power ? `${POWERS.find(p => p.id === play.power).name} ${Math.ceil(play.powerLeft)}` : "", got: c?.got ?? 0, n: c?.n ?? 0 });
-  }
+  const { rowing, row } = game, play = rowing ? row.play : null, at = rowing ? null : whereabouts(journey);
+  voice.tick(t); if (rowing) row.tick(t, dt);
+  const world = rowing ? row.world : at.world, metres = rowing ? row.place : at.metres;
+  sound.tick?.(dt, play, metres / WORLDS[world].metres);
+  stage.tick(dt, { metres, speed: rowing && !row.silent ? row.erg.state.speed : 0, menu: !rowing, reach: play?.reach ?? 1, boost: rowing && play.boost > 0, power: play?.power ?? null, calm: play?.power === "calm", streak: play ? play.streak : 5, lift: play?.lift ?? 0, pass: item => row.play.pass(item) });
+  const [w, m] = rowing && !row.visit ? [world, metres] : [journey.world, journey.metres]; stage.moon.full = fullness(along(w, m) / TOTAL);
+  if (rowing && !stage.crossing && row.world === stage.index) { row.show(t); echo.tick(dt, row.time, row.erg.state.metres, row.base - row.offset); }
 }
-let hinted = 0;
-function hint() { if (now() - hinted > 20) { hinted = now(); call(`${CATCH_STREAK} clean to catch it`, "", 3); } }
 
-if ("serviceWorker" in navigator && self === top) navigator.serviceWorker.register("sw.js").catch(() => {});
-showJourney();
+// kept for when there is no network, from the very first visit on: what this page loaded, and what its background workers did
+const helped = !!navigator.serviceWorker?.controller;
+if ("serviceWorker" in navigator && self === top) navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(r => { if (!helped) r.active.postMessage({ keep: [location.pathname, ...performance.getEntriesByType("resource").map(e => e.name), ...["chunk.js", "flora.js", "models.js"].map(f => new URL(f, import.meta.url).href), new URL("../../lib/delaunator.min.js", import.meta.url).href] }); }).catch(() => {});
 requestAnimationFrame(frame);
+
 /** For tests: row metres with the simulated rower, then let seconds pass, all at once and without drawing. */
 async function runFast(metres, seconds = 0) {
-  const sim = rower?.sim?.(); if (!sim) return; sim.stop(); fast = true; let t = now(); const goal = erg.state.metres + metres;
+  const { rower } = game, { sim } = rower; if (!sim) return; rower.stop(); fast = true; let t = now(); const { erg } = game.row, goal = erg.state.metres + metres;
   for (let left = seconds; erg.state.metres < goal || left > 0;) {
     if (erg.state.metres >= goal) left -= .05;
-    sim.watts = play.challenge?.type === "rest" ? 0 : play.ready || play.challenge?.type === "strong" ? 205 : 150;
-    if ((simDue += .05) >= .1) { simDue -= .1; lastPacket = now(); sim.advance(.1); }
+    sim.watts = rower.effort();
+    if ((due += .05) >= .1) { due -= .1; game.row.packet = now(); sim.advance(.1); }
     step(t += .05, .05); if (stage.crossing || Math.random() < .05) await new Promise(r => setTimeout(r));
   }
   for (let i = 0; i < 400 && stage.loaded < 1; i++) await new Promise(r => setTimeout(r, 25));
   fast = false; before = now(); sim.start();
 }
-let simDue = 0;
-window.game = { fast: runFast, step, stage, R, journey, voice, get play() { return play; }, get erg() { return erg; }, get ready() { return ready; }, get story() { return story; }, tune };
+let due = 0;
+const idle = new Play();
+window.game = { fast: runFast, step, stage, R, journey, voice, sound, all: game, screens, get play() { return game.row?.play ?? idle; }, get erg() { return game.row?.erg; }, get ready() { return ready; }, get story() { return game.row?.story; }, tune: sharp };

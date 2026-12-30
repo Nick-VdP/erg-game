@@ -9,13 +9,17 @@ A game played by rowing: live data from a Concept2 PM5 monitor, over Bluetooth, 
 | `src/bluetooth.js`, `src/protocol.js`, `src/erg.js` | The PM5: connection, packets, and rower state and events (`drive`, `stroke`, `pause`, ...) |
 | `src/sim.js` | A simulated rower that sends the same bytes as a PM5 |
 | `src/screen.js` | Full screen, landscape, screen kept on |
-| `src/game/main.js` | Menu, row, and the journey that is kept on the phone |
+| `src/game/main.js`, `row.js`, `rower.js` | What ties it together; one row from Start to End; the connected or simulated rower |
+| `src/game/screens/`, `style.css`, `draw.js` | The screens around the row, and the pictures in them |
+| `src/game/journey.js`, `log.js` | What is kept on the phone: a save with a second copy, older versions carried over, and every row in a few hundred characters |
+| `src/game/plans.js`, `wishes.js`, `records.js`, `medals.js`, `looks.js` | Training plans, small wishes, personal bests, medals, and the boathouse. No page in them, so they are tested alone |
+| `src/game/hud.js`, `words.js`, `echo.js` | The display; calls and lines on the screen; a pale boat that rows one of your earlier rows beside you |
 | `src/game/play.js`, `story.js` | The rules (clean strokes, boost, crystals, power-ups, challenges) and the telling of the story. No pictures or sound, so they are tested alone |
 | `src/game/worlds/`, `src/game/actors/` | The worlds: what each place is, and what moves in it. **They hold the whole story, ending included** |
 | `src/game/course.js`, `chunk.js`, `flora.js`, `models.js`, `maths.js` | What worlds share, and the background worker that builds them 48 units at a time |
 | `src/game/stage.js`, `boat.js`, `moon.js` | What moves everywhere: boat, jointed rower, moon and rope, crystals, camera |
 | `src/game/render.js` | Light, shadows, reflections, water, ice, sky |
-| `src/game/sound.js`, `voice.js`, `hud.js` | Live sound and music; the spoken lines; the display |
+| `src/game/sound.js`, `voice.js` | Live sound and music; the spoken lines |
 
 How to make a world: [docs/worlds.md](docs/worlds.md).
 

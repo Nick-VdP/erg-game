@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { connect } from "../src/bluetooth.js";
+import { awaken, connect, known } from "../src/bluetooth.js";
 import { CHAR, uuid } from "../src/protocol.js";
 import { encode } from "../src/sim.js";
 
@@ -99,4 +99,26 @@ test("a first connection that fails is reported to the caller", async () => {
   const pm5 = fakePM5({ refuse: 1 }), { states, link } = run(pm5);
   await assert.rejects(link, /out of range/);
   assert.deepEqual(states, ["connecting"]);
+});
+
+test("a rower used before is found again without the browser's list, once it is awake", async () => {
+  fakePM5();
+  assert.deepEqual(await known(), []);                                     // this browser can't say
+  const asked = [], device = await navigator.bluetooth.requestDevice(), other = Object.assign(new EventTarget(), { name: "Headphones" });
+  navigator.bluetooth.getDevices = async () => [other, device]; navigator.bluetooth.requestDevice = async () => { asked.push(1); return device; };
+  const list = await known(); assert.deepEqual(list, [device]);
+  assert.equal(await awaken(list), null);                                  // it can't listen either: the button stays the way in
+  let listening; device.watchAdvertisements = async ({ signal }) => { listening = signal; };
+  const waiting = awaken(list); await until(() => listening);
+  device.dispatchEvent(new Event("advertisementreceived"));
+  const near = await waiting; assert.equal(near, device); assert.ok(listening.aborted, "stops listening once found");
+  const states = [], link = await connect({ device: near, onPacket() {}, onState: s => states.push(s) });
+  assert.deepEqual(states, ["connecting", "live"]); assert.equal(asked.length, 0);
+  link.close();
+});
+
+test("waiting for a rower can be stopped, and a refusal is not an error", async () => {
+  fakePM5(); const device = await navigator.bluetooth.requestDevice(), stop = new AbortController();
+  device.watchAdvertisements = async () => {}; const waiting = awaken([device], stop.signal); stop.abort(); assert.equal(await waiting, null);
+  device.watchAdvertisements = async () => { throw new Error("not allowed"); }; assert.equal(await awaken([device]), null);
 });

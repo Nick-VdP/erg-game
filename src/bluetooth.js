@@ -12,9 +12,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const clock = () => performance.now() / 1000;
 
 /** Show the browser's device list and connect. Must be called from a tap.
- *  onState gets "connecting", "live", "reconnecting" or "lost". */
-export async function connect({ onPacket, onState = () => {}, retryDelays = RETRY_DELAYS }) {
-  const device = await navigator.bluetooth.requestDevice({
+ *  onState gets "connecting", "live", "reconnecting" or "lost".
+ *  device: a rower from known(), to connect to that one without the list; then no tap is needed. */
+export async function connect({ device, onPacket, onState = () => {}, retryDelays = RETRY_DELAYS }) {
+  device ??= await navigator.bluetooth.requestDevice({
     // Newer firmware may not announce the discovery service, so match in three ways.
     filters: [{ services: [uuid(SERVICE.discovery)] }, { services: [uuid(SERVICE.info)] }, { namePrefix: "PM5" }],
     optionalServices: [uuid(SERVICE.rowing)],
@@ -29,6 +30,29 @@ export async function connect({ onPacket, onState = () => {}, retryDelays = RETR
   }
   onState("live");
   return link;
+}
+
+/** Rowers this browser was allowed to use before. Empty in browsers that can't say (most still can't). */
+export async function known() {
+  try { return (await navigator.bluetooth?.getDevices?.() ?? []).filter(d => (d.name ?? "PM5").startsWith("PM5")); } catch { return []; }
+}
+
+/** Waits until one of these rowers is awake and near, and gives it. Null where the browser can't listen for them, or once signal stops it. */
+export async function awaken(devices, signal) {
+  const can = devices.filter(d => d.watchAdvertisements);
+  if (!can.length || signal?.aborted) return null;
+  const stop = new AbortController();
+  signal?.addEventListener("abort", () => stop.abort(), { once: true });
+  try {
+    return await new Promise((found, failed) => {
+      stop.signal.addEventListener("abort", () => found(null), { once: true });
+      let refused = 0;
+      for (const d of can) {
+        d.addEventListener("advertisementreceived", () => found(d), { once: true, signal: stop.signal });
+        Promise.resolve().then(() => d.watchAdvertisements({ signal: stop.signal })).catch(e => { if (++refused === can.length) failed(e); });
+      }
+    });
+  } catch { return null; } finally { stop.abort(); }
 }
 
 class Link {

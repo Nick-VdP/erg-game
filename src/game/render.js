@@ -27,7 +27,9 @@ export function mood(w, s) {
 export { mixMood, named };
 
 const COMMON = `precision highp float; precision highp sampler2DShadow;
-uniform vec3 uSun,uSunCol,uGlow,uSky[4],uCam; uniform float uAmb,uHaze,uTime; uniform mat4 mNear,mFar; uniform sampler2DShadow tNear,tFar; uniform vec4 uLamp,uLampCol,uLamp2,uLampCol2; uniform float uCaustic,uFlash;
+uniform vec3 uSun,uSunCol,uGlow,uSky[4],uCam; uniform float uAmb,uHaze,uTime; uniform mat4 mNear,mFar; uniform sampler2DShadow tNear,tFar; uniform vec4 uLamp,uLampCol,uLamp2,uLampCol2; uniform float uCaustic,uFlash; uniform vec4 uReach,uWave;
+// a dark world lit by her alone. uReach: where her light is (x, z), how far it reaches (0: this world does not use it), how much glows beyond it. uWave: a ring of light on its way out: how far, how wide, how bright; and how strongly her reach lights the land
+float reached(vec3 p){ return smoothstep(1.,.40,length(p.xz-uReach.xy)/uReach.z); } float ringed(vec3 p){ float d=(length(p.xz-uReach.xy)-uWave.x)/uWave.y; return uWave.z*exp(-d*d); }
 vec3 sky(vec3 d){ float e=d.y; vec3 c=mix(uSky[0],uSky[1],smoothstep(-.01,.055,e)); c=mix(c,uSky[2],smoothstep(.045,.20,e)); c=mix(c,uSky[3],smoothstep(.17,.8,e));
   vec3 s=normalize(vec3(uSun.x,uSun.y*.25,uSun.z)); float g=max(dot(normalize(d*vec3(1.,.55,1.)),s),0.); return c+uGlow*(.22*pow(g,5.)+.28*pow(g,22.)); }
 const vec2 PD[8]=vec2[8](vec2(-.33,-.94),vec2(.94,-.40),vec2(-.82,.38),vec2(.35,.88),vec2(-.10,.28),vec2(.42,-.12),vec2(-.48,-.30),vec2(.75,.45));
@@ -43,6 +45,7 @@ vec3 light(vec3 p,vec3 n,float ao){ float a=max(dot(n,uSun),0.); vec3 L=uSunCol*
   vec3 q=uLamp.xyz-p; float d2=dot(q,q); L+=uLampCol.rgb*uLamp.w*max(dot(n,normalize(q))*.6+.4,0.)/(1.2+d2*uLampCol.w);
   q=uLamp2.xyz-p; d2=dot(q,q); L+=uLampCol2.rgb*uLamp2.w*max(dot(n,normalize(q))*.6+.4,0.)/(1.2+d2*uLampCol2.w);
   if(uCaustic>0.){ float c1=sin(p.x*1.155+uTime*.48+sin(p.z*.9326603+uTime*.9)*1.4)+sin(p.z*1.2640002+uTime*.39+sin(p.x*.715-uTime*.35)*1.6); L+=vec3(.55,.95,.9)*uCaustic*pow(max(0.,1.-abs(c1)*.62),3.)*max(n.y,0.)*1.6; }
+  if(uReach.z>0.){ vec2 h=normalize(uReach.xy-p.xz+.001); float k=reached(p); L+=uLampCol.rgb*(k*k*uWave.w+ringed(p)*1.5)*(.62+.38*dot(n,normalize(vec3(h.x,.35,h.y)))); }
   L+=vec3(.75,.85,1.1)*uFlash*(.5+.5*n.y); return L; }
 vec3 haze(vec3 c,vec3 p,float keep){ vec3 v=p-uCam; float d=length(v); v/=d; float f=1.-exp(-pow(d*.00185*uHaze,1.18)); vec3 fc=sky(normalize(vec3(v.x,max(v.y,0.)*.55+.015,v.z)))*vec3(.93,.96,1.04); return mix(c,fc,f*(1.-keep)*.95); }
 `;
@@ -58,13 +61,13 @@ const solidFS = ({ mirror = 0, inst = 0, far = 0 } = {}) => COMMON + `uniform fl
 void main(){ ${mirror && !far ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 n=normalize(vN), e=uCam; ${mirror ? "e.y=2.*uPlane-e.y;" : ""} vec3 v=normalize(e-vP); if(dot(n,v)<0.) n=-n;
   vec3 C=vC${inst ? "*vT.rgb" : ""}; vec3 c=C*${far ? "(uSunCol*max(dot(n,uSun),0.)+(uSky[2]*.5+uSky[1]*.3)*uAmb*(.6+.4*n.y))" : "light(vP,n,vA)"};
   if(vM.y>0.){ vec3 r=reflect(-v,n); c+=sky(r)*vM.y*(.05+.5*pow(1.-max(dot(n,v),0.),4.)); c+=uSunCol*vM.y*.8*pow(max(dot(r,uSun),0.),40.); }
-  c+=C*vM.x${inst ? "*vT.a" : ""}; o=vec4(${far ? "mix(c,sky(normalize(vec3(vP.x-uCam.x,18.,vP.z-uCam.z))),clamp(.50+.12*uHaze,0.,.95))" : "haze(c,vP,vM.z)"},1.); }`;
+  ${inst ? "c+=C*vM.x*vT.a;" : "float own=1.; if(uReach.z>0.) own=mix(min(1.7,mix(uReach.w,1.,reached(vP))+ringed(vP)),1.,min(1.,vM.z*1.6)); c+=C*vM.x*own;"} o=vec4(${far ? "mix(c,sky(normalize(vec3(vP.x-uCam.x,18.,vP.z-uCam.z))),clamp(.50+.12*uHaze,0.,.95))" : "haze(c,vP,vM.z)"},1.); }`;
 
 const waterVS = `in vec3 position; in vec3 dat; uniform vec4 uBoat; uniform float uDrop; out float vF; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${BEND} uniform float uCalm; out vec3 vP; out float vD; flat out float vR;
 float wave(vec2 p){ return sin(p.x*.62+p.y*0.4786020+uTime*1.1)+sin(-p.x*.41+p.y*0.8958448+uTime*1.5)*.8+sin(p.x*1.3+p.y*0.2822525-uTime*1.9)*.55+sin(p.x*.2+p.y*1.7057866+uTime*2.3)*.5; }   // the second numbers repeat every 512 units, so the world can be moved back by that much unseen
 void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; p.y+=wave(p.xz)*.026*uCalm; vF=dat.z*smoothstep(8.,50.,uBoat.y-p.z); p.y-=uDrop*vF; vP=p; vD=-dat.x; vR=dat.y; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const RINGS = 14;
-const waterFS = COMMON + `in vec3 vP; in float vD,vF; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${RINGS}]; uniform vec4 uRingCol[${RINGS}]; uniform vec4 uBoat; uniform vec4 uWake; uniform float uCalm,uGold; uniform vec3 uWater[3];
+const waterFS = COMMON + `in vec3 vP; in float vD,vF; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${RINGS}]; uniform vec4 uRingCol[${RINGS}]; uniform vec4 uBoat; uniform vec4 uWake; uniform float uCalm,uGold,uPlane; uniform vec3 uWater[3];
 void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(70.,190.,dist)));
   float r=vR, tw=.5+.5*sin(uTime*(.8+r)+r*40.); vec3 foam=vec3(0.); float bright=0.;
   // rings where the oars were: how clean the stroke was decides how much they glow
@@ -78,6 +81,7 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cro
   float d=vD, dd=d+(r-.5)*1.1; vec3 a=mix(uWater[0],uWater[1],smoothstep(.1,2.6,dd)); a=mix(a,uWater[2],smoothstep(2.,7.5,dd)); a=mix(a,uSky[2]*vec3(.35,.6,.7),.18); a*=.86+.28*r;
   vec3 L=light(vP,normalize(vec3(n.x*2.,1.,n.z*2.)),1.); vec3 body=a*(L*.36+.08);
   float k=clamp(7./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.42,-abs(n.z)*.34-(r-.5)*.012*uCalm)*k; vec3 rf=texture(tRef,clamp(uv,.002,.998)).rgb;
+  rf=mix(rf,sky(normalize(vec3(-v.x,max(v.y,.02)+.04,-v.z))),smoothstep(2.,4.,abs(vP.y-uPlane)));      // a pool on another level mirrors the sky: the picture in tRef is true for one height only
   float f=1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.), F=.05+.80*pow(f,3.2); vec3 c=mix(body,rf*vec3(.90,.98,.97),F);
   c=mix(c,uSky[0]*vec3(1.05,1.2,1.35)*(.80+.36*r),smoothstep(80.,230.,dist)*.42);
   vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp;
@@ -111,7 +115,7 @@ export function makeRenderer(canvas) {
   const M = () => ({ value: new Matrix4() });
   const U = {
     uSun: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Vector3() }, uGlow: { value: new Vector3() }, uSky: { value: [0, 1, 2, 3].map(() => new Vector3()) }, uCam: { value: new Vector3() }, uAmb: { value: 1 }, uHaze: { value: 1 }, uTime: { value: 0 },
-    mNear: M(), mFar: M(), tNear: { value: null }, tFar: { value: null }, uLamp: { value: new Vector4(0, 0, 0, 0) }, uLampCol: { value: new Vector4(1, .86, .60, .25) }, uLamp2: { value: new Vector4(0, 0, 0, 0) }, uLampCol2: { value: new Vector4(1, .62, .16, 1) }, uCaustic: { value: 0 }, uFlash: { value: 0 }, uRise: { value: .085 }, uPlane: { value: 0 }, uDrop: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uNebula: { value: 0 },
+    mNear: M(), mFar: M(), tNear: { value: null }, tFar: { value: null }, uLamp: { value: new Vector4(0, 0, 0, 0) }, uLampCol: { value: new Vector4(1, .86, .60, .25) }, uLamp2: { value: new Vector4(0, 0, 0, 0) }, uLampCol2: { value: new Vector4(1, .62, .16, 1) }, uCaustic: { value: 0 }, uFlash: { value: 0 }, uReach: { value: new Vector4(0, 0, 0, 1) }, uWave: { value: new Vector4(0, 1, 0, 0) }, uRise: { value: .085 }, uPlane: { value: 0 }, uDrop: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uNebula: { value: 0 },
     uWater: { value: [new Vector3(.40, .70, .52), new Vector3(.075, .50, .47), new Vector3(.018, .255, .33)] }, uWind: { value: new Vector4(.3, 1, 0, 0) },
     tRef: { value: null }, uRes: { value: new Vector2(1, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uRingCol: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uBoat: { value: new Vector4(0, 0, 0, -1) }, uWake: { value: new Vector4(0, .7, .9, .88) }, uCalm: { value: 1 }, uGold: { value: 0 },
   };
@@ -194,7 +198,7 @@ export function makeRenderer(canvas) {
   function render(o) {
     camera.updateMatrixWorld(); U.uCam.value.copy(camera.position);
     gl.info.reset();
-    nearC.copy(o.focus); farC.copy(o.focus).addScaledVector(o.ahead, 78); farC.y = 6;
+    nearC.copy(o.focus); farC.copy(o.focus).addScaledVector(o.ahead, 78); farC.y = 6 + (o.level ?? 0);
     drawShadow(near, U.mNear.value, nearC, 24, 60, 60);
     if (farAt.distanceTo(farC) > 7 || farSun.distanceTo(U.uSun.value) > .02 || ++farAge > 240) { farAge = 0; farAt.copy(farC); farSun.copy(U.uSun.value); drawShadow(far, U.mFar.value, farC, 128, 230, 170); }
     skyPass.u.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();

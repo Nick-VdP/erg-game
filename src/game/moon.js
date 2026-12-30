@@ -75,7 +75,7 @@ export class Moon {
     const { want, pos, vel } = this, t = this.time, bob = Math.sin(t * 1.1) * .13 + Math.sin(t * .63 + 2) * .08, size = this.size;
     this.stern.copy(b.pos).addScaledVector(b.ahead, -3.55); this.stern.y += .42;
     if (typeof this.where === "function") this.where(want, dt);
-    else if (this.where === "beside") { const y = b.yaw ?? 0, l = b.R.camera.aspect < 1 ? 1.55 : 2.9; want.copy(b.pos); want.x -= Math.cos(y) * l; want.z += Math.sin(y) * l; want.y += (b.R.camera.aspect < 1 ? 2.95 : 2.1) + bob; }      // on the left as you see it, clear of the rower
+    else if (this.where === "beside") { const y = b.yaw ?? 0, near = b.homeView?.moon, l = near ? near[0] : b.R.camera.aspect < 1 ? 1.55 : 2.9; want.copy(b.pos); want.x -= Math.cos(y) * l; want.z += Math.sin(y) * l; want.y += (near ? near[1] : b.R.camera.aspect < 1 ? 2.95 : 2.1) + bob; }      // on the left as you see it, clear of the rower
     else if (this.where === "above") want.copy(b.pos).addScaledVector(b.ahead, 5.5).setY(b.pos.y + 6.8 + size + bob);
     else want.copy(b.pos).addScaledVector(b.ahead, -(5.7 + size)).addScaledVector(b.right, Math.sin(t * .37) * .5).setY(b.pos.y + 1.75 + size * .4 + bob);
     if (!this.set) { pos.copy(want); vel.set(0, 0, 0); this.set = true; }

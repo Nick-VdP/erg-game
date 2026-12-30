@@ -1,7 +1,7 @@
 // What the player sees move: the world around the boat, the boat, the moon, crystals, drops, the camera.
 // The world's own moving things live in actors/<id>.js and get this stage to play on.
 import { Matrix4, Mesh, Quaternion, Vector3 } from "../../lib/three.module.min.js";
-import { Builder, clamp, lerp, seed } from "./maths.js";
+import { Builder, clamp, hex, lerp, seed } from "./maths.js";
 import { CHUNK, DROP, UNITS_PER_METRE } from "./course.js";
 import { WORLDS } from "./worlds/index.js";
 import { ACTORS } from "./actors/index.js";
@@ -27,6 +27,9 @@ export class Stage {
     this.sparks = R.instances(this.geo(B => B.ico([0, 0, 0], 1, 0, 0, [1, 1, 1], [1, 0, .3]), 0), 260); this.sparks.userData.noShadow = this.sparks.userData.noMirror = true; R.world.add(this.sparks);
   }
 
+  /** Colours of boat and rower, from looks.js. Without any it is the boat as it was built. */
+  dress(look) { this.boat.dress(look); const c = look.wake; this.wake = c ? hex(c).map(v => .25 + v * 1.1) : null; this.lampCol = look.bowCol ? hex(look.bowCol) : null; }
+
   // ---- for the actors
   get metres() { return this.s / UNITS_PER_METRE; }
   /** World z of a place s along the course. x needs no change. */
@@ -46,13 +49,15 @@ export class Stage {
   burst(p, colour, n, force = 2.4) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.random() * 2 - .6, v = force * (.4 + Math.random()); this.drop(p.x, p.y, p.z, Math.cos(a) * v, e * v, Math.sin(a) * v, .05 + Math.random() * .07, colour, .9, 2.2); } }
   drop(x, y, z, vx, vy, vz, size, colour, life, glow, fall) { if (this.drops.length < 260) this.drops.push({ x, y, z, vx, vy, vz, size, colour, life, age: 0, glow, fall: fall ?? (glow ? 2.2 : 9) }); }
   /** Tell the world's actors that something happened. */
-  event(name, data) { this.actors?.event?.(name, data); }
+  event(name, data) { if (name === "hum") this.sound?.hum(data); this.actors?.event?.(name, data); }
+  /** Her hum: one pure tone, 0 to 1. Everything else that can be heard: stage.sound.play(name, strength), see sound/effects.js. */
+  hum(x) { this.sound?.hum(x); }
 
   // ---- going to a world
   enter(index, metres) {
     for (const a of this.sources) for (const [k, t] of a.live) this.#leave(a, k, t);
     this.actors?.dispose?.();
-    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.R.U.uFlash.value = 0; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
+    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.behind = null; this.R.U.uFlash.value = 0; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
     for (const pair of this.chunks.values()) for (const m of pair) this.remove(m);
     this.chunks.clear(); this.waiting.clear();
     this.index = index; this.w = WORLDS[index]; this.s = metres * UNITS_PER_METRE; this.base = Math.floor(this.s / BACK) * BACK;
@@ -76,15 +81,15 @@ export class Stage {
     if (!this.#wanted(c.index) || this.chunks.has(c.index)) return;
     const pair = [];
     const put = (data, mat, scene) => { if (!data || !data.position.length) return; const m = new Mesh(geometry(data), mat); m.frustumCulled = false; m.position.z = this.z(c.index * CHUNK); m.userData.s = () => m.position.z - CHUNK / 2; scene.add(m); pair.push(m); };
-    put(c.land, this.R.mat.solid, this.R.world); put(c.water, this.w.surface === "ice" ? this.R.mat.ice : this.R.mat.water, this.R.water);
+    put(c.land, this.landMat ?? this.R.mat.solid, this.R.world); put(c.water, this.w.surface === "ice" ? this.R.mat.ice : this.R.mat.water, this.R.water);
     this.chunks.set(c.index, pair);
   }
-  #wanted(i) { return (i + 1) * CHUNK > this.s - BEHIND && i * CHUNK < this.s + AHEAD; }
+  #wanted(i) { return (i + 1) * CHUNK > this.s - (this.behind ?? BEHIND) && i * CHUNK < this.s + AHEAD; }
   #stream() {
     for (const [i, pair] of this.chunks) if (!this.#wanted(i)) { for (const m of pair) this.remove(m); this.chunks.delete(i); }
-    for (let i = Math.floor((this.s - BEHIND) / CHUNK); i * CHUNK < this.s + AHEAD; i++) if (!this.chunks.has(i) && !this.waiting.has(i)) { this.waiting.add(i); this.workers[this.turn++ % this.workers.length].postMessage({ id: this.w.id, index: i }); }
+    for (let i = Math.floor((this.s - (this.behind ?? BEHIND)) / CHUNK); i * CHUNK < this.s + AHEAD; i++) if (!this.chunks.has(i) && !this.waiting.has(i)) { this.waiting.add(i); this.workers[this.turn++ % this.workers.length].postMessage({ id: this.w.id, index: i }); }
   }
-  get loaded() { let n = 0; for (let i = Math.floor((this.s - BEHIND) / CHUNK); i * CHUNK < this.s + 260; i++) if (!this.chunks.has(i)) return n / 7; else n++; return 1; }
+  get loaded() { let n = 0; for (let i = Math.floor((this.s - (this.behind ?? BEHIND)) / CHUNK); i * CHUNK < this.s + 260; i++) if (!this.chunks.has(i)) return n / 7; else n++; return 1; }
   /** Numbers in the world stay small, however far the journey goes: now and then everything steps back together. */
   #rebase() {
     const base = Math.floor(this.s / BACK) * BACK, by = base - this.base;
@@ -130,12 +135,13 @@ export class Stage {
     this.ahead.set(-Math.sin(turn), 0, -Math.cos(turn)); this.right.set(-this.ahead.z, 0, this.ahead.x);
     const bob = w.surface === "ice" ? 0 : Math.sin(this.time * 1.25) * .025 + Math.sin(this.time * 2.1 + 1) * .012, rise = this.boost * .22 + (this.liftBy ?? 0);
     const height = tall ? clamp(o.lift ?? 0, -1, 1) * (w.range ?? 4) : 0; this.alt += (height - this.alt) * Math.min(1, dt * .8);
-    const y0 = w.waterY(this.s), slope = (w.waterY(this.s + 3) - w.waterY(this.s - 3)) / 6; this.pitch += (Math.atan(slope) - this.pitch) * Math.min(1, dt * 6);
+    const y0 = w.waterY(this.s), slope = this.slopeBy ?? (w.waterY(this.s + 3) - w.waterY(this.s - 3)) / 6; this.pitch += (Math.atan(slope) - this.pitch) * Math.min(1, dt * 6);
     this.moved.copy(this.pos); this.pos.set(x, y0 + .02 + bob + rise + this.alt, z); this.moved.subVectors(this.pos, this.moved); if (this.moved.lengthSq() > 25) this.moved.set(0, 0, 0);
     b.position.copy(this.pos); b.rotation.order = "YXZ"; b.rotation.set((this.pulling ? -.012 : .008) + this.boost * .035 + this.pitch + (tall ? clamp((height - this.alt) * .05, -.16, .16) : 0), turn, w.surface === "ice" ? 0 : Math.sin(this.time * .9) * .012);
     this.boat.set(this.u, Math.sin(this.time * .31) * .22);
 
     this.halos.clear();
+    if (this.lampCol && this.boat.lamp(this.lampAt ??= new Vector3())) this.halos.add(this.lampAt.x, this.lampAt.y, this.lampAt.z, 1.5, this.lampCol, .55 + .08 * Math.sin(this.time * 3.1) * Math.sin(this.time * 7.3));
     let m = mood(w, this.s); if (this.tweak) m = this.tweak(m) || m; this.mood = m; this.R.setMood(m);
     this.moon.where = o.menu || (this.still > 3 && !this.moonAt) ? "beside" : this.moonAt || "tow"; this.moon.bright = .75 + Math.min(o.streak || 0, 15) * .03 + this.boost * .3; this.moon.tick(dt, this, m);
     for (const a of this.sources) this.#along(a, dt);
@@ -144,8 +150,9 @@ export class Stage {
     U.uTime.value = this.time; U.uCalm.value += ((o.calm ? .25 : 1) - U.uCalm.value) * Math.min(1, dt); U.uPlane.value = this.w.level(this.s, this.s); U.uDrop.value = DROP;
     U.uBoat.value.set(x, z, this.ahead.x, this.ahead.z);
     const f = clamp(this.speed / 7), glow = o.power === "magnet" ? [1.2, .45, .9] : [1.5, .85, .3], g = this.boost || (o.power ? .6 : 0);
-    U.uWake.value.set(f * (1 + this.boost * 1.2), lerp(.7, glow[0], g), lerp(.9, glow[1], g), lerp(.88, glow[2], g));
-    U.uGold.value += ((this.boost > .3 ? 1 : o.power ? .55 : 0) - U.uGold.value) * Math.min(1, dt * 3);
+    const own = this.wake || [.7, .9, .88];
+    U.uWake.value.set(Math.max(f, this.wakeShown || 0) * (1 + this.boost * 1.2), lerp(own[0], glow[0], g), lerp(own[1], glow[1], g), lerp(own[2], glow[2], g));
+    U.uGold.value += ((this.boost > .3 ? 1 : o.power ? .55 : this.wake ? .5 : 0) - U.uGold.value) * Math.min(1, dt * 3);
     for (const r of this.rings) r.age += dt;
     for (let i = 0; i < this.R.RINGS; i++) { const r = this.rings[i], q = U.uRing.value[i], c = U.uRingCol.value[i]; if (r && r.age < 6) { q.set(r.x, r.z, r.age, r.w); c.set(r.c[0], r.c[1], r.c[2], r.gold); if (w.surface === "none") this.halos.add(r.x, r.y, r.z, .5 + r.age * .9, r.gold ? r.c : [.6, .8, 1], .5 * r.w * Math.exp(-r.age * 1.1)); } else q.w = 0; }
     this.halos.done();
@@ -213,19 +220,19 @@ export class Stage {
 
   // ---- where it is seen from. An actor may set stage.shot = () => ({ dist, high, pitch, fov, side, off }) to change any of it for a while.
   #camera(dt, menu) {
-    const cam = this.R.camera, tall = cam.aspect < 1, w = this.w, shot = { ...(menu ? null : w.view), ...(menu ? null : this.shot?.()) };
-    const side = this.side = menu ? 0 : shot.side ?? .23 + .09 * Math.sin(this.s / 380 + 1.2), want = w.heading(this.s + (menu ? 4 : 13)) + (menu ? .62 + .25 * Math.sin(this.time * .09) : side);
+    const cam = this.R.camera, tall = cam.aspect < 1, w = this.w, near = menu ? this.menuView || this.homeView || {} : {}, shot = { ...(menu ? null : w.view), ...(menu ? null : this.shot?.()) };
+    const side = this.side = menu ? 0 : shot.side ?? .23 + .09 * Math.sin(this.s / 380 + 1.2), want = w.heading(this.s + (menu ? 4 : 13)) + (menu ? (near.yaw ?? .62) + (this.calm || this.menuView ? 0 : .25) * Math.sin(this.time * .09) : side);
     if (this.yaw === null) this.yaw = want;
-    this.yaw += (want - this.yaw) * Math.min(1, dt * .9);
-    const dist = menu ? (tall ? 8.6 : 9.5) : (shot.dist ?? 13) - this.boost * 1.2, high = menu ? (tall ? 2.5 : 2.7) : (shot.high ?? 3.9) - this.boost * .4, off = menu ? (tall ? 0 : 2.4) : shot.off ?? 1.15;
+    this.yaw += (want - this.yaw) * Math.min(1, dt * (menu && this.menuView !== undefined ? 3 : .9));
+    const dist = menu ? near.dist ?? (tall ? 8.6 : 9.5) : (shot.dist ?? 13) - this.boost * 1.2, high = menu ? near.high ?? (tall ? 2.5 : 2.7) : (shot.high ?? 3.9) - this.boost * .4, off = menu ? (tall ? 0 : 2.4) : shot.off ?? 1.15;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = -fz, rz = fx, ground = w.waterY(this.s - 5);
-    const ex = this.pos.x - fx * dist + rx * off, ez = this.pos.z - fz * dist + rz * off, ey = Math.max(ground + high + this.alt * .75 + (this.liftBy ?? 0) * .8, shot.free ? -1e9 : ground + 1.4);
+    const ex = this.pos.x - fx * dist + rx * off, ez = this.pos.z - fz * dist + rz * off, ey = menu && w.sheetY ? Math.max(this.pos.y + high, w.sheetY(ex, this.s - ez + this.pos.z) + 1) : Math.max(ground + high + this.alt * .75 + (this.liftBy ?? 0) * .8, shot.free ? -1e9 : ground + 1.4);
     if (!this.eye) this.eye = new Vector3(ex, ey, ez);
     const k = Math.min(1, dt * 7); this.eye.x += (ex - this.eye.x) * k; this.eye.z += (ez - this.eye.z) * k; this.eye.y += (ey - this.eye.y) * Math.min(1, dt * 1.8);
-    const pitch = (menu && tall ? -.36 : menu ? -.10 : shot.pitch ?? -.135) + (menu ? 0 : clamp(this.pitch * .6, -.3, .3)); this.tilt ??= pitch; this.tilt += (pitch - this.tilt) * Math.min(1, dt * 2);
-    cam.position.copy(this.eye); cam.rotation.set(this.tilt, this.yaw, shot.roll ?? 0);
-    const fov = menu && tall ? 60 : tall ? 66 : (shot.fov ?? 42) + this.boost * 8;
+    const pitch = (menu && tall ? near.pitch ?? -.36 : menu ? -.10 : shot.pitch ?? -.135) + (menu ? 0 : clamp(this.pitch * .6, -.3, .3)); this.tilt ??= pitch; this.tilt += (pitch - this.tilt) * Math.min(1, dt * 2);
+    cam.position.copy(this.eye); cam.rotation.set(this.tilt, this.yaw, this.calm ? 0 : shot.roll ?? 0);
+    const fov = menu && tall ? 60 : tall ? 66 : (shot.fov ?? 42) + (this.calm ? 0 : this.boost * 8);
     if (Math.abs(cam.fov - fov) > .01) { cam.fov += (fov - cam.fov) * (this.fovSet ? Math.min(1, dt * 2.5) : 1); this.fovSet = true; cam.updateProjectionMatrix(); }
   }
-  render() { this.R.render({ focus: this.pos, ahead: this.ahead }); }
+  render() { this.R.render({ focus: this.pos, ahead: this.ahead, level: this.w.waterY(this.s) }); }
 }
