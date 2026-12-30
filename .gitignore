@@ -1,3 +1,5 @@
 node_modules/
 # Art style examples, still being drawn
 art/
+# Real rows: personal, so kept out of this public repository
+recordings/

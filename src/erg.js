@@ -95,7 +95,9 @@ export class Erg extends EventTarget {
     const c = this.current;
     if (!c || c.sent || !c.stroke) return;
     c.sent = true;
-    const { driveLength, driveTime, strokeDistance, peakForce, averageForce } = c.stroke;
+    let { driveLength, driveTime, strokeDistance, peakForce, averageForce } = c.stroke;
+    // The first stroke after standing still comes without its timing and force (seen on a real PM5).
+    if (!driveTime) driveTime = peakForce = averageForce = driveLength = null;
     const power = c.strokePower?.power ?? null;
     if (power !== null) this.state.power = power;
     this.state.strokes++;

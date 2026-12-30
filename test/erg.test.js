@@ -88,3 +88,15 @@ test("a stroke whose power never arrives is still reported", () => {
   erg.feed(CHAR.stroke, Uint8Array.from(encode.stroke({ ...base, elapsed: 6, count: 2 })), 0);
   assert.deepEqual(seen, [null]);
 });
+
+test("the first stroke, which a real PM5 sends without timing or force, says so instead of giving zeros", () => {
+  const erg = new Erg(), seen = [];
+  erg.addEventListener("stroke", e => seen.push(e.detail));
+  const s = { elapsed: 0.7, distance: 1.9, driveLength: 0.85, driveTime: 0, recoveryTime: 0, strokeDistance: 1.91,
+    peakForce: 0, averageForce: 0, work: 0, count: 1, power: 71 };
+  erg.feed(CHAR.stroke, Uint8Array.from(encode.stroke(s)), 0);
+  erg.feed(CHAR.strokePower, Uint8Array.from(encode.strokePower(s)), 0);
+  assert.equal(seen[0].power, 71);
+  assert.equal(seen[0].driveTime, null);
+  assert.equal(seen[0].peakForce, null);
+});
