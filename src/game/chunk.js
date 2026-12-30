@@ -66,11 +66,12 @@ function surface(w, s0) {
   return { position: new Float32Array(P), dat: new Float32Array(D) };
 }
 
-export function buildChunk(id, index) {
+/** bare: only the ground and the surface, without anything on them. */
+export function buildChunk(id, index, bare = false) {
   const w = WORLDS.find(x => x.id === id), s0 = index * CHUNK, B = new Builder();
   seed(index * 7919 + 13);
   const put = (x, s, sink = .08) => [x, (w.land ? w.land(x, s) : 0) - sink, -(s - s0)];      // a place on the ground, in this stretch's own measure
-  const shades = w.scenery({ B, w, index, s0, s1: s0 + CHUNK, len: CHUNK, put }) || [];
+  const shades = bare ? [] : w.scenery({ B, w, index, s0, s1: s0 + CHUNK, len: CHUNK, put }) || [];
   seed(index * 104729 + 7);
   if (w.land) ground(B, w, s0, shades);
   const out = { id, index, land: B.pack() };
@@ -80,7 +81,8 @@ export function buildChunk(id, index) {
 
 if (typeof self !== "undefined" && typeof window === "undefined" && self.postMessage) {
   self.onmessage = e => {
-    const c = buildChunk(e.data.id, e.data.index);
+    // a stretch that goes wrong comes bare, or empty, but it comes: the game waits for every one of them before it opens
+    const { id, index } = e.data; let c; for (const bare of [false, true]) try { c ??= buildChunk(id, index, bare); } catch (e) { console.error(e); } c ??= { id, index };
     self.postMessage(c, [c.land, c.water].filter(Boolean).flatMap(p => Object.values(p).map(a => a.buffer)));
   };
 }

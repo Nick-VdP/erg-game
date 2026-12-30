@@ -3,7 +3,8 @@ import { WORLDS } from "../worlds/index.js";
 import { RECORDS, bests, clock, count, far, goodWeeks, pace, perStroke, real, totals, trend, weeks } from "../records.js";
 import { unpack } from "../log.js";
 import { MEDALS } from "../medals.js";
-import { emblem, wishStar } from "../draw.js";
+import { FINDS, foundIn, thing } from "../finds.js";
+import { emblem, find, wishStar } from "../draw.js";
 import { bars, line, spark } from "./charts.js";
 import { day, h, pic, pick } from "./ui.js";
 
@@ -35,7 +36,11 @@ function rowsOf(game) {
 function medals(game) {
   const { journey: j } = game, won = MEDALS.filter(m => m.id in j.medals).length, name = m => (m.kind === "place" ? (j.reached >= m.world || j.finished ? WORLDS[m.world].name : "?") : m.name);
   const groups = [["calm", "Calm and patient"], ["far", "Far"], ["play", "The game"], ["place", "Places"]];
-  return h("div.stack.wide", h("p.soft", `${won} of ${MEDALS.length}. Touch one to see what it is for.`), groups.map(([kind, title]) => h("section.stack", h("h3", title), h("div.medals", MEDALS.filter(m => m.kind === kind).map(m => { const has = m.id in j.medals, known = m.kind !== "place" || name(m) !== "?"; return h("button", { onclick: () => game.screens.open("medal", m.id) }, pic(emblem(m.picture, m.kind, { won: has, known: known && (has || m.kind !== "place") })), h(`span${has ? "" : ".not"}`, name(m))); })))));
+  return h("div.stack.wide", h("p.soft", `${won} of ${MEDALS.length}. Touch one to see what it is for.`), groups.map(([kind, title]) => h("section.stack", h("h3", title), h("div.medals", MEDALS.filter(m => m.kind === kind).map(m => { const has = m.id in j.medals, known = m.kind !== "place" || name(m) !== "?"; return h("button", { onclick: () => game.screens.open("medal", m.id) }, pic(emblem(m.picture, m.kind, { won: has, known: known && (has || m.kind !== "place") })), h(`span${has ? "" : ".not"}`, name(m))); })))), shelf(j));
+}
+/** Everything that has drifted into the boat, world by world, with room for what has not. */
+function shelf(j) {
+  return WORLDS.map((w, k) => (k > j.reached && !j.finished ? null : h("section.stack", h("h3", `Found on ${w.name}`.replace("on The", "in The").replace("on Lantern", "in Lantern")), h("div.medals", FINDS[w.id].map((_, i) => { const id = `${w.id}:${i}`, t = id in j.found ? thing(id) : null; return h("div", { style: "display:grid;justify-items:center;align-content:start;gap:4px;font-size:15px;line-height:1.2;text-align:center" }, pic(find(t)), t ? h("span", t.name) : null); })))));
 }
 /** arg: "progress", "rows" or "medals". */
 export default function journal(game, arg = "progress", screens) {

@@ -95,6 +95,13 @@ test("gives up when the rower stays away, and closing never reconnects", async (
   assert.deepEqual(r.states, ["connecting", "live"]);
 });
 
+test("in the middle of a row it never gives up, and once the row is over it does", async () => {
+  const pm5 = fakePM5(), states = []; let rowing = true;
+  await connect({ onPacket() {}, onState: s => states.push(s), hopeful: () => rowing, retryDelays: [1, 1, 1] });
+  pm5.refuse = 12; pm5.drop(); await until(() => states.at(-1) === "live" && states.length === 4); assert.equal(pm5.connects, 14);
+  pm5.refuse = 1e9; pm5.drop(); await until(() => pm5.connects > 24); assert.equal(states.at(-1), "reconnecting"); rowing = false; await until(() => states.at(-1) === "lost");
+});
+
 test("a first connection that fails is reported to the caller", async () => {
   const pm5 = fakePM5({ refuse: 1 }), { states, link } = run(pm5);
   await assert.rejects(link, /out of range/);

@@ -35,7 +35,7 @@ export default function boathouse(game, arg, screens) {
   return {
     title: "Boathouse", cls: "clear", extra: h("span.plate", { style: "padding:8px 16px;font-size:20px" }, crystals(j.crystals)), arg,
     shelf: h("div.shelf", h("div.kinds", { role: "tablist" }, TABS.map(([id, name]) => h("button", { role: "tab", "aria-selected": String(id === tab), onclick: () => go(id) }, name))), shelf),
-    main: has === "buy" ? h("button.main", { disabled: j.crystals < at.price, onclick: () => { if (buy(j, tab, at)) { game.sound.power?.(); stage.burst(stage.pos, [1, .8, .4], 60, 4); game.check(); game.save(); go(tab, at.id); } } }, j.crystals < at.price ? "Not yet" : ["Take it for ", crystals(at.price)]) : h("button.main", { onclick: () => screens.back() }, "Done"),
+    main: has === "buy" ? h("button.main", { disabled: j.crystals < at.price, onclick: () => { if (buy(j, tab, at)) { game.sound.start(); game.sound.power(); stage.burst(stage.pos, [1, .8, .4], 60, 4); game.check(); game.save(); go(tab, at.id); } } }, j.crystals < at.price ? "Not yet" : ["Take it for ", crystals(at.price)]) : h("button.main", { onclick: () => screens.back() }, "Done"),
     shown() { stage.dress(wear(j, kind && !hidden(at) ? { [tab]: at.id } : {})); stage.menuView = view; stage.wakeShown = view.wake ? 1 : 0; document.querySelector(".sheet.clear .goods [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); document.querySelector(".sheet.clear .kinds [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); },
     leave() { stage.menuView = null; stage.wakeShown = 0; stage.dress(wear(j)); game.save(); },
   };

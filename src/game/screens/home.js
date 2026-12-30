@@ -1,8 +1,10 @@
 // The home screen: where you are, one big button, and a door to everything else.
 import { WORLDS } from "../worlds/index.js";
+import HOME from "../worlds/home.js";
 import { MARK_EVERY } from "../course.js";
 import { Story } from "../story.js";
 import { chosen, title } from "../plans.js";
+import { nightOf } from "../nights.js";
 import { weeks, far } from "../records.js";
 import { whereabouts } from "../journey.js";
 import { KINDS, state } from "../looks.js";
@@ -18,28 +20,30 @@ export class Home {
   constructor(game, root, chips) { this.game = game; this.root = root; this.chips = chips; this.show(); }
   /** What this place says. */
   words(at) {
-    const { journey: j } = this.game, w = WORLDS[at.world];
-    if (j.finished && !j.visit) return "The way is rowed, from one end to the other. Go back to any place on the map, or set out again.";
+    const { journey: j } = this.game, w = at.home ? HOME : WORLDS[at.world];
+    if (at.home) return Story.before(HOME, at.metres);
+    if (at.ending) return "She is where she belongs. Now there is only the way home.";
+    if (j.finished) return `Back on ${w.name}, the way you remember it. She is still on your rope there.`;
     if (at.visit) return `Back on ${w.name}, for the pleasure of it. Your journey waits where you left it.`;
     return Story.before(w, at.metres);
   }
   show() {
-    const { game, root } = this, { journey: j, rower } = game, at = whereabouts(j), w = WORLDS[at.world], i = Math.floor(at.metres / MARK_EVERY) + 1, end = Math.min(i * MARK_EVERY, w.metres), first = !j.rows.length, plan = chosen(j.plan);
+    const { game, root } = this, { journey: j, rower } = game, at = whereabouts(j), w = at.home ? HOME : WORLDS[at.world], i = Math.floor(at.metres / MARK_EVERY) + 1, end = Math.min(i * MARK_EVERY, w.metres), first = !j.rows.length, plan = chosen(j.plan), night = nightOf(Date.now());
     const open = name => () => game.screens.open(name);
     root.replaceChildren(
       h("p#where", w.name), h("h1#title", this.words(at)),
       h("div#next", h("span", h("b", w.markName(i)), h("span", `${far(end - at.metres)} ahead`)), bar(1 - (end - at.metres) / MARK_EVERY)),
-      h("p#message", { role: "status" }, game.note || rower.message || (first && !rower.ready ? "Pull the handle once to wake the rower." : "")),
-      h("button.main#connect", { hidden: rower.ready, disabled: rower.busy, onclick: () => rower.connect() }, rower.busy ? "Connecting…" : first ? "Connect to the rower" : "Connect"),
+      h("p#message", { role: "status" }, game.note || rower.message || (first ? (rower.ready ? "" : "Pull the handle once to wake the rower.") : `${night.name}. ${night.says}`)),
+      h("button.main#connect", { hidden: rower.ready, disabled: rower.busy, onclick: () => { game.note = ""; rower.connect(); } }, rower.busy ? "Connecting…" : first ? "Connect to the rower" : "Connect"),
       h("button.main#go", { hidden: !rower.ready, onclick: () => game.start() }, "Start"),
       h("button#tonight", { hidden: first && !rower.ready, onclick: open("tonight"), "aria-label": `Tonight's row: ${title(plan)}` }, h("span", title(plan)), h("span.gems", wishes(game.wishes()))),
-      h("button.quiet#simulate", { hidden: rower.ready || !first, onclick: () => { rower.simulate(); } }, "Watch it row by itself"),
+      h("button.quiet#simulate", { hidden: rower.ready || !first, disabled: rower.busy, onclick: () => { rower.simulate(); } }, "Watch it row by itself"),
       h("nav#doors", DOORS.map(([to, picture, name]) => h(`button${this.fresh(to) ? ".new" : ""}`, { onclick: open(to), "aria-label": this.fresh(to) ? `${name}, something new` : null }, sign(picture), name))),
     );
     this.frame();
     const week = weeks(j.rows, Date.now(), 1)[0];
     this.chips.replaceChildren(
-      j.visit ? h("button", { onclick: () => game.leaveVisit(), "aria-label": "Back to the journey" }, sign("back"), "Journey") : null, h("span", { style: "flex:1" }),
+      j.visit && !j.visit.home ? h("button", { onclick: () => game.leaveVisit(), "aria-label": j.finished ? "Back home" : "Back to the journey" }, sign("back"), j.finished ? "Home" : "Journey") : null, h("span", { style: "flex:1" }),
       first ? null : h("button", { onclick: open("journal"), "aria-label": `${week.days} of ${j.weekly} rows this week` }, Array.from({ length: j.weekly }, (_, k) => pic(wishStar(k < week.days)))),
       first ? null : h("button", { onclick: open("boathouse"), "aria-label": `${j.crystals} crystals` }, crystals(j.crystals)),
     );

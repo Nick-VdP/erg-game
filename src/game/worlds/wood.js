@@ -107,7 +107,7 @@ function block(j) {
   if (kind === "hall" || kind === "birch" || kind === "shore") { const side = q(19, 1) < .5 ? 1 : -1; if (q(19, 2) < .7) add("deadfall", s0 + q(19, 3) * BLOCK, centre(s0 + q(19, 3) * BLOCK) + side * (13 + q(19, 4) * 9), 4.6, 19, { side, b: 1.4 }); }
   if (kind === "roots") for (let i = 5; i < 10; i++) { const side = i % 2 ? 1 : -1, s = s0 + (i - 5) * 9 + q(i, 2) * 5, r = lerp(1.3, 3.2, q(i, 3)); add("giant", s, centre(s) + side * (8.4 + r + q(i, 4) * 5), r, i, { near: true, side, rooty: true }); }
   if (kind === "village") for (let i = 10; i < 14; i++) {
-    const side = i % 2 ? 1 : -1, s = s0 + (i < 12 ? 11 : 33) + (q(i, 2) - .5) * 6; if (q(i, 1) < .16) continue; add("house", s, centre(s) + side * (12.6 + q(i, 4) * 3.5), 4.6, i, { side, seed: q(i, 5), gap: 7.4, eye: 4 });
+    const side = i % 2 ? 1 : -1, s = s0 + (i < 12 ? 11 : 33) + (q(i, 2) - .5) * 6; if (q(i, 1) < .16) continue; add("house", s, centre(s) + side * (12.6 + q(i, 4) * 3.5), 4.6, i, { side, seed: q(i, 5), gap: 7.4, eye: 5.6 });
     if (q(i, 6) < .6) add("house", s + 6, centre(s) + side * (25 + q(i, 7) * 8), 4.6, i + 5, { side, seed: q(i, 8) });
   }
   if (kind === "caps") for (let i = 20; i < 34; i++) { if (q(i, 9) < .22) continue;
@@ -205,23 +205,23 @@ function scenery({ B, s0, s1, len }) {
 // What the wood asks for, once each, in rowed metres. Mostly rhythm and patience.
 const ASKS = [
   { m: WAKE, kind: "wake", type: "even", n: 6, call: "6 even strokes", done: "There she is", say: "I can't see a thing. Row evenly. She will hear it." },
-  { m: 930, kind: "moths", type: "soft", n: 4, call: "4 slow recoveries", done: "Let them go", say: "Moths. Leave them be this time. Come forward slowly." },
+  { m: 930, kind: "moths", type: "soft", n: 4, call: "4 long glides", done: "Let them go", say: "Moths. Leave them be this time. Come forward slowly." },
   { m: 1190, kind: "roots", type: "even", n: 6, call: "6 even strokes", done: "Lit to the end" },
   { m: 2316, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "They heard you", say: "There's a bell down there. Row in time. Let it ring." },
-  { m: 3340, kind: "flies", type: "soft", n: 5, call: "5 slow recoveries", done: "They remember her", say: "Fireflies. They follow anyone who is patient." },
-  { m: 4320, kind: "caps", type: "hold", n: 5, call: "5 pulls the same", done: "Breathe in" },
-  { m: 5300, kind: "lift", type: "hold", n: 6, call: "6 pulls the same", done: "Under you go", say: "The way is shut. Keep rowing the same. Trust me on this." },
+  { m: 3340, kind: "flies", type: "soft", n: 5, call: "5 long glides", done: "They remember her", say: "Fireflies. They follow anyone who is patient." },
+  { m: 4320, kind: "caps", type: "hold", n: 5, call: "5 equal pulls", done: "Breathe in" },
+  { m: 5300, kind: "lift", type: "hold", n: 6, call: "6 equal pulls", done: "Under you go", say: "The way is shut. Keep rowing the same. Trust me on this." },
   { m: 5870, kind: "drink", type: "rest", n: 5, call: "Rest for 5", done: "Thank you", say: "It wants to drink. Stop pulling. Let it." },
   { m: 6926, kind: "hollow", type: "even", n: 8, call: "8 even strokes", done: "All of it", say: "Into the tree. Quietly. Evenly." },
-  { m: 7480, kind: "bloom", type: "soft", n: 5, call: "5 slow recoveries", done: "In flower" },
+  { m: 7480, kind: "bloom", type: "soft", n: 5, call: "5 long glides", done: "In flower" },
   { m: 8096, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "Rung clean" },
   { m: 8630, kind: "vines", type: "strong", n: 4, call: "4 strong pulls", done: "Through" },
-  { m: 9300, kind: "caps", type: "hold", n: 6, call: "6 pulls the same", done: "Breathe in" },
-  { m: 9960, kind: "dark", type: "soft", n: 6, call: "6 slow recoveries", done: "She's back", say: "She's worn out. Let her sleep. Follow the moths, and go gently." },
-  { m: 10240, kind: "walk", type: "hold", n: 6, call: "6 pulls the same", done: "In step", say: "Our friend again. Keep in step with it." },
+  { m: 9300, kind: "caps", type: "hold", n: 6, call: "6 equal pulls", done: "Breathe in" },
+  { m: 9960, kind: "dark", type: "soft", n: 6, call: "6 long glides", done: "She's back", say: "She's worn out. Let her sleep. Follow the moths, and go gently." },
+  { m: 10240, kind: "walk", type: "hold", n: 6, call: "6 equal pulls", done: "In step", say: "Our friend again. Keep in step with it." },
   { m: 11180, kind: "nave", type: "even", n: 8, call: "8 even strokes", done: "Every last one" },
   { m: 12340, kind: "lotus", type: "even", n: 10, call: "10 even strokes", done: "All in flower" },
-  { m: 12990, kind: "bell", type: "soft", n: 6, call: "6 slow recoveries", done: "Good night, all" },
+  { m: 12990, kind: "bell", type: "soft", n: 6, call: "6 long glides", done: "Good night, all" },
   { m: 13560, kind: "spores", type: "strong", n: 5, call: "5 strong pulls", done: "What a mess", say: "Shake those caps. Go on. Nobody is looking." },
   { m: 14894, kind: "lanterns", type: "even", n: 10, call: "10 even strokes", done: "Good evening", say: "Lamps, a long way off. They are keeping time with you." },
 ].map((c, i) => ({ s: c.m * U, id: i, ...c }));

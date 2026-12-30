@@ -1,6 +1,8 @@
 // The journey that is kept on this phone: where you are, every row, what you own. Losing it would be the worst
 // thing this game could do, so there is always a second copy, and nothing that cannot be read is thrown away.
 import { thin } from "./log.js";
+import { find } from "./finds.js";
+import { START } from "./worlds/home.js";
 
 export const KEY = "erg-journey", COPY = "erg-journey-copy", BROKEN = "erg-journey-broken", NOW = "erg-row";
 export const VERSION = 3;
@@ -9,7 +11,7 @@ const FINE = 40, FAIR = 240;        // the newest rows keep every slice, the nex
 
 export const FRESH = () => ({
   version: VERSION, world: 0, metres: 0, reached: 0, finished: false, laps: 0, visit: null,
-  total: 0, crystals: 0, earned: 0, score: 0, rows: [], medals: {}, granted: 0,
+  total: 0, crystals: 0, earned: 0, score: 0, rows: [], medals: {}, granted: 0, stars: {}, stretch: null, found: {},
   owned: [], look: {}, plan: { kind: "free", size: 1 }, echo: "off", weekly: 3, seen: {},
   settings: { words: true, size: 1, sharp: "auto", still: false },
 });
@@ -30,8 +32,9 @@ export function migrate(raw, worlds) {
   j.total = Math.max(num(raw.total), raw.total ? 0 : Math.max(rowed, j.metres));
   j.crystals = Math.floor(num(raw.crystals)); j.score = num(raw.score); j.earned = Math.max(num(raw.earned), j.crystals);
   j.reached = Math.floor(Math.max(num(raw.reached, 0, 0, last), j.world)); j.finished = !!raw.finished; j.laps = Math.floor(num(raw.laps));
-  j.visit = raw.visit && typeof raw.visit === "object" && num(raw.visit.world, -1) >= 0 && raw.visit.world <= j.reached ? { world: Math.floor(raw.visit.world), metres: num(raw.visit.metres, 0, 0, worlds[Math.floor(raw.visit.world)]) } : null;
-  for (const k of ["medals", "look", "seen", "plan"]) j[k] = { ...FRESH()[k], ...object(raw[k]) };
+  j.visit = raw.visit && typeof raw.visit === "object" && num(raw.visit.world, -1) >= 0 && raw.visit.world <= j.reached ? { world: Math.floor(raw.visit.world), metres: num(raw.visit.metres, 0, 0, worlds[Math.floor(raw.visit.world)]), ...(raw.visit.home ? { home: true } : {}) } : null;
+  j.stretch = raw.stretch && typeof raw.stretch === "object" ? raw.stretch : null;
+  for (const k of ["medals", "look", "seen", "plan", "stars", "found"]) j[k] = { ...FRESH()[k], ...object(raw[k]) };
   j.settings = { ...FRESH().settings, ...object(raw.settings) };
   j.owned = Array.isArray(raw.owned) ? raw.owned.filter(x => typeof x === "string") : []; j.granted = num(raw.granted); j.weekly = Math.round(num(raw.weekly, 3, 1, 7));
   if (!["off", "last", "best"].includes(j.echo)) j.echo = "off";
@@ -70,6 +73,8 @@ export class Keeper {
     }
     return false;
   }
+  /** The journey as another tab has left it since this one last read or wrote it. Null if there is nothing newer. */
+  newer() { const text = this.#read(KEY), j = text && text !== this.text ? this.#parse(text) : null; if (j) this.text = text; return j; }
   /** Everything as one text, to be kept somewhere else. */
   backup(j) { return JSON.stringify({ game: "Let It Run", saved: new Date().toISOString(), journey: j }); }
   /** Reads such a text. Throws a sentence for the player if it is not one. */
@@ -82,20 +87,30 @@ export class Keeper {
   // the row that is going on, written every few seconds in case the page closes
   keepRow(r) { try { this.storage.setItem(NOW, JSON.stringify(r)); } catch { /* the row itself goes on */ } }
   dropRow() { try { this.storage.removeItem(NOW); } catch { /* nothing kept */ } }
-  lostRow() { try { return JSON.parse(this.#read(NOW)); } catch { return null; } }
+  /** The row that was cut short. Null if there is none, if it can't be counted, or if it was already: rows are those that were. */
+  lostRow(rows = []) {
+    let r; try { r = JSON.parse(this.#read(NOW)); } catch { return null; }
+    const whole = r && Array.isArray(r.to) && this.worlds[r.to[0]] > 0 && [r.at, r.metres, r.seconds, r.strokes, r.clean, r.best, r.score, r.crystals, r.to[1]].every(Number.isFinite), last = rows.at(-1);
+    return whole && !(last && r.at <= last.at && r.at > last.at - last.seconds * 1000 - 60000) ? r : null;
+  }
 }
 
 /** Adds a finished row to the journey, and moves the journey on unless it was only a visit to a place rowed before. worlds: the length of each, in metres. */
 export function settle(j, r, worlds = []) {
-  let { over, to, ...kept } = r; const gained = r.crystals + (r.bonus || 0);
-  j.rows.push({ ...kept, to }); j.total += r.metres; j.crystals += gained; j.earned += gained; j.score += r.score; j.granted += r.granted || 0;
+  let { over, to, stretch, finds, ...kept } = r; const gained = r.crystals + (r.bonus || 0), found = find(j, r, finds || 1);
+  for (const [k, i, n] of r.stars ?? []) j.stars[`${k}:${i}`] = Math.max(n, j.stars[`${k}:${i}`] ?? 0);
+  j.stretch = stretch ?? null; j.rows.push({ ...kept, to, ...(found.length ? { found } : {}) }); j.total += r.metres; j.crystals += gained; j.earned += gained; j.score += r.score; j.granted += r.granted || 0;
   // stopped just as the next world was coming into view: that is where the next row begins
   if (to[1] >= worlds[to[0]]) to = r.visit ? [to[0], 0] : to[0] < worlds.length - 1 ? [to[0] + 1, 0] : to;
-  if (r.visit) j.visit = { world: to[0], metres: Math.floor(to[1]) };
-  else { [j.world, j.metres] = to; j.reached = Math.max(j.reached, j.world); if (over) { j.finished = true; j.laps++; } }
+  if (r.visit) j.visit = { world: to[0], metres: Math.floor(to[1]), ...(r.home ? { home: true } : {}) };
+  else { [j.world, j.metres] = to; j.reached = Math.max(j.reached, j.world); if (over) { j.finished = true; j.laps++; j.ending = null; } }
   return j;
 }
-/** Where the next row begins: a place being visited, or where the journey is. Once it is finished every row is a visit. */
-export const whereabouts = j => (j.visit ? { ...j.visit, visit: true } : j.finished ? { world: 0, metres: 0, visit: true } : { world: j.world, metres: j.metres, visit: false });
+/**
+ * Where the next row begins: a place being visited, or where the journey is. home: on your own river after the story, with her in the sky
+ * (worlds/home.js); once the story is finished that is where every row is, unless a place on the map was chosen. j.ending tells how far a row
+ * came that was ended in the middle of the ending: "tide", she is in her place; "home", you are on your way home.
+ */
+export const whereabouts = j => (j.visit ? { ...j.visit, visit: true } : j.finished ? { world: 0, metres: 0, visit: true, home: true } : j.ending === "home" ? { world: 0, metres: START, visit: false, home: true } : { world: j.world, metres: j.metres, visit: false, ...(j.ending ? { ending: j.ending } : {}) });
 /** The journey from its beginning again. Everything that was earned stays. */
-export function anew(j) { j.world = 0; j.metres = 0; j.finished = false; j.visit = null; return j; }
+export function anew(j) { j.world = 0; j.metres = 0; j.finished = false; j.visit = null; j.ending = null; return j; }

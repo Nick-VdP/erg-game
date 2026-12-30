@@ -6,7 +6,8 @@
 //   1. The end of a world. The story does not wait: it always starts, and the plan stands still in its part.
 //   2. The plan. A challenge that asks for the opposite of what the plan asks now is left out (allows()).
 //   3. Any other challenge of the world. While one runs the plan changes nothing and calls nothing.
-//   4. The plan's own small tasks, only where the world has nothing coming up.
+//   4. The plan's own small tasks, only where the world has nothing coming up. In a row without a training plan there
+//      are some too (SPARE), after a long time in which nothing was asked. None of them wants strong pulls.
 const MIN = 60;
 export const PLANS = [
   { kind: "free", name: "Free row", says: "As far as you like, as easy as you like.", sizes: [] },
@@ -26,7 +27,7 @@ export function chosen({ kind, size } = {}) { const p = PLANS.find(q => q.kind =
 export const title = p => (!p.value ? p.name : p.kind === "time" ? `${p.value} minutes` : p.kind === "distance" ? `${p.value} km` : p.kind === "waves" ? `${p.value} waves` : `${p.name}, ${p.value} min`);
 
 /** Can a plan of this kind take in a challenge of this type at all? For the wishes, which must be possible. */
-export const suits = (kind, type) => kind !== "waves" && !(kind === "easy" && type === "strong");
+export const suits = (kind, type) => kind !== "waves" && !(["easy", "steady"].includes(kind) && type === "strong");
 
 /** The parts of a plan in order: { part, seconds } or { part, metres }. */
 export function parts({ kind, value }) {
@@ -42,7 +43,8 @@ export function expected(p) { const all = parts(p); return !all.length ? null : 
 
 const WORDS = { warm: "Easy start", easy: "Long and slow", steady: "Steady", hard: "Strong", recover: "Easy", cool: "Ease off" };
 const CALLS = { warm: "Easy to begin", easy: "Long, slow strokes", steady: "Steady now", hard: "Strong, one minute", recover: "Easy now", cool: "Ease off, it pays" };
-const TASKS = { easy: { every: 240, type: "soft", n: 6, call: "6 long glides", done: "Lovely", points: 100 }, steady: { every: 300, type: "hold", n: 8, call: "8 equal pulls", done: "Like a clock", points: 120 } };
+const TASKS = { easy: { every: 240, type: "soft", n: 6, call: "6 long glides", done: "Lovely" }, steady: { every: 300, type: "hold", n: 8, call: "8 equal pulls", done: "Like a clock" } };
+export const SPARE = { after: 120, tasks: [TASKS.easy, { type: "hold", n: 6, call: "6 equal pulls", done: "Like a clock" }, { type: "even", n: 8, call: "8 even strokes", done: "In time" }] };      // after so many seconds without a challenge
 
 /**
  * Events, data in detail:
@@ -55,13 +57,13 @@ export class Plan extends EventTarget {
   #emit(type, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   get now() { return this.done ? null : this.parts[this.i]; }
   get part() { return this.now?.part ?? "free"; }
-  /** Is this a part in which the player should not be asked to pull harder? */
-  get gentle() { return ["warm", "easy", "recover", "cool"].includes(this.part); }
+  /** Is this a part in which the player should not be asked to pull harder? So is whatever is rowed on after a cool-down. */
+  get gentle() { return (this.done && this.parts.length > 1) || ["warm", "easy", "steady", "recover", "cool"].includes(this.part); }
   get left() { const p = this.now; return !p ? 0 : p.metres ? Math.max(0, p.metres - this.metres) : Math.max(0, p.seconds - this.t); }
 
   /** May the world start this challenge now? ending: it is the one that carries the story into the next world. */
   allows(c, ending = false) {
-    if (ending || this.done || this.part === "goal") return true;
+    if (ending || this.part === "goal" || (this.done && !this.gentle)) return true;
     if (this.told) return false;                     // the strong minute has been announced
     if (this.part === "hard") return !["soft", "rest"].includes(c.type) && this.left > CLEAR;       // even or equal pulls can be strong ones too
     return !(this.gentle && c.type === "strong");

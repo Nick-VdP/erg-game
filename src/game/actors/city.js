@@ -25,10 +25,12 @@ void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 n=normalize(vN
 const peopleVS = mirror => R => `in vec3 position; in vec3 nrm; in vec4 col,mat; in vec4 place,dress; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform vec4 uBoat,uLamp; uniform vec2 uCheer; ${R.BEND}
 out vec3 vP; out vec3 vN; out vec3 vC; float hash(float a){ return fract(sin(a*91.7)*437.58); }
 void main(){ float ph=dress.w*6.283, near=length((modelMatrix*vec4(place.xyz,1.)).xz-uBoat.xy), joy=clamp(uCheer.x*smoothstep(78.,18.,near)*(.6+.8*hash(dress.w))+uCheer.y*step(.86,hash(dress.w+3.))*smoothstep(60.,20.,near),0.,1.); float beat=uTime*(5.+2.5*hash(dress.w+1.))+ph;
-  vec3 p=position, n=nrm; if(mat.w>.5){ float s=sign(p.x), a=s*joy*(2.55+.42*sin(beat*1.6)); vec2 o=vec2(s*.31,1.6)*place.w; vec2 q=p.xy-o; p.xy=o+vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); n.xy=vec2(n.x*cos(a)-n.y*sin(a),n.x*sin(a)+n.y*cos(a)); }
+  vec3 p=position, n=nrm; vec4 own=vec4(hash(dress.w+7.),hash(dress.w+8.),hash(dress.w+9.),hash(dress.w+11.)); float top=2.12;      // no two alike: tall or short, slight or stout, and what they wear on their heads
+  bool arm=mat.w>.5, crown=col.r<.42&&position.y>1.35; if(crown&&position.y>top) p.y=top+(position.y-top)*mix(.25,2.1,own.x*own.x); if(crown) p.xz*=mix(.86,1.45,own.y*own.y);
+  if(!arm&&position.y<1.7) p.xz*=mix(.86,1.32,own.z*own.z); p.y*=mix(.88,1.13,own.w); if(mat.w>.5){ float s=sign(p.x), a=s*joy*(2.55+.42*sin(beat*1.6)); vec2 o=vec2(s*.31,1.6)*place.w; vec2 q=p.xy-o; p.xy=o+vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); n.xy=vec2(n.x*cos(a)-n.y*sin(a),n.x*sin(a)+n.y*cos(a)); }
   p.x+=p.y*.05*sin(uTime*1.3+ph); p.y+=joy*abs(sin(beat))*.62;
   vec3 at=(modelMatrix*vec4(place.xyz,1.)).xyz; vec2 f=normalize(uLamp.xz-at.xz); f=normalize(f+.5*vec2(sin(ph),cos(ph)));      // the front of a person is -z
-  mat2 m=mat2(-f.y,f.x,-f.x,-f.y); p.xz=m*p.xz; n.xz=m*n.xz; p+=at; vP=p; vN=n; float skin=hash(dress.w+5.); vC=col.rgb*col.rgb; if(mat.y>.5) vC*=dress.rgb; else if(col.r>.9) vC*=mix(vec3(.78,.52,.36),vec3(.20,.10,.065),skin*skin);
+  mat2 m=mat2(-f.y,f.x,-f.x,-f.y); p.xz=m*p.xz; n.xz=m*n.xz; p+=at; vP=p; vN=n; float skin=hash(dress.w+5.); vC=col.rgb*col.rgb; if(crown) vC=own.x>.45?mix(vC*3.,dress.brg*.55,step(.5,own.y)):mix(vec3(.02,.012,.012),mix(vec3(.30,.10,.03),vec3(.55,.50,.46),step(.6,own.z)),own.w*own.w); else if(mat.y>.5) vC*=position.y<1.12&&own.y>.4?dress.gbr*.55+.12:dress.rgb; else if(col.r>.9) vC*=mix(vec3(.78,.52,.36),vec3(.20,.10,.065),skin*skin);
   vec3 q=p; ${mirror ? "q.y=2.*uPlane-q.y;" : ""} q.y+=bend(q.xz); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
 const peopleFS = mirror => R => R.COMMON + CITY + `uniform float uPlane; in vec3 vP; in vec3 vN; in vec3 vC; out vec4 o; void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 n=normalize(cross(dFdx(vP),dFdy(vP))), v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; vec3 L=light(vP,n,1.)+blast(vP,n); L+=vec3(1.,.60,.30)*(.55+.45*n.y+.25*n.x)*warmth(vP)*.62; o=vec4(haze(vC*L,vP,.1),1.); }`;
 
@@ -117,7 +119,9 @@ export default function (stage) {
   const flashes = [], FIRE = [...T.C.glass, ...T.C.paper, T.C.moon].map(c => c.map(v => v * 1.6));
   /** One rocket. where: ahead, to the side, up. shape: 0 ball, 1 ring, 2 willow, 3 a crescent moon. after: seconds until it goes up. */
   function rocket(ahead, across, high, shape = 0, after = 0, colour = FIRE[Math.floor(Math.random() * FIRE.length)], power = 1) {
-    const s = stage.s + ahead, x = city.centre(s) + across, z = stage.z(s), t0 = stage.time + after, t = t0 + .95, rise = high / .95, n = [130, 90, 110, 150][shape], c2 = FIRE[Math.floor(Math.random() * FIRE.length)];
+    // inside the picture, and clear of the display in its corners: between a little left and well right of where the view points, and no higher than its upper edge
+    const s = stage.s + ahead, z = stage.z(s), cam = R.camera, fx = -Math.sin(stage.yaw ?? 0), fz = -Math.cos(stage.yaw ?? 0), x0 = city.centre(s) + across, deep = Math.max(40, (x0 - cam.position.x) * fx + (z - cam.position.z) * fz), at = (-(x0 - cam.position.x) * fz + (z - cam.position.z) * fx) / deep, x = x0 - (clamp(at, -.24, .44) - at) * deep * fz; high = Math.min(high, .25 * deep + 5 - 11 * power);
+    const t0 = stage.time + after, t = t0 + .95, rise = high / .95, n = [130, 90, 110, 150][shape], c2 = FIRE[Math.floor(Math.random() * FIRE.length)];
     for (let i = 0; i < 9; i++) one(sparks, x, 1, z, t0 + i * .02, 0, rise * 1.02, 0, .95 - i * .02, [1.4, .8, .35], .32 - i * .02, .04, 2);
     for (let i = 0; i < n; i++) {
       const e = Math.acos(1 - 2 * (i + .5) / n), g = i * 2.39996, r = .9 + .2 * Math.random(); let v = [Math.sin(e) * Math.cos(g), Math.cos(e), Math.sin(e) * Math.sin(g)], w = 40 * power, life = 1.8 + Math.random() * .7, drag = 1.6, fall = 3, c = i % 3 ? colour : c2, size = .85;
@@ -149,10 +153,11 @@ export default function (stage) {
   // ---- she: every loud pull makes her dimmer, smaller and lower; the quiet water brings her back, each time a little less
   let faded = lerp(.05, .4, START / END);
   const loss = () => lerp(.02, .34, stage.s / END);
+  const sunk = out => { const t = stage.time, k = faded - .3; out.copy(stage.pos).addScaledVector(stage.ahead, -(5.7 + stage.moon.size + .6 * k)).addScaledVector(stage.right, Math.sin(t * .37) * .5).setY(stage.pos.y + 1.75 + stage.moon.size * .4 - .7 * k + Math.sin(t * 1.1) * .13); }; sunk.clear = true;
   function she(dt) {
     faded = clamp(faded - dt * .004 * (faded > loss() + .15 ? 1 : 0)); if (gone) return;
     stage.moon.dim = .93 * faded; U.uMoon.value.z *= 1 - .78 * faded; U.uMoonCol.value.set(lerp(1.35, .62, faded), lerp(1.16, .66, faded), lerp(.84, .78, faded)); stage.moon.present = 1 - .42 * faded; const calm = (stage.kinds?.back ?? 0) + (stage.kinds?.garden ?? 0); stage.sound?.hum?.(.5 * calm * (1 - faded));
-    stage.moonAt = faded > .3 && stage.still < 3 ? (out => { const t = stage.time, k = faded - .3; out.copy(stage.pos).addScaledVector(stage.ahead, -(5.7 + stage.moon.size + .6 * k)).addScaledVector(stage.right, Math.sin(t * .37) * .5).setY(stage.pos.y + 1.75 + stage.moon.size * .4 - .7 * k + Math.sin(t * 1.1) * .13); }) : null;
+    stage.moonAt = faded > .3 && stage.still < 3 ? sunk : null;
   }
 
   // ---- the towers of the quarters. Seen from a kilometre away, drawn nearer and smaller; the crown wakes when you arrive
@@ -269,7 +274,7 @@ export default function (stage) {
   // A sentence that is never finished: it begins on the pull before the last one, and the rope takes the voice with it.
   let warned = gone > 0; const warn = () => { if (!warned) { warned = true; stage.voice?.say?.("Listen to me. That rope is older than you think, and I", true); } };
   const still = t => smooth(1.2, 6, t);
-  stage.tweak = m => { if (!gone) return m; const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
+  stage.tweak = m => { if (!gone) return m; const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.hero = lerp(m.hero, .30, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
   // The camera stays with her for a while; the boat glides on without her.
   stage.shot = () => { if (!gone) return wish?.kind === "last" ? { pitch: -.085, fov: 49 } : fires ? { pitch: -.045, fov: 50 } : null; const t = stage.time - gone, back = smooth(10, 14, t); return t > 15 ? null : { dist: lerp(13 + (stage.s - left) + 9 * smooth(0, 3, t), 13, back), high: lerp(3.9 + 4 * smooth(.2, 3.5, t), 3.9, back), pitch: lerp(-.105 - .15 * smooth(.3, 2.6, t) - .07 * smooth(5, 9, t), -.105, back), side: .16, fov: 48 }; };
   let fires = 0;

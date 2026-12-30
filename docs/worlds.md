@@ -36,7 +36,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 | `marks`, `markWord` | Names of the landmarks, one per 1000 metres. Draw them in the actors |
 | `boost` | `{ name, call }` for the big boost; `boosts: false` switches it off |
 | `beats` | `[{ at, say, do }]`: a spoken line and/or a named event for the actors, at a rowed metre |
-| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`) |
+| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`). `points` if it is worth more than 500. Always the same words for the same thing: "5 strong pulls", "6 even strokes", "5 long glides", "6 equal pulls". At least 400 m between two strong ones, unless the world is about them. What `say` holds is told 22 m before the call, except for a rest |
 | `before` | `[[from metre, text], ...]`: what the portrait menu says before a row |
 | `after` | `{ crossing: "mist" / "white" / "dark" / "storm", say }`: how it fades into the next world |
 
@@ -57,7 +57,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 
 - `stage.landMat`: a material of your own for the ground and the standing things of this world; set it while the actors are made. `stage.behind`: how many units of the course stay in place behind the boat (normally 46), for a camera that lingers. Both are put back when the world is left.
 
-`event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak }`, `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
+`event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak, run }` (run: clean ones without a slip between them; streak forgives a little), `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
 
 ## Sound
 
@@ -67,6 +67,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - `stage.sound.near(name, strength)`: something that goes on while the boat is near it, such as `waterfall`. Call it as often as you like, and with 0 at the end.
 - `stage.hum(strength)`: one pure tone that stays until you change it.
 - `stage.sound.quiet()`: the music lets go. Called at every stroke it stays away.
+- `stage.quiet = true`: no calls that count, praise or bring news, for places where nothing should be. They are held back by themselves in the last 150 m of a world, on the way to the next, and for a few seconds after a challenge (`still` in `row.js`). `stage.play.boosts`: whether clean strokes fill the boost here.
 - `stage.sound.energy` and `.beat`: how full the music is and where its beat falls, 0 to 1, for things that glow.
 
 What a world sounds like (key, chords, instruments, layers) is its entry in `src/game/sound/scores.js`.

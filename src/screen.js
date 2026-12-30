@@ -1,13 +1,17 @@
 // Keeps the phone right for rowing: full screen, landscape, and never going dark mid-row.
 // Menus are in portrait; the rowing screen turns the page sideways for the phone's mount.
-let lock = null, wanted = false;
+let lock = null, asking = false, wanted = false;
 
-async function takeLock() {
-  if (!wanted || lock || document.visibilityState !== "visible") return;
+/** Keeps the screen on. Does nothing if it is kept on already, or if nobody is rowing. */
+export async function takeLock() {
+  if (!wanted || lock || asking || document.visibilityState !== "visible") return;
+  asking = true;                    // two taps in a row must not get two locks: one would never be given back
   try {
     lock = await navigator.wakeLock.request("screen");
     lock.addEventListener("release", () => { lock = null; });
+    if (!wanted) lock.release().catch(() => {});       // the row was over before the answer came
   } catch { lock = null; }          // refused, for instance when the battery is low
+  asking = false;
 }
 // The browser drops the lock whenever the page is hidden, so take it again on return.
 document.addEventListener("visibilitychange", takeLock);

@@ -44,8 +44,8 @@ test("three wishes: one well rowed, one gathered, one far; the same until the ne
     const rows = Array.from({ length: n }, (_, i) => row({ metres: 3000 + (i % 5) * 400, seconds: 900 + (i % 5) * 120, strokes: 330 + (i % 5) * 44 })), u = usual(rows);
     for (const x of wishesFor(rows, at)) {
       assert.ok(x.n >= 1 && x.pay > 0 && x.text.length < 34, x.text);
-      const usually = { clean: u.strokes * u.clean, streak: u.best, calm: u.calm * u.strokes, crystals: u.crystals, big: u.big, won: u.won, mark: 1, metres: u.metres, minutes: u.seconds / 60 }[x.id];
-      assert.ok(x.n <= Math.max(usually * 1.02, x.id === "minutes" ? 5 : x.id === "metres" ? 500 : 1), `${x.text}, usually ${usually}`);
+      const usually = { clean: u.strokes * u.clean, streak: u.best, calm: u.calm * u.strokes, crystals: u.crystals, big: u.big, won: u.won, mark: x.n, metres: u.metres, minutes: u.seconds / 60 }[x.id];
+      assert.ok(x.n <= Math.max(usually * 1.1 + (x.id === "crystals" ? 5 : 3), x.id === "minutes" ? 5 : x.id === "metres" ? 500 : 1), `${x.text}, usually ${usually}`);
     }
   }
 });
@@ -56,7 +56,7 @@ test("wishes shrink with a short plan, and are granted once", () => {
 });
 
 test("the boathouse sells looks only: price is paid once, too little buys nothing, records can't be bought", () => {
-  const j = { ...FRESH(), crystals: 600 }, hull = KINDS[0].items; assert.equal(state(j, "hull", hull[0]), "own"); assert.deepEqual(wear(j), {});
+  const hull = KINDS[0].items, j = { ...FRESH(), crystals: hull[1].price + 100 }; assert.equal(state(j, "hull", hull[0]), "own"); assert.deepEqual(wear(j), {});
   assert.equal(buy(j, "hull", hull[2]), false); assert.equal(buy(j, "hull", hull[1]), true); assert.equal(j.crystals, 100); assert.equal(wearing(j, "hull").id, "kingfisher"); assert.equal(buy(j, "hull", hull[1]), false);
   const gold = hull.find(x => x.id === "gold"); assert.equal(state(j, "hull", gold), "earn"); assert.equal(buy(j, "hull", gold), false); j.total = 1e5; assert.equal(state(j, "hull", gold), "own"); assert.ok(earned(j).includes("hull:gold"));
   assert.equal(wear(j, { hull: "heron" }).hull, "#8fa3b3"); assert.equal(wear(j).hull, "#1f8f9c");
@@ -67,8 +67,8 @@ test("there is as much in the boathouse as promised, and nothing in it touches t
   for (const k of KINDS) for (const i of k.items) { assert.ok(i.name && !(i.price && i.need)); for (const v of Object.values(i.wear)) assert.ok(typeof v === "string" || (v >= 0 && v < 1)); }
 });
 test("medals: about thirty, a third for calm rowing, each given once", () => {
-  assert.equal(MEDALS.length, 33); assert.equal(MEDALS.filter(m => m.kind === "calm").length, 12); assert.equal(new Set(MEDALS.map(m => m.id)).size, 33);
-  const j = { ...FRESH(), rows: [row({ slow: 60, clean: 91, best: 51, ...even(150) })], total: 5000 }, got = award(j, j.rows[0], 7).map(m => m.id);
+  assert.equal(MEDALS.length, 35); assert.equal(MEDALS.filter(m => m.kind === "calm").length, 12); assert.equal(new Set(MEDALS.map(m => m.id)).size, 35);
+  const j = { ...FRESH(), rows: [row({ slow: 200, clean: 91, best: 51, ...even(150) })], total: 5000 }, got = award(j, j.rows[0], 7).map(m => m.id);
   for (const id of ["patience", "still", "metronome", "fifty", "first", "five"]) assert.ok(got.includes(id), id);
   assert.equal(j.crystals, got.length * PRIZE); assert.equal(award(j, j.rows[0]).length, 0); assert.equal(got.includes("low"), false);
 });

@@ -4,6 +4,7 @@ import { Matrix4, Mesh, Quaternion, Vector3 } from "../../lib/three.module.min.j
 import { Builder, clamp, hex, lerp, seed } from "./maths.js";
 import { CHUNK, DROP, UNITS_PER_METRE } from "./course.js";
 import { WORLDS } from "./worlds/index.js";
+import HOME from "./worlds/home.js";
 import { ACTORS } from "./actors/index.js";
 import { RAMPS, crystal, horizon } from "./models.js";
 import { geometry, mood } from "./render.js";
@@ -13,13 +14,16 @@ import { Halos, Moon, Rope } from "./moon.js";
 const AHEAD = 500, BEHIND = 46, BACK = 512;
 export const TINT = [[1, .62, .16], [1, .32, .62], [.25, .95, .85]];
 
+/** The nearest place to x at s that is over the water, a little away from the bank. */
+const overWater = (w, x, s) => { const c = w.centre(s), room = Math.max(2, w.halfWidth(s) - 1.7); return c + clamp(x - c, -room, room); };
+
 export class Stage {
   constructor(R) {
     this.R = R; this.w = WORLDS[0]; this.index = 0; this.s = 0; this.base = 0; this.speed = 0; this.time = 0; this.u = 1.35; this.boost = 0; this.yaw = null; this.alt = 0; this.pitch = 0;
     this.chunks = new Map(); this.waiting = new Set(); this.taken = new Set(); this.flying = []; this.rings = []; this.drops = []; this.items = []; this.itemsAt = null; this.actors = null; this.sources = []; this.crossing = null; this.still = 9; this.turn = 0;
     this.workers = Array.from({ length: Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 2)) }, () => { const w = new Worker(new URL("./chunk.js", import.meta.url), { type: "module" }); w.onmessage = e => this.#arrived(e.data); w.onerror = e => { this.failed = e.message || "The world could not be built."; }; return w; });
     this.pos = new Vector3(); this.ahead = new Vector3(0, 0, -1); this.right = new Vector3(1, 0, 0); this.moved = new Vector3();
-    this.halos = new Halos(R); this.boat = makeBoat(R.mat.solid, geometry); R.world.add(this.boat.group); this.moon = new Moon(R, this.halos);
+    this.halos = new Halos(R); this.boat = makeBoat(R.mat.hero, geometry); R.world.add(this.boat.group); this.moon = new Moon(R, this.halos);
     seed(17); this.far = this.mesh(horizon, { mat: R.mat.far, shadow: false });
     seed(2);
     this.small = R.instances(this.geo(B => crystal(B, .30, .86, RAMPS[0], [.5, .4, .7]), .03), 110); this.small.userData.noShadow = true; R.world.add(this.small);
@@ -29,6 +33,9 @@ export class Stage {
 
   /** Colours of boat and rower, from looks.js. Without any it is the boat as it was built. */
   dress(look) { this.boat.dress(look); const c = look.wake; this.wake = c ? hex(c).map(v => .25 + v * 1.1) : null; this.lampCol = look.bowCol ? hex(look.bowCol) : null; }
+
+  /** Whatever a world's own moving things do wrong may cost the picture a detail, but never the row. */
+  safely(f) { try { return f(); } catch (e) { if (e.message !== this.wrong) console.error(e); this.wrong = e.message; } }
 
   // ---- for the actors
   get metres() { return this.s / UNITS_PER_METRE; }
@@ -49,29 +56,29 @@ export class Stage {
   burst(p, colour, n, force = 2.4) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.random() * 2 - .6, v = force * (.4 + Math.random()); this.drop(p.x, p.y, p.z, Math.cos(a) * v, e * v, Math.sin(a) * v, .05 + Math.random() * .07, colour, .9, 2.2); } }
   drop(x, y, z, vx, vy, vz, size, colour, life, glow, fall) { if (this.drops.length < 260) this.drops.push({ x, y, z, vx, vy, vz, size, colour, life, age: 0, glow, fall: fall ?? (glow ? 2.2 : 9) }); }
   /** Tell the world's actors that something happened. */
-  event(name, data) { if (name === "hum") this.sound?.hum(data); this.actors?.event?.(name, data); }
+  event(name, data) { if (name === "hum") this.sound?.hum(data); this.safely(() => this.actors?.event?.(name, data)); }
   /** Her hum: one pure tone, 0 to 1. Everything else that can be heard: stage.sound.play(name, strength), see sound/effects.js. */
   hum(x) { this.sound?.hum(x); }
 
   // ---- going to a world
   enter(index, metres) {
     for (const a of this.sources) for (const [k, t] of a.live) this.#leave(a, k, t);
-    this.actors?.dispose?.();
-    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.behind = null; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
+    this.safely(() => this.actors?.dispose?.());
+    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.behind = null; this.hush = false; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
     for (const pair of this.chunks.values()) for (const m of pair) this.remove(m);
     this.chunks.clear(); this.waiting.clear();
-    this.index = index; this.w = WORLDS[index]; this.s = metres * UNITS_PER_METRE; this.base = Math.floor(this.s / BACK) * BACK;
+    this.skyward = null; this.bare = false; this.index = index; this.w = this.home ? HOME : WORLDS[index]; this.s = metres * UNITS_PER_METRE; this.base = Math.floor(this.s / BACK) * BACK;
     this.yaw = null; this.eye = null; this.taken.clear(); this.flying.length = this.rings.length = this.drops.length = 0; this.itemsAt = null; this.alt = 0; this.pitch = 0; this.moon.jump();
     const U = this.R.U, water = this.w.water; U.uRise.value = this.w.rise; if (water) water.forEach((c, i) => U.uWater.value[i].set(...c)); else { U.uWater.value[0].set(.40, .70, .52); U.uWater.value[1].set(.075, .50, .47); U.uWater.value[2].set(.018, .255, .33); }
-    this.far.visible = this.w.horizon !== false; this.actors = ACTORS[this.w.id]?.(this) ?? null; this.#stream();
+    this.far.visible = this.w.horizon !== false; this.actors = this.safely(() => ACTORS[this.home ? "home" : this.w.id]?.(this)) ?? null; this.#stream();
   }
   /** Fade over to the next world. style: "mist", "white", "dark" or "storm". done() is called when the new world is in view. */
-  cross(index, style, arrive) { if (this.crossing) return; this.crossing = { index, arrive, t: 0, out: true }; this.R.finalU.uFadeCol.value.set(...({ mist: [.80, .86, .88], white: [1, 1, 1], dark: [.012, .02, .045], storm: [.66, .62, .74] }[style] || [.8, .86, .88])); }
+  cross(index, style, arrive, { at = 0, home = false } = {}) { if (this.crossing) return; this.crossing = { index, arrive, at, home, t: 0, out: true }; this.R.finalU.uFadeCol.value.set(...({ mist: [.80, .86, .88], white: [1, 1, 1], dark: [.012, .02, .045], storm: [.66, .62, .74], silver: [.40, .47, .62] }[style] || [.8, .86, .88])); }
   #fade(dt) {
     const c = this.crossing, f = this.R.finalU.uFade;
     if (!c) { f.value = Math.min(1, f.value + dt / 1.6); return; }
     c.t += dt;
-    if (c.out) { f.value = Math.max(0, 1 - c.t / 2.2); if (c.t > 2.4) { c.out = false; c.t = 0; this.enter(c.index, 0); c.arrive?.(); } } else if (this.loaded >= 1 || c.t > 12) { this.crossing = null; }
+    if (c.out) { f.value = Math.max(0, 1 - c.t / 2.2); if (c.t > 2.4) { c.out = false; c.t = 0; this.home = c.home; this.enter(c.index, c.at); c.arrive?.(); } } else if (this.loaded >= 1 || c.t > 12) { this.crossing = null; }
   }
 
   // ---- the land around the boat
@@ -99,7 +106,7 @@ export class Stage {
     for (const list of [this.rings, this.drops]) for (const q of list) q.z += by;
     for (const f of this.flying) f.p.z += by;
     if (this.eye) this.eye.z += by;
-    this.pos.z += by; this.moon.pos.z += by; this.actors?.event?.("rebase", by);
+    this.pos.z += by; this.moon.pos.z += by; this.event("rebase", by);
   }
 
   // ---- the stroke
@@ -142,12 +149,12 @@ export class Stage {
 
     this.halos.clear();
     if (this.lampCol && this.boat.lamp(this.lampAt ??= new Vector3())) this.halos.add(this.lampAt.x, this.lampAt.y, this.lampAt.z, 1.5, this.lampCol, .55 + .08 * Math.sin(this.time * 3.1) * Math.sin(this.time * 7.3));
-    let m = mood(w, this.s); if (this.tweak) m = this.tweak(m) || m; this.mood = m; this.R.setMood(m);
-    this.moon.where = o.menu || (this.still > 3 && !this.moonAt) ? "beside" : this.moonAt || "tow"; this.moon.bright = .75 + Math.min(o.streak || 0, 15) * .03 + this.boost * .3; this.moon.tick(dt, this, m);
-    for (const a of this.sources) this.#along(a, dt);
-    this.actors?.tick?.(dt, o);
+    let m = mood(w, this.s); if (this.tweak) m = this.safely(() => this.tweak(m)) || m; this.mood = m; this.R.setMood(m);
+    this.moon.where = this.skyward || (o.menu || (this.still > 3 && !this.moonAt) ? "beside" : this.moonAt || "tow"); this.moon.bright = .75 + Math.min(o.streak || 0, 15) * .03 + this.boost * .3; this.safely(() => this.moon.tick(dt, this, m));
+    for (const a of this.sources) this.safely(() => this.#along(a, dt));
+    this.safely(() => this.actors?.tick?.(dt, o));
     this.#items(o, dt); this.#drops(dt);
-    U.uTime.value = this.time; U.uCalm.value += ((o.calm ? .25 : 1) - U.uCalm.value) * Math.min(1, dt); U.uPlane.value = this.w.level(this.s, this.s); U.uDrop.value = DROP;
+    U.uTime.value = this.time; U.uCalm.value += ((o.calm ? .25 : 1) - U.uCalm.value) * Math.min(1, dt); U.uPlane.value = this.w.level(this.s, this.s); U.uDrop.value = this.w.full ? 0 : DROP;
     U.uBoat.value.set(x, z, this.ahead.x, this.ahead.z);
     const f = clamp(this.speed / 7), glow = o.power === "magnet" ? [1.2, .45, .9] : [1.5, .85, .3], g = this.boost || (o.power ? .6 : 0);
     const own = this.wake || [.7, .9, .88];
@@ -220,17 +227,22 @@ export class Stage {
 
   // ---- where it is seen from. An actor may set stage.shot = () => ({ dist, high, pitch, fov, side, off }) to change any of it for a while.
   #camera(dt, menu) {
-    const cam = this.R.camera, tall = cam.aspect < 1, w = this.w, near = menu ? this.menuView || this.homeView || {} : {}, shot = { ...(menu ? null : w.view), ...(menu ? null : this.shot?.()) };
+    const cam = this.R.camera, tall = cam.aspect < 1, w = this.w, near = menu ? this.menuView || this.homeView || {} : {}, shot = { ...(menu ? null : w.view), ...(menu || !this.shot ? null : this.safely(() => this.shot())) };
     const side = this.side = menu ? 0 : shot.side ?? .23 + .09 * Math.sin(this.s / 380 + 1.2), want = w.heading(this.s + (menu ? 4 : 13)) + (menu ? (near.yaw ?? .62) + (this.calm || this.menuView ? 0 : .25) * Math.sin(this.time * .09) : side);
     if (this.yaw === null) this.yaw = want;
     this.yaw += (want - this.yaw) * Math.min(1, dt * (menu && this.menuView !== undefined ? 3 : .9));
     const dist = menu ? near.dist ?? (tall ? 8.6 : 9.5) : (shot.dist ?? 13) - this.boost * 1.2, high = menu ? near.high ?? (tall ? 2.5 : 2.7) : (shot.high ?? 3.9) - this.boost * .4, off = menu ? (tall ? 0 : 2.4) : shot.off ?? 1.15;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = -fz, rz = fx, ground = w.waterY(this.s - 5);
-    const ex = this.pos.x - fx * dist + rx * off, ez = this.pos.z - fz * dist + rz * off, ey = menu && w.sheetY ? Math.max(this.pos.y + high, w.sheetY(ex, this.s - ez + this.pos.z) + 1) : Math.max(ground + high + this.alt * .75 + (this.liftBy ?? 0) * .8, shot.free ? -1e9 : ground + 1.4);
+    const ez = this.pos.z - fz * dist + rz * off, ex0 = this.pos.x - fx * dist + rx * off, ex = menu || shot.free || w.surface !== "water" ? ex0 : overWater(w, ex0, this.s + this.pos.z - ez), ey = menu && w.sheetY ? Math.max(this.pos.y + high, w.sheetY(ex, this.s - ez + this.pos.z) + 1) : Math.max(ground + high + this.alt * .75 + (this.liftBy ?? 0) * .8, shot.free ? -1e9 : ground + 1.4);
     if (!this.eye) this.eye = new Vector3(ex, ey, ez);
     const k = Math.min(1, dt * 7); this.eye.x += (ex - this.eye.x) * k; this.eye.z += (ez - this.eye.z) * k; this.eye.y += (ey - this.eye.y) * Math.min(1, dt * 1.8);
     const pitch = (menu && tall ? near.pitch ?? -.36 : menu ? -.10 : shot.pitch ?? -.135) + (menu ? 0 : clamp(this.pitch * .6, -.3, .3)); this.tilt ??= pitch; this.tilt += (pitch - this.tilt) * Math.min(1, dt * 2);
-    cam.position.copy(this.eye); cam.rotation.set(this.tilt, this.yaw, this.calm ? 0 : shot.roll ?? 0);
+    // in a bend the viewer would pass through the bushes on the bank: it keeps to the water, and turns so that the boat stays where it is in the picture
+    const turn = ex === ex0 ? 0 : Math.atan2(ex - this.pos.x, ez - this.pos.z) - Math.atan2(ex0 - this.pos.x, ez - this.pos.z); this.aside = (this.aside ?? 0) + (turn - (this.aside ?? 0)) * k;
+    // below a fall the boat would slide out of the picture at the bottom: the view looks down after it
+    const low = menu || shot.free ? 0 : clamp(Math.atan2(this.eye.y - this.pos.y - .7, Math.max(4, (this.pos.x - this.eye.x) * fx + (this.pos.z - this.eye.z) * fz)) + this.tilt - cam.fov * .0035, 0, .4); this.after = (this.after ?? 0) + (low - (this.after ?? 0)) * Math.min(1, dt * 5);
+    cam.position.copy(this.eye); cam.rotation.set(this.tilt - this.after, this.yaw + this.aside, this.calm ? 0 : shot.roll ?? 0);
+    if (shot.eye) { cam.position.copy(shot.eye); cam.rotation.set(shot.pitch, shot.yaw, 0); this.eye.copy(shot.eye); this.yaw = shot.yaw; this.tilt = shot.pitch; }      // a view of its own, not tied to the boat
     const fov = menu && tall ? 60 : tall ? 66 : (shot.fov ?? 42) + (this.calm ? 0 : this.boost * 8);
     if (Math.abs(cam.fov - fov) > .01) { cam.fov += (fov - cam.fov) * (this.fovSet ? Math.min(1, dt * 2.5) : 1); this.fovSet = true; cam.updateProjectionMatrix(); }
   }

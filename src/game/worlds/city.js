@@ -85,7 +85,7 @@ export function plan(l) {
   const { kind, r, w } = l, tall = 3 + Math.floor(r(1) * 2.6), o = { w, d: 8.5, floors: tall, fh: 3.5, shape: ROOFS[Math.floor(r(2) * 6)], wall: C.wall[Math.floor(r(3) * 10)], shutter: r(4) < .5 ? C.wall[Math.floor(r(5) * 10)] : null, beams: r(6) < .25, bay: r(12) < .2 ? (r(13) < .5 ? -1 : 1) : 0, turret: r(12) > .9 ? (r(13) < .5 ? -1 : 1) : 0, ivy: r(14) < .16 ? (r(15) < .5 ? -1 : 1) : 0, sign: r(16) < .6 ? 1 + Math.round(r(17)) : 0, wake: 0 };
   if (kind === "sleep") return { ...o, wake: .3, asleep: .28 };
   if (kind === "market") return { ...o, floors: Math.min(4, tall), shop: r(7) < .7, awning: C.wall[Math.floor(r(8) * 10)], balcony: r(9) < .35 ? 1 : 0 };
-  if (kind === "back") return { ...o, fh: 3.3, balcony: r(9) < .2 ? 2 : 0, wake: .15, asleep: .5, ivy: r(14) < .4 ? (r(15) < .5 ? -1 : 1) : 0 };
+  if (kind === "back") return { ...o, fh: 3.3, balcony: r(9) < .2 ? 2 : 0, wake: .3, asleep: .72, ivy: r(14) < .4 ? (r(15) < .5 ? -1 : 1) : 0 };
   if (kind === "grand" || kind === "heart" || kind === "opera") return { ...o, fh: 4.2, floors: 3 + Math.floor(r(1) * 1.8), shape: r(2) < .55 ? "flat" : ["hip", "bell", "step"][Math.floor(r(2) * 9) % 3], wall: r(3) < .45 ? C.noble[Math.floor(r(5) * 5)] : C.wall[Math.floor(r(3) * 10)], arch: r(4) < .75, arcade: r(7) < .55, shop: r(7) > .8, awning: C.wall[Math.floor(r(8) * 10)], balcony: r(9) < .6 ? 1 + Math.floor(r(6) * 2) : 0, jet: .05, beams: 0 };
   if (kind === "harbour") return { ...o, floors: 2 + Math.floor(r(1) * 2.4), fh: 4, shape: r(2) < .6 ? "gable" : "step", wall: r(3) < .6 ? C.brick[Math.floor(r(5) * 4)] : o.wall, shop: r(7) < .3, jet: 0, d: 14 };
   return { ...o, floors: Math.min(4, tall), wall: kind === "glass" ? C.brick[Math.floor(r(3) * 4)] : o.wall };
@@ -241,7 +241,7 @@ const rr0 = (a, b, r) => a + (b - a) * r;
 const SKY = {
   sleep: { sky: [[.15, .16, .34], [.085, .10, .27], [.032, .05, .17], [.010, .016, .075]], sunCol: [.15, .22, .44], glow: [.04, .04, .10], amb: 0.44, haze: 1.15, lamp: 2.6, stars: 1 },
   market: { sky: [[.62, .25, .22], [.32, .15, .30], [.085, .065, .23], [.016, .018, .095]], sunCol: [.26, .26, .46], glow: [.22, .08, .03], amb: 0.57, haze: 1.0, lamp: 2.0, stars: .5 },
-  back: { sky: [[.085, .165, .27], [.055, .11, .235], [.024, .050, .150], [.007, .015, .065]], sunCol: [.18, .32, .54], glow: [.02, .06, .1], amb: 0.50, haze: 1.5, lamp: 2.9, stars: 1 },
+  back: { sky: [[.060, .135, .235], [.036, .082, .190], [.015, .034, .115], [.004, .010, .050]], sunCol: [.14, .30, .56], glow: [.01, .05, .1], amb: 0.36, haze: 1.9, lamp: 4.0, stars: 1 },
   grand: { sky: [[.42, .21, .38], [.21, .13, .38], [.055, .06, .25], [.011, .018, .095]], sunCol: [.28, .30, .56], glow: [.16, .06, .10], amb: 0.61, haze: .85, lamp: 2.1, stars: .8 },
   glass: { sky: [[.66, .25, .12], [.32, .12, .20], [.085, .06, .20], [.014, .018, .085]], sunCol: [.28, .24, .42], glow: [.30, .10, .02], amb: 0.55, haze: 1.15, lamp: 2.0, stars: .5 },
   garden: { sky: [[.17, .30, .34], [.085, .17, .31], [.032, .07, .20], [.009, .018, .085]], sunCol: [.24, .38, .52], glow: [.04, .09, .10], amb: 0.66, haze: 1.0, lamp: 2.4, stars: 1 },
@@ -262,28 +262,28 @@ function light(s) {
 const ASKS = [      // [metre, kind, type, n, call, done, what the voice says]
   [282, "wake", "strong", 5, "5 strong pulls ×3", "The whole market!", "They hang lanterns on nights without her. Wake them. Five strong ones."],
   [1125, "show", "strong", 5, "5 strong pulls ×3", "They love you!"],
-  [1790, "quiet", "soft", 5, "5 slow returns", "There she is", "Slow now. Watch what she does."],
+  [1790, "quiet", "soft", 5, "5 long glides", "There she is", "Slow now. Watch what she does."],
   [2290, "forge", "strong", 6, "Feed the fire! 6 strong", "What a blaze!"],
   [2880, "dragon", "even", 6, "Row to the drums: 6", "It dances!", "A paper dragon. It only dances if you keep time."],
-  [3440, "quiet", "soft", 5, "5 slow returns", "Listen"],
+  [3440, "quiet", "soft", 5, "5 long glides", "Listen"],
   [4085, "race", "strong", 8, "Race them! 8 strong ×3", "First!", "Racing crews. You don't have to win."],
   [4890, "aria", "even", 6, "6 strokes in time", "Bravo!"],
   [5085, "show", "strong", 5, "Encore! 5 strong ×3", "Bravissimo!"],
-  [5600, "quiet", "soft", 5, "5 slow returns", "There she is"],
+  [5600, "quiet", "soft", 5, "5 long glides", "There she is"],
   [6020, "fire", "strong", 7, "7 strong pulls ×3", "What a night!"],
   [7110, "show", "strong", 6, "6 strong pulls ×3", "More! More!"],
   [7650, "glide", "rest", 6, "Oars still. Glide", "All of them", "Nothing to pull for here. Look up."],
   [8330, "dragon", "even", 8, "Row to the drums: 8", "It dances!"],
-  [8960, "quiet", "soft", 5, "5 slow returns", "There she is"],
+  [8960, "quiet", "soft", 5, "5 long glides", "There she is"],
   [9480, "aria", "even", 6, "6 strokes in time", "Bravo!"],
   [9690, "show", "strong", 7, "Encore! 7 strong ×3", "Bravissimo!"],
-  [9980, "globe", "hold", 6, "6 pulls, all the same", "A moon of glass!", "They blow glass moons. It needs six pulls, all alike."],
+  [9980, "globe", "hold", 6, "6 equal pulls", "A moon of glass!", "They blow glass moons. It needs six pulls, all alike."],
   [10560, "fire", "strong", 8, "8 strong pulls ×3", "What a night!"],
-  [11360, "quiet", "soft", 6, "6 slow returns", "There she is"],
+  [11360, "quiet", "soft", 6, "6 long glides", "There she is"],
   [11805, "race", "strong", 9, "Race them! 9 strong ×3", "Champion!"],
   [12600, "glide", "rest", 6, "Oars still. Glide", "All of them"],
-  [13720, "quiet", "soft", 6, "6 slow returns", "Almost"],
-].map(([m, kind, type, n, call, done, say]) => ({ s: m * U, kind, type, n, call, done, say, points: type === "strong" ? 450 : undefined }));
+  [13720, "quiet", "soft", 6, "6 long glides", "Almost"],
+].map(([m, kind, type, n, call, done, say]) => ({ s: m * U, kind, type, n, call, done, say, points: type === "strong" ? 1500 : undefined }));
 export const LAST = END - 322, BREAK = END - 96;      // the last wish of the city, and where the rope has to break at the latest
 ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, call: "7 strong pulls ×3", done: " ", points: 0, seconds: 90 });
 /** Where the racing crews row beside you, and where the paper dragon walks along: [from, to], in units. */

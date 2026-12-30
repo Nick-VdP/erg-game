@@ -187,10 +187,10 @@ export class Band {
   quiet(t) { this.clear(false); this.playing = false; this.heat = 0; this.pad.drop(t, 1.3); this.pad.swell(0, this.score.shade[0], t, 1.6); }
 
   // ---- the end of the story: her whole theme, for the first and only time
-  finale(t) { this.clear(); this.enter("river"); this.ending = { i: 0, next: t + .6, chords: [[0, 4, 7, 9], [-3, 1, 4, 6], [-2, 2, 4, 7], [-4, 0, 2, 5]] }; this.playing = true; }
+  finale(t, pace = 1.18) { this.clear(); this.enter("river"); this.ending = { i: 0, pace, next: t + .6, chords: [[0, 4, 7, 9], [-3, 1, 4, 6], [-2, 2, 4, 7], [-4, 0, 2, 5]] }; this.playing = true; }
   #end(now) {
     const e = this.ending, s = this.score; if (now < e.next - LOOK) return;
-    const t = e.next, i = e.i++, slow = 1.18;
+    const t = e.next, i = e.i++, slow = e.pace;
     if (i < 8) {
       if (i % 2 === 0) { this.#turn(e.chords[i >> 1], t); this.pad.swell(s.padLevel * (.7 + i * .06), 900 + i * 130, t, .6); this.note("round", this.root(33), .07 + i * .008, t); }
       const n = pitch(s, THEME[i], 62); this.note("her", n + 12, .06 + i * .003, t, 1, 3); this.note("harp", n, .13 + i * .008, t, 0, 3); if (i > 3) this.note("harp", n - 12, .09, t + .02, 2, 3);

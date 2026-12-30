@@ -83,11 +83,11 @@ export class Hud {
     g.replaceChildren(); g.setAttribute("class", on ? "lit" : "");
     [[5, 0, 0], [0, 1, 1], [1, 2, 2], [2, 3, 3], [3, 4, 2], [4, 5, 4]].forEach(([a, b, k]) => poly([p[a], p[b], m], c[k], g));
   }
-  /** A row of marks, some of them done. */
-  #marks(n, got, y, most) { const w = Math.min(most, (this.room - 10) / n), r = w * .38; this.pips.replaceChildren(); for (let i = 0; i < n; i++) { const x = this.c + (i - (n - 1) / 2) * w, on = i < got; poly([[x, y - r * 1.3], [x + r, y], [x, y + r * 1.3], [x - r, y]], on ? "#ffc545" : "#123b4a", this.pips, { stroke: on ? "#fff0b8" : "#cfe6e2", "stroke-width": 2 }); } }
+  /** A row of marks, some of them done, and below them what they are for: the call is gone after a few seconds, and nobody should have to remember it. */
+  #marks(n, got, y, most, text = "") { const w = Math.min(most, (this.room - 10) / n), r = w * .38; this.pips.replaceChildren(); for (let i = 0; i < n; i++) { const x = this.c + (i - (n - 1) / 2) * w, on = i < got; poly([[x, y - r * 1.3], [x + r, y], [x, y + r * 1.3], [x - r, y]], on ? "#ffc545" : "#123b4a", this.pips, { stroke: on ? "#fff0b8" : "#cfe6e2", "stroke-width": 2 }); } if (text) label(this.pips, text, this.c, y + 35, text.length > 18 ? 16 : 18, "middle", "#ffffff").setAttribute("style", OUTLINE); }
   /** The plan: what it asks for now and how long, a bar that fills, and a mark for every wave. */
   #plan(p, text) {
-    this.mid.replaceChildren(); if (!p) return;
+    this.mid.replaceChildren(); this.was.planBar = null; if (!p) return;
     const w = Math.min(this.room, 210), c = this.c, hot = p.part === "hard"; plate(this.mid, [[c - w / 2 + 6, 14], [c, 10], [c + w / 2 - 6, 14], [c + w / 2, 38], [c + w / 2 - 8, 64], [c, 67], [c - w / 2 + 8, 64], [c - w / 2, 38]], 31);
     const t = label(this.mid, text, c, 43, p.word ? 25 : 29, "middle", hot ? "#ffd45e" : "#ffffff"); if (p.word) { t.textContent = ""; const a = el("tspan", {}, t), b = el("tspan", { dx: 9 }, t); a.textContent = p.word; b.textContent = text; }
     el("rect", { x: c - w / 2 + 18, y: 52, width: w - 36, height: 5, fill: "#0f3644" }, this.mid); this.planBar = el("rect", { x: c - w / 2 + 18, y: 52, width: 0, height: 5, fill: hot ? "#ffc545" : "#6fd0c8" }, this.mid); this.planWide = w - 36;
@@ -106,8 +106,8 @@ export class Hud {
     this.#if("goal", v.goal, t => { this.goal.textContent = t; }); this.#if("bar", Math.round(v.progress * 216), w => this.goalBar.setAttribute("width", w));
     const e = v.echo == null || v.echo < -.02 || v.echo > 1.02 ? null : Math.round(24 + v.echo * 216); this.#if("echo", e, x => { this.echo.setAttribute("visibility", x === null ? "hidden" : "visible"); if (x !== null) this.echo.setAttribute("transform", `translate(${x} 0)`); });
     const p = v.n ? null : v.plan, left = p && (p.unit === "m" ? (p.left >= 1000 ? `${(Math.ceil(p.left / 10) / 100).toFixed(2)} km` : `${Math.ceil(p.left)} m`) : time(p.left));
-    this.#if("plan", p ? `${p.word} ${left}` : "", () => this.#plan(p, left)); if (p) this.planBar.setAttribute("width", (p.share * this.planWide).toFixed(1));
-    this.#if("pips", v.n ? `${v.got}/${v.n}` : p?.waves ? `w${p.wave}/${p.waves}` : "", () => (v.n ? this.#marks(v.n, v.got, 40, 34) : p?.waves ? this.#marks(p.waves, p.wave, 80, 20) : this.pips.replaceChildren()));
+    this.#if("plan", p ? `${p.word} ${left}` : "", () => this.#plan(p, left)); if (p) this.#if("planBar", (p.share * this.planWide).toFixed(1), w => this.planBar.setAttribute("width", w));
+    this.#if("pips", v.n ? `${v.got}/${v.n} ${v.ask}` : p?.waves ? `w${p.wave}/${p.waves}` : "", () => (v.n ? this.#marks(v.n, v.got, 34, 34, v.ask) : p?.waves ? this.#marks(p.waves, p.wave, 80, 20) : this.pips.replaceChildren()));
     this.#if("power", v.power, t => { this.power.textContent = t; });
   }
 }

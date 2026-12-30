@@ -37,7 +37,7 @@ export const RECORDS = [
   { id: "half", name: "30 minutes", of: r => r.bests?.half, say: m => `${count(m)} m` },
   { id: "far", name: "Longest row", of: r => r.metres, say: m => `${count(m)} m`, soft: true },
   { id: "streak", name: "Clean streak", of: r => r.best, say: n => `${n} strokes`, soft: true },
-  { id: "score", name: "Highest score", of: r => r.score, say: count, soft: true },
+  { id: "score", name: "Points a minute", of: r => (r.seconds >= 300 ? r.score / r.seconds * 60 : undefined), say: count, soft: true },
 ];
 /** The best of every kind: { id: { value, at } }. */
 export function bests(rows) {
@@ -45,11 +45,12 @@ export function bests(rows) {
   for (const r of rows) for (const k of RECORDS) { const v = k.of(r); if (v > 0 && (!out[k.id] || (k.low ? v < out[k.id].value : v > out[k.id].value))) out[k.id] = { value: v, at: r.at }; }
   return out;
 }
+const BY = { low: .995, high: 1.015 };       // a best counts as broken from half a percent on, or it would happen by accident in every other row
 /** Records this row broke, best first. A first time over a distance counts; the first row of all breaks none. */
 export function broken(row, earlier) {
   if (!earlier.some(real)) return [];
   const was = bests(earlier), now = bests([row]);
-  return RECORDS.filter(k => now[k.id] && (was[k.id] ? (k.low ? now[k.id].value < was[k.id].value - .05 : now[k.id].value > was[k.id].value) : !k.soft && now[k.id].value > 0)).map(k => ({ id: k.id, name: k.name, value: k.say(now[k.id].value), first: !was[k.id], by: was[k.id] ? Math.abs(now[k.id].value - was[k.id].value) : 0 }));
+  return RECORDS.filter(k => now[k.id] && (was[k.id] ? (k.low ? now[k.id].value < was[k.id].value * BY.low : now[k.id].value > was[k.id].value * BY.high) : !k.soft && now[k.id].value > 0)).map(k => ({ id: k.id, name: k.name, value: k.say(now[k.id].value), first: !was[k.id], by: was[k.id] ? Math.abs(now[k.id].value - was[k.id].value) : 0 }));
 }
 
 const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], word = n => NUMBER[n] ?? String(n), Word = n => { const w = word(n); return w[0].toUpperCase() + w.slice(1); }, s = n => (n === 1 ? "" : "s");

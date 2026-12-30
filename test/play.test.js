@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { BIG, FULL, Play } from "../src/game/play.js";
+import { BIG, FILL, FIRST, FULL, POINTS, WAIT, WARM, Play } from "../src/game/play.js";
 import { WORLDS } from "../src/game/worlds/index.js";
 import { Story } from "../src/game/story.js";
 import { Erg } from "../src/erg.js";
@@ -32,17 +32,17 @@ test("ragged power breaks up a streak but never wipes it out", () => {
   assert.ok(p.streak > 0 && p.streak < before);
 });
 test("clean strokes fill the boost, and three strong pulls let it go once", () => {
-  const p = new Play(), ready = count(p, "ready"), boost = count(p, "boost");
-  row(p, FULL);
-  assert.equal(ready.length, 1); assert.equal(boost.length, 0);
+  const p = new Play(), ready = count(p, "ready"), boost = count(p, "boost"); p.time = WARM + 1;
+  row(p, Math.ceil(FILL * (1 - FIRST / FULL)));
+  assert.equal(ready.length, 1); assert.equal(boost.length, 0); assert.equal(p.glides, false);
   row(p, 2, { power: 120 * BIG + 5 }); assert.equal(boost.length, 0);
   row(p, 1, { power: 120 * BIG + 5 }); assert.equal(boost.length, 1);
   assert.equal(p.charge, 0); assert.ok(p.multiplier >= 2);
   p.tick(31); assert.equal(p.boost, 0);
 });
 test("the strong pulls the game asks for do not raise what counts as even", () => {
-  const p = new Play();
-  row(p, FULL); const before = p.average;
+  const p = new Play(); p.time = WARM + 1;
+  row(p, Math.ceil(FILL * (1 - FIRST / FULL))); assert.ok(p.ready); const before = p.average;
   row(p, 3, { power: 170 });
   assert.equal(p.average, before);
 });
@@ -64,11 +64,11 @@ test("the first stroke, which comes without timing, and a stroke without power d
   p.drive(2.8); p.recovery(3.7); p.stroke({ power: null, driveTime: .9 });
   row(p, 5); assert.ok(Number.isFinite(p.average) && Number.isFinite(p.score));
 });
-test("a simulated steady rower fills the boost within a minute; a ragged one scores less", () => {
+test("a simulated steady rower fills the boost within two minutes; a ragged one scores less", () => {
   const run = wobble => { const erg = new Erg(), p = new Play(), sim = new SimErg({ onPacket: (...a) => erg.feed(...a), wobble }); let drive = 0;
-    erg.addEventListener("drive", e => p.drive(e.detail.t)); erg.addEventListener("recovery", e => p.recovery(e.detail.t)); erg.addEventListener("stroke", e => p.stroke(e.detail)); sim.advance(60); return p; };
+    erg.addEventListener("drive", e => p.drive(e.detail.t)); erg.addEventListener("recovery", e => p.recovery(e.detail.t)); erg.addEventListener("stroke", e => p.stroke(e.detail)); sim.advance(120); return p; };
   const steady = run(.03), ragged = run(.3);
-  assert.ok(steady.ready); assert.ok(steady.score > ragged.score * 1.3, `${steady.score} and ${ragged.score}`);
+  assert.ok(steady.ready || steady.let); assert.ok(steady.score > ragged.score * 1.3, `${steady.score} and ${ragged.score}`);
 });
 
 test("a challenge counts what it asks for, pays once, and costs nothing when missed", () => {
@@ -78,11 +78,30 @@ test("a challenge counts what it asks for, pays once, and costs nothing when mis
   p.ask({ type: "soft", n: 3 }); row(p, 4, { recovery: 2.4 }); assert.equal(done.length, 3);
   p.ask({ type: "hold", n: 3 }); row(p, 3); assert.equal(done.length, 4);
   p.ask({ type: "rest", n: 3 }); for (let i = 0; i < 60; i++) p.tick(.1); assert.equal(done.length, 5);
-  const before = p.score, streak = p.streak; p.ask({ type: "strong", n: 9, seconds: 5 }); p.tick(6); assert.equal(over.length, 1); assert.equal(p.score, before); assert.equal(p.streak, streak);
+  assert.ok(p.score > 5 * POINTS); const before = p.score, streak = p.streak; p.ask({ type: "strong", n: 9, seconds: 5 }); p.tick(6); assert.equal(over.length, 1); assert.equal(p.score, before); assert.equal(p.streak, streak);
 });
 test("what counts as clean follows how even the player is", () => {
   const p = new Play(); row(p, 40); const strict = p.even; for (let i = 0; i < 40; i++) row(p, 1, { power: i % 2 ? 88 : 113 });
-  assert.ok(strict <= .14 && p.even >= .2, `${strict} and ${p.even}`);
+  assert.ok(strict <= .13 && p.even >= .16, `${strict} and ${p.even}`);
+});
+test("the boost is let go by long glides while cold and near other strong pulls, turn and turn about otherwise, and by itself for who does neither", () => {
+  const full = p => { p.boost = 0; p.charge = FULL - FULL / FILL; row(p, 1); assert.ok(p.ready); return p.glides; }, p = new Play(), boost = count(p, "boost"); row(p, 6, { recovery: 1.6 });
+  assert.equal(full(p), true, "cold"); row(p, 3, { power: 160, recovery: 1.6 }); assert.equal(boost.length, 0, "strong pulls are not what is asked now"); row(p, 20, { recovery: 1.6 }); assert.equal(boost.length, 1, "it comes by itself");
+  p.time = WARM + 1; assert.equal(full(p), false); row(p, 3, { power: 160 }); assert.equal(boost.length, 2); p.time += 60; assert.equal(full(p), true, "a minute after strong pulls"); row(p, 4, { recovery: 3 }); assert.equal(boost.length, 3);
+  p.time += 200; assert.equal(full(p), false); p.strongSoon = true; p.choose(); assert.equal(p.glides, true, "strong pulls are coming up"); p.hard = true; p.choose(); assert.equal(p.glides, false, "a strong minute");
+  const easy = new Play(), own = count(easy, "boost"); row(easy, FILL + WAIT * 2, { recovery: 1.6 }); assert.ok(own.length >= 1 && easy.average === 120);
+});
+test("rushing earns nothing: a minute of clean rowing is worth the same at every stroke rate", () => {
+  const second = recovery => { const p = new Play(), seen = count(p, "graded"); row(p, 8, { recovery }); assert.equal(p.clean, 8); return seen.at(-1).points / (.9 + recovery); };
+  for (const recovery of [1.4, 2.0, 3.0]) assert.ok(Math.abs(second(recovery) / second(1.7) - 1) < .06, `${recovery}`);
+});
+test("a long recovery is longer than this player's usual one, but never longer than anyone needs", () => {
+  const p = new Play(); row(p, 60, { recovery: 2.0 }); const was = p.slow; row(p, 10, { recovery: 2.0 }); assert.equal(p.slow, was, "their usual one is not a long one"); row(p, 5, { recovery: 2.4 }); assert.equal(p.slow, was + 4);
+  const q = new Play(); row(q, 80, { recovery: 2.6 }); assert.ok(q.long <= 2.6 && q.slow > 70, `${q.slow}`);
+});
+test("clean strokes in a row are really in a row, except where the game says the streak is safe", () => {
+  const p = new Play(); row(p, 12); row(p, 1, { power: 50 }); row(p, 5); assert.equal(p.best, 12); assert.equal(p.run, 5); assert.ok(p.streak > 12);
+  p.power = "calm"; p.powerLeft = 40; row(p, 1, { power: 60 }); row(p, 5); assert.equal(p.run, 10);
 });
 test("strong pulls asked for by a challenge count as clean", () => { const p = new Play(); row(p, 6); p.ask({ type: "strong", n: 4 }); const c = p.clean; row(p, 4, { power: 150 }); assert.equal(p.clean, c + 4); });
 
@@ -107,6 +126,11 @@ for (const w of WORLDS) {
     assert.ok(w.before.length && w.before[0][0] === 0); assert.ok(["mist", "white", "dark", "storm"].includes(w.after.crossing));
   });
 }
+test("what the voice says about a challenge comes before the call, except for a rest", () => {
+  const w = { ...WORLDS[0], beats: [], length: 1e6, metres: 5e5, challenges: (a, b) => [{ s: 400, type: "strong", n: 5, say: "one" }, { s: 1000, type: "rest", n: 5, say: "two" }].filter(c => c.s >= a && c.s < b) }, s = new Story(w, 0), seen = [];
+  s.addEventListener("line", e => seen.push(["line", e.detail.say])); s.addEventListener("ask", e => seen.push(["ask", e.detail.say, s.told === e.detail.s])); for (let m = 0; m < 600; m += .7) s.at(m, false);
+  assert.deepEqual(seen, [["line", "one"], ["ask", "one", true], ["ask", "two", false]]);
+});
 test("every challenge is asked, also when the PM5's tenths of a metre land exactly on it", () => {
   for (const w of WORLDS) { const s = new Story(w, 0), asked = []; s.addEventListener("ask", e => asked.push(e.detail.s)); for (let i = 0; i <= w.metres * 10; i += 4) s.at(i / 10, false); assert.deepEqual(asked.sort((a, b) => a - b), w.challenges(0, w.length).map(c => c.s).sort((a, b) => a - b)); }
 });

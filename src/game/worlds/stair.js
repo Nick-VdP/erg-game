@@ -251,10 +251,24 @@ const DAY = [
   [13800, { sky: [[1.02, .54, .28], [.94, .58, .40], [.46, .46, .58], [.10, .20, .46]], sun: [.82, .30, .30], sunCol: [3.0, 1.58, .74], glow: [1.0, .42, .16], amb: .76, haze: .80, lamp: 1.3 }],
   [14700, { sky: [[.90, .36, .32], [.68, .32, .44], [.26, .22, .48], [.06, .08, .30]], sun: [.86, .18, .26], sunCol: [2.6, 1.05, .64], glow: [.9, .30, .20], amb: .84, haze: .95, lamp: 2.2, stars: .1 }],
 ];
+// Each kind of place has its own air, so that one stretch differs from the next also in its light: cool shade in the gorge, warm haze in the gardens,
+// gold dust over the old locks, and the clearest sky over the wide pools. Factors for the light of the day.
+const AIR = {
+  T: { sun: [1, 1, 1], low: [1, 1, 1], high: [1, 1, 1], amb: 1, haze: 1 },
+  G: { sun: [1.05, .97, .90], low: [1.10, .97, .98], high: [1.12, .98, 1], amb: 1.04, haze: 1.45 },
+  C: { sun: [1.04, 1, .90], low: [.80, .98, 1.10], high: [.72, .92, 1.0], amb: .74, haze: 1.9 },
+  K: { sun: [1.10, .98, .80], low: [1.12, 1.0, .82], high: [1.10, 1.0, .88], amb: .92, haze: 1.7 },
+  L: { sun: [1, 1, 1.02], low: [.96, 1.0, 1.04], high: [.74, .90, 1.02], amb: .96, haze: .8 },
+};
+function airAt(s) {
+  const p = find(Math.max(0, s)), n = pools[p.i + 1], t = n ? smooth(p.s1 - 44, p.s1 + 6, s) : 0, b = p.i ? pools[p.i - 1] : p, u = smooth(p.s0 - 44, p.s0 + 6, s), A = AIR[b.kind], B = AIR[p.kind], D = AIR[(n ?? p).kind], mix = (a, b, k) => (Array.isArray(a) ? mix3(a, b, k) : lerp(a, b, k)), o = {};
+  for (const k in B) o[k] = mix(mix(A[k], B[k], u), D[k], t); return o;
+}
 function light(s) {
   const m = s / UNITS_PER_METRE; let i = 0; while (i < DAY.length - 2 && m >= DAY[i + 1][0]) i++;
   const [m0, a] = DAY[i], [m1, b] = DAY[i + 1], t = smooth(m0, m1, m), o = {};
   for (const k in b) o[k] = k === "sky" ? b.sky.map((c, j) => mix3(a.sky[j], c, t)) : Array.isArray(b[k]) ? mix3(a[k], b[k], t) : lerp(a[k] ?? 0, b[k], t);
+  const q = airAt(s), by = (c, f) => c.map((v, i) => v * f[i]); o.sunCol = by(o.sunCol, q.sun); o.sky = o.sky.map((c, i) => by(c, i < 2 ? q.low : q.high)); o.amb *= q.amb; o.haze *= q.haze;
   return o;
 }
 
@@ -264,7 +278,7 @@ const asks = [
   ...falls.filter(f => f.great && !f.end).map((f, k) => { const n = f.i === 0 ? 3 : f.bell % 5 === 0 ? 5 : 4; return { s: Math.round(f.s - n * 21 - 34), kind: "leap", fall: f.i, type: "strong", n, call: `${n} strong pulls`, done: "Hold on", say: SAYS[k] }; }),
   ...pools.filter(p => p.mark === "~").map((p, k) => ({ s: Math.round(p.s0 + 230), kind: "mirror", pool: p.i, type: "rest", n: 6, call: "Let it run", done: "There she is", seconds: 26, say: ["Stop pulling. She has never seen herself.", "Let her look again.", "Once more. Before it gets dark."][k] })),
   ...pools.filter(p => p.cave && p.km > 3).map((p, k) => ({ s: Math.round(p.cave.s0 - 36), kind: "curtain", pool: p.i, type: "even", n: 6, call: "6 even strokes", done: "Daylight", say: k ? "You know how this one goes." : "Row evenly and the water will let you see out." })),
-  ...pools.filter(p => p.mark === "%").map(p => ({ s: Math.round(p.s0 + 60), kind: "lotus", pool: p.i, type: "soft", n: 5, call: "5 slow recoveries", done: "All of them", say: "They only open for people who are not in a hurry." })),
+  ...pools.filter(p => p.mark === "%").map(p => ({ s: Math.round(p.s0 + 60), kind: "lotus", pool: p.i, type: "soft", n: 5, call: "5 long glides", done: "All of them", say: "They only open for people who are not in a hurry." })),
   { s: LIP - 240, kind: "night", fall: falls.length - 1, type: "strong", n: 10, call: "10 hard pulls", done: "Hold on to her", say: "The highest step. Ten hard ones. Don't look down." },
 ].sort((a, b) => a.s - b.s);
 

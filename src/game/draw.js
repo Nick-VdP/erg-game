@@ -103,6 +103,20 @@ export function emblem(picture, kind, { won = true, known = true } = {}) {
 }
 export const wishStar = on => svg(on ? star(50, 50, 48, GOLD, 4, .44) : ring(4, 44).map((p, i, a) => { const q = ring(4, 19, 50, 50, -45)[i]; return poly([p, q, [50, 50]], "#3f7886") + poly([q, a[(i + 1) % 4], [50, 50]], "#2c606f"); }).join(""), { cls: "wish" });
 
+// ---- what was found in the boat: eight plain shapes in any colour
+const SHAPES = {
+  disc: c => cut(ring(9, 34, 50, 50), c, { at: [42, 40], strength: .34 }) + cut(ring(7, 15, 50, 50), lighter(c, -.22), { at: [54, 56], strength: .3 }),
+  cloth: c => cut([[26, 18], [62, 14], [68, 44], [88, 62], [80, 82], [34, 84], [22, 60]], c, { at: [48, 52], strength: .3 }) + poly([[26, 18], [62, 14], [64, 26], [25, 30]], lighter(c, .3)),
+  shard: c => cut([[50, 10], [76, 34], [68, 74], [44, 90], [24, 58], [30, 28]], c, { at: [44, 44], strength: .4 }),
+  feather: c => poly([[22, 84], [30, 58], [50, 34], [78, 16], [48, 52]], lighter(c, .16)) + poly([[22, 84], [48, 52], [78, 16], [72, 44], [54, 64], [34, 74]], lighter(c, -.16)) + poly([[16, 90], [48, 52], [50, 55], [19, 92]], lighter(c, -.4)),
+  jar: c => cut([[36, 32], [64, 32], [76, 46], [72, 84], [28, 84], [24, 46]], c, { at: [42, 54], strength: .32 }) + poly([[34, 20], [66, 20], [66, 32], [34, 32]], lighter(c, -.34)) + poly([[34, 20], [50, 20], [50, 32], [34, 32]], lighter(c, -.2)),
+  key: c => cut(ring(7, 19, 34, 32), c, { at: [30, 26], strength: .34 }) + cut(ring(6, 8, 34, 32), DEEP) + poly([[44, 40], [50, 35], [84, 76], [78, 82]], lighter(c, .06)) + poly([[70, 72], [62, 80], [57, 74], [65, 66]], lighter(c, -.16)) + poly([[80, 82], [72, 90], [67, 84], [75, 76]], lighter(c, -.2)),
+  paper: c => poly([[18, 26], [74, 16], [84, 70], [28, 82]], c) + poly([[18, 26], [74, 16], [50, 50]], lighter(c, .22)) + poly([[74, 16], [84, 70], [50, 50]], lighter(c, -.14)) + [[34, 62, 66, 56], [36, 70, 60, 65]].map(([a, b, x, y]) => poly([[a, b], [x, y], [x + .6, y + 3], [a + .6, b + 3]], lighter(c, -.45))).join(""),
+  seed: c => cut([[50, 14], [70, 40], [66, 72], [50, 88], [34, 72], [30, 40]], c, { at: [44, 44], strength: .36 }) + poly([[50, 14], [58, 8], [56, 20]], lighter(c, -.3)),
+};
+/** One found thing, or only its place on the shelf if it has no shape yet. */
+export const find = t => svg(cut(ring(4, 50, 50, 50, -45, 1), t ? "#1f5563" : "#12394a", { at: [44, 42], strength: .16 }) + (t ? `<g transform="translate(50 50) scale(.62) translate(-50 -50)">${SHAPES[t.shape](t.colour)}</g>` : `<text x="50" y="64" text-anchor="middle" font-size="40" fill="#4d8492">?</text>`), { cls: "emblem" });
+
 // ---- the moon, as she hangs behind the boat: the same triangles, lit from the same side
 const BALL = (() => { const { v, f } = ICO[2], r = mulberry(12), pits = Array.from({ length: 9 }, () => { const y = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - y * y); return [Math.cos(a) * q, y, Math.sin(a) * q, .2 + r() * .24]; }); return f.map(t => { const p = t.map(i => v[i]), n = [0, 1, 2].map(k => (p[0][k] + p[1][k] + p[2][k]) / 3), l = Math.hypot(...n); let s = .95 + r() * .1; for (const q of pits) if (Math.hypot(n[0] / l - q[0], n[1] / l - q[1], n[2] / l - q[2]) < q[3]) s *= .86; return { p, n: n.map(x => x / l), s }; }); })();
 /** full: 0 is new, 1 is full. Draws her in the middle of the canvas with her glow around her. */

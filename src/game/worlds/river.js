@@ -3,6 +3,7 @@ import { R, clamp, fbm, h2, lerp, mix3, noise, pick, rr, smooth } from "../maths
 import { CHUNK, MARK_EVERY, UNITS_PER_METRE, defineWorld, spread } from "../course.js";
 import { plant, shore, trees } from "../flora.js";
 import * as M from "../models.js";
+import * as L from "./river-models.js";
 const { PAL } = M;
 
 // ---- places, in rowed metres
@@ -65,6 +66,23 @@ function paint({ x, s, d, steep }) {
 /** Where light number i stands. */
 export const lightAt = i => { const s = i * MARK_EVERY * UNITS_PER_METRE + 46, side = i % 2 ? 1 : -1; return { s, side, x: centre(s) + side * (halfWidth(s) + 32) }; };
 
+/** Sheep on the meadows, in twos to sixes: [{ s, x, side, i, sheep: [{ x, s, turn, size }] }]. */
+export function pastures(s0, s1) {
+  const out = [], step = 176;
+  for (let i = Math.max(0, Math.floor(s0 / step) - 1); i * step < s1 + step; i++) {
+    const s = i * step + 70 + 60 * h2(i, 41), side = i === 0 ? 1 : h2(i, 42) < .5 ? -1 : 1, l = look(s); if (s < s0 || s >= s1 || l.meadow + .8 * l.autumn < .7 || kept(s) && i || h2(i, 43) < .18) continue;
+    const x = centre(s) + side * (halfWidth(s) + 11 + 5 * h2(i, 44)), n = 2 + Math.floor(h2(i, 45) * 5);
+    out.push({ s, x, side, i, sheep: Array.from({ length: n }, (_, k) => { const a = k * 2.4 + 6 * h2(i, 46), r = 1.4 + 1.5 * Math.sqrt(k); return { x: x + Math.cos(a) * r, s: s + Math.sin(a) * r * 1.5, turn: 6.283 * h2(i * 7 + k, 47), size: k > 3 ? .72 : 1.05 + .2 * h2(k, i) }; }) });
+  }
+  return out;
+}
+/** From five kilometres on people leave a lamp by the water for you; the further, the more of them. */
+export function lamps(s0, s1) {
+  const out = [], step = 58;
+  for (let i = Math.max(1, Math.ceil(s0 / step)); i * step < s1; i++) { const s = i * step, side = h2(i, 51) < .5 ? -1 : 1; if (s < 5000 * UNITS_PER_METRE || h2(i, 52) > lerp(.34, .95, (s - 10000) / 18000) || kept(s) || look(s).gorge > .3) continue; out.push({ s, side, i, x: centre(s) + side * (halfWidth(s) + 1.3) }); }
+  return out;
+}
+
 // Now and then something people made: a bridge to row under, a cabin with a jetty, a windmill, old stones.
 function sight({ B, index, s0, s1 }) {
   if (index === 0) {
@@ -86,22 +104,35 @@ function scenery(t) {
   for (const side of [-1, 1]) if (CABLE >= s0 && CABLE < s1) { const x = centre(CABLE) + side * (halfWidth(CABLE) + 1.2); M.post(B, put(x, CABLE, .3)); }
   shore(t, look);
   for (const o of obstacles(s0, s1)) o.kind === "log" ? M.log(B, o.x, -(o.s - s0), rr(-.5, .5)) : M.rocks(B, o.x, -(o.s - s0));
+  for (const p of lamps(s0, s1)) L.lampPost(B, put(p.x, p.s, .15), p.side);
+  const fields = pastures(s0 - 16, s1 + 16);
+  for (const p of fields) { const at = (u, d) => { const s = p.s + u; return put(centre(s) + p.side * (halfWidth(s) + d), s, 0); };
+    for (let u = -13; u < 13; u += 2.6) if (p.s + u >= s0 && p.s + u < s1 && h2(Math.round(u), p.i) > .12) L.fence(B, at(u, 5.6), at(u + 2.6, 5.6));
+    for (let k = 0; k < 3; k++) { const u = -15 + 13 * k + 5 * h2(p.i, k + 61), d = 20 + 9 * h2(p.i, k + 64); if (p.s + u >= s0 && p.s + u < s1) L.bale(B, at(u, d), 6.28 * h2(p.i, k + 67)); } }
   const l = lightAt(Math.max(1, Math.round((s0 - 46) / (MARK_EVERY * UNITS_PER_METRE))));
-  const standing = trees(river, look, s0 - 5, s1 + 5).filter(q => !(place && Math.hypot(q.x - place.x, q.s - place.s) < place.r) && Math.hypot(q.x - l.x, q.s - l.s) > 27);
+  const standing = trees(river, look, s0 - 5, s1 + 5).filter(q => !(place && Math.hypot(q.x - place.x, q.s - place.s) < place.r) && Math.hypot(q.x - l.x, q.s - l.s) > 27 && !fields.some(p => Math.abs(q.s - p.s) < 15 && Math.abs(q.x - p.x) < 8));
   for (const q of standing) if (q.s >= s0 && q.s < s1) plant(B, look, q, put(q.x, q.s, .1));
   return standing.map(q => ({ x: q.x, s: q.s, r: q.h }));
 }
 
+// Between moths and locks the river asks for what it is about: long glides past the barges, equal pulls on the straights.
+const CALM = [
+  [3260, "barge", "soft", 5, "5 long glides", "Afloat", "That one wants to float. Give her time."], [4690, "straight", "hold", 6, "6 equal pulls", "That's the way", "A long straight. Make every pull like the last."],
+  [7575, "barge", "soft", 5, "5 long glides", "Afloat"], [8440, "straight", "hold", 6, "6 equal pulls", "Just like that"], [9890, "barge", "soft", 6, "6 long glides", "Afloat"],
+  [10920, "straight", "hold", 7, "7 equal pulls", "Like a ferry"], [12175, "barge", "soft", 6, "6 long glides", "Afloat"], [13500, "straight", "hold", 7, "7 equal pulls", "Steady hands"],
+].map(([m, kind, type, n, call, done, say]) => ({ s: m * UNITS_PER_METRE, kind, type, n, call, done, say }));
+
 const river = defineWorld({
   id: "river", name: "Home River", metres: 15000,
   centre, halfWidth, dry, kept, obstacles, land, paint, scenery,
-  // evening when you set out, then night, and on through the days
-  light: { every: 1500, order: ["rose", "night", "dawn", "gold", "day", "gold"] },
+  // evening when you set out, then night, and on through the days. The second round of them has weather: mist, rain, and a clear sky after it
+  light: { every: 1500, order: ["rose", "night", "dawn", "gold", "day", "gold", "rose", "night", "mist", "rain", "clear", "gold"] },
   marks: ["Low", "Heron", "Mill", "Pine", "Red Rock", "Blossom", "Fiddler's", "Otter", "Kettle", "Long", "Crooked", "Orchard", "Stone", "Willow", "Weir"], markWord: "Light",
   places: { locks, barges, moths, rings },
   challenges: (s0, s1) => [
     ...moths(s0, s1).map(o => ({ s: o.s, kind: "moths", type: "strong", n: 5, call: "Moths! 5 strong pulls", done: "Easy now", say: ["Moths. They eat light. Five strong pulls.", "Moths again. Five strong ones."][o.i ? 1 : 0] })),
     ...locks(s0 + 130, s1 + 130).map(o => ({ s: o.s - 130, kind: "lock", type: "even", n: 6, call: "6 even strokes", done: "Through you go", say: o.i ? "Another lock. Nice and even." : "That lock has been shut for years. Row evenly. Let the water do it." })),
+    ...CALM.filter(c => c.s >= s0 && c.s < s1),
     ...(WEIR - 250 >= s0 && WEIR - 250 < s1 ? [{ s: WEIR - 250, kind: "weir", type: "even", n: 8, call: "8 even strokes", done: "Hold on!", say: "The great weir. Steady now. Let the water build behind you." }] : []),
   ],
   before: [        // what the menu says until you have rowed this far

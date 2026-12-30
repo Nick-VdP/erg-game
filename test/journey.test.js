@@ -66,6 +66,24 @@ test("a row moves the journey on; a visit does not; a row that stops at the end 
   settle(j, r([0, 5000], [1, 200]), LENGTHS); assert.deepEqual([j.world, j.metres, j.reached], [1, 200, 1]);
   settle(j, r([0, 1000], [0, 6000], { visit: 1 }), LENGTHS); assert.deepEqual([j.world, j.metres, j.visit.metres, j.total], [1, 200, 6000, 15000]); assert.equal(whereabouts(j).visit, true); j.visit = null;
   settle(j, r([1, 200], [1, 15000]), LENGTHS); assert.deepEqual([j.world, j.metres, j.reached], [2, 0, 2]);
-  settle(j, r([2, 0], [2, 15000], { over: 1 }), LENGTHS); assert.equal(j.finished, true); assert.equal(j.laps, 1); assert.equal("over" in j.rows.at(-1), false); assert.deepEqual(whereabouts(j), { world: 0, metres: 0, visit: true });
+  settle(j, r([2, 0], [2, 15000], { over: 1 }), LENGTHS); assert.equal(j.finished, true); assert.equal(j.laps, 1); assert.equal("over" in j.rows.at(-1), false); assert.deepEqual(whereabouts(j), { world: 0, metres: 0, visit: true, home: true });
   const n = j.rows.length; anew(j); assert.deepEqual([j.world, j.metres, j.finished, j.laps, j.reached, j.rows.length], [0, 0, false, 1, 2, n]);
+});
+test("a row cut short is counted once, and one that can't be read never stands in the way", () => {
+  const s = new Store(), k = new Keeper(s, LENGTHS), r = { ...row(0), at: 5e12, from: [0, 0], to: [0, 5000] }, put = q => s.setItem("erg-row", typeof q === "string" ? q : JSON.stringify(q));
+  assert.equal(k.lostRow(), null); k.keepRow(r); assert.equal(k.lostRow().metres, 5000);
+  for (const bad of ["", "{", "null", "[]", '{"strokes":30,"metres":300,"at":5}', { ...r, to: null }, { ...r, to: [9, 0] }, { ...r, to: [0, null] }, { ...r, crystals: "x" }]) { put(bad); assert.equal(k.lostRow(), null, JSON.stringify(bad)); }
+  k.keepRow(r); assert.equal(k.lostRow([{ ...r, at: r.at + 4000 }]), null, "saved a moment later"); assert.ok(k.lostRow([{ ...r, at: r.at - 1000 }]), "the row before it is another one");
+});
+test("what one tab writes, the other takes over before it adds anything", () => {
+  const s = new Store(), a = new Keeper(s, LENGTHS), b = new Keeper(s, LENGTHS), ja = a.load(), jb = b.load(); assert.equal(b.newer(), null);
+  ja.crystals = 40; a.save(ja); assert.equal(a.newer(), null); assert.equal(b.newer().crystals, 40); assert.equal(b.newer(), null);
+  s.setItem(KEY, "{broken"); assert.equal(b.newer(), null); assert.equal(jb.crystals, 0);
+});
+test("a row that ends in the middle of the ending goes on from there; after it every row is at home, or a memory of an old place", () => {
+  const j = Object.assign(FRESH(), { world: 2, metres: 14800, reached: 2 }), r = (to, more = {}) => ({ ...row(0), from: [2, 14800], to, bonus: 0, ...more });
+  settle(j, r([2, 14930]), LENGTHS); j.ending = "tide"; const again = migrate(JSON.parse(JSON.stringify(j)), LENGTHS); assert.deepEqual(whereabouts(again), { world: 2, metres: 14930, visit: false, ending: "tide" });
+  j.ending = "home"; assert.equal(whereabouts(j).home, true); assert.ok(whereabouts(j).metres < 0); settle(j, r([2, 15000], { over: 1 }), LENGTHS); assert.equal(j.finished, true); assert.equal(j.ending, null); assert.deepEqual(whereabouts(j), { world: 0, metres: 0, visit: true, home: true });
+  settle(j, r([0, 700], { visit: 1, home: 1 }), LENGTHS); assert.deepEqual(whereabouts(migrate(JSON.parse(JSON.stringify(j)), LENGTHS)), { world: 0, metres: 700, home: true, visit: true });
+  settle(j, r([1, 700], { visit: 1 }), LENGTHS); assert.equal(whereabouts(j).home, undefined); assert.equal(j.laps, 1);
 });

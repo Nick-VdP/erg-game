@@ -1,5 +1,5 @@
 // World 5. The Deep: down after her through everything that ever sank, and up again with her.
-import { R, clamp, fbm, h2, hex, lerp, mix3, noise, pick, rr, smooth } from "../maths.js";
+import { R, clamp, fbm, h2, lerp, mix3, noise, pick, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE, defineWorld, spread } from "../course.js";
 import * as D from "./deep-models.js";
 
@@ -65,7 +65,12 @@ export const poolAt = p => { const side = p.i % 2 ? 1 : -1, great = p.i === 1 ||
 const land = (x, s, d = deep.bank(x, s)) => { const y = waterY(s) + blend(s, k => FLOOR[k](x, s, d)), k = pooled(x, s); return k > 0 ? lerp(y, waterY(s) - 15.4, k) : y; };
 
 /** Jellyfish hang in the canyons, thinner in the open, and rise beside you under the ice: { i, s, x, y (over the boat's level), r, hue, rises }. */
-export const jellies = (s0, s1) => { const out = []; for (let i = Math.floor(s0 / 6.5); i * 6.5 < s1; i++) { const s = i * 6.5 + 5 * h2(i, 81), k = kindAt(s, .5), many = k === "canyon" ? .95 : k === "blue" ? .16 : k === "meadow" ? .14 : k === "ice" ? .32 : k === "bones" ? .10 : 0; if (s < s0 || s >= s1 || h2(i, 82) > many || Math.abs(s - FOUND) < 220) continue; const side = h2(i, 83) < .5 ? -1 : 1, wide = halfWidth(s), out2 = h2(i, 84); out.push({ i, s, side, x: centre(s) + side * (7.2 + out2 * (k === "canyon" ? wide - 5 : 26)), y: -8 + 24 * h2(i, 85), r: .8 + 2.1 * h2(i, 86) ** 3, hue: h2(i, 87), rises: k === "ice" }); } return out; };
+export const jellies = (s0, s1) => { const out = []; for (let i = Math.floor(s0 / 6.5); i * 6.5 < s1; i++) { const s = i * 6.5 + 5 * h2(i, 81), k = kindAt(s, .5), many = k === "canyon" ? .95 : k === "blue" ? .16 : k === "meadow" ? .14 : k === "ice" ? .32 : k === "bones" ? .10 : 0; if (s < s0 || s >= s1 || h2(i, 82) > many || Math.abs(s - FOUND) < 220 || (s > ANGLER - 60 && s < ANGLER + 230)) continue; const side = h2(i, 83) < .5 ? -1 : 1, wide = halfWidth(s), out2 = h2(i, 84); out.push({ i, s, side, x: centre(s) + side * (7.2 + out2 * (k === "canyon" ? wide - 5 : 26)), y: -8 + 24 * h2(i, 85), r: .8 + 2.1 * h2(i, 86) ** 3, hue: h2(i, 87), rises: k === "ice" }); } return out; };
+
+// How far the boat may sink and rise here, counted from its level: never into the ground, a bridge, an arch or a string of lanterns.
+const LOWEST = { street: -4.2 }, HIGHEST = { street: 3.6, canyon: 5.4, reef: 5.4, ships: 6 };
+const path = s => deep.path(s);
+export const room = s => [Math.max(blend(s, k => LOWEST[k] ?? -40), Math.max(land(path(s), s), land(path(s + 7), s + 7)) - waterY(s) + 2.1), blend(s, k => HIGHEST[k] ?? 8)];
 
 const { PAL, SLEEPS, ANSWERS } = D;
 const hits = (n, at, w) => Math.abs(n - at) < w;
@@ -148,7 +153,8 @@ const LIGHT = [
   [10320, L([.020, .078, .175], [.045, .14, .26], [.075, .28, .46], [.55, .48, .36], { haze: 2.8, amb: 1.0, lamp: 1.7, shaft: .4, glow: [.14, .09, .03] })],
   [10880, L([.012, .078, .190], [.026, .16, .32], [.060, .34, .56], [.32, .42, .50], { haze: 2.7, amb: 1.0, lamp: 1.6, shaft: .45, glow: [.03, .08, .10] })],
   [11400, L([.010, .140, .330], [.03, .32, .58], [.13, .64, .90], [.90, 1.25, 1.35], { haze: 2.3, amb: 1, lamp: 1.4, shaft: .9, glow: [.05, .16, .20], below: 1 })],
-  [12080, L([.022, .125, .070], [.075, .30, .125], [.38, .74, .27], [1.75, 1.55, .62], { haze: 3.0, amb: .95, lamp: 1.2, shaft: 1.3, caustic: .5, glow: [.32, .28, .05], snow: .6 })],
+  [11930, L([.010, .150, .290], [.03, .33, .50], [.14, .66, .80], [1.0, 1.3, 1.2], { haze: 2.4, amb: 1, lamp: 1.3, shaft: 1, glow: [.07, .18, .16], below: 1 })],
+  [12110, L([.022, .125, .070], [.075, .30, .125], [.38, .74, .27], [1.75, 1.55, .62], { haze: 3.0, amb: .95, lamp: 1.2, shaft: 1.3, caustic: .5, glow: [.32, .28, .05], snow: .6 })],
   [12740, L([.012, .150, .235], [.05, .36, .46], [.24, .80, .86], [1.55, 1.50, 1.05], { haze: 2.5, amb: .92, lamp: 1.2, shaft: 1, caustic: .8, glow: [.12, .24, .18], snow: .25 })],
   [13320, L([.010, .110, .260], [.035, .30, .54], [.20, .70, .95], [.85, 1.25, 1.45], { haze: 2.3, amb: 1, lamp: 1.3, shaft: .9, glow: [.05, .16, .24], snow: .4, below: .9 })],
   [14000, L([.014, .150, .330], [.05, .38, .62], [.28, .82, 1.02], [.95, 1.35, 1.5], { haze: 2.4, amb: .95, lamp: 1.3, shaft: 1, glow: [.08, .20, .26], below: .85 })],
@@ -176,7 +182,7 @@ const ASKS = [
   [7466, "found", "rest", 5, "Stop. Be still.", "Her"],
   [7560, "haul", "hold", 6, "6 steady pulls", "She's off the bottom", "Tied. Now lift. Steady, or the knot slips."],
   [8640, "reef", "even", 8, "8 even: wake the reef", "Awake", "It was never grey down here. Only dark."],
-  [9330, "ships", "hold", 6, "6 equal pulls", "All hands lit", "Those lamps went out with their crews. Hold it level."],
+  [9330, "ships", "hold", 6, "6 equal pulls", "All hands lit", "Those lamps went out with their crews. See if they remember."],
   [9860, "jelly", "even", 6, "6 in one rhythm", "They'll come along"],
   [10170, "haul", "strong", 6, "6 strong pulls", "Over the ledge", "This is the heavy part. I remember it."],
   [10950, "hum", "soft", 5, "5 long glides", "She is humming"],

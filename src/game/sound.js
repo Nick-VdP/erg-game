@@ -120,20 +120,22 @@ export class Sound {
   // ---- the stroke
   /** The pull. strength: 0 to 1. */
   drive(strength = .6) {
-    this.kick = .5 + .5 * strength; if (!this.able) return;
+    this.kick = .5 + .5 * strength; if (!this.awake) return;
     this.play("drive", strength); this.#flow(900 + 900 * strength, .9 + .7 * strength, .28); if (this.#plays) this.band.drive(clamp(strength), this.ctx.currentTime + .01);
   }
-  recovery() { if (!this.able) return; this.play("recovery"); this.#flow(620, .8, .8); if (this.#plays) this.band.recovery(this.ctx.currentTime); }
+  recovery() { if (!this.awake) return; this.play("recovery"); this.#flow(620, .8, .8); if (this.#plays) this.band.recovery(this.ctx.currentTime); }
   /** The stroke has been judged: { clean, streak }. */
   graded({ clean, streak }) { this.streak = streak; if (clean) this.clean(streak); else { this.play("uneven"); this.band?.uneven(streak); } }
-  clean(streak) { this.streak = streak; if (this.able && this.#plays) this.band.clean(streak, this.ctx.currentTime + .02); }
+  clean(streak) { this.streak = streak; if (this.awake && this.#plays) this.band.clean(streak, this.ctx.currentTime + .02); }
 
   // ---- effects
   get able() { return !!this.ctx && this.mode !== "silent" && this.on; }
+  /** Asleep, as behind another app, the audio clock stands still: whatever is started then would all sound at once on waking. */
+  get awake() { return this.able && !this.hushed; }
   /** Any effect by name (sound.names), as strong as 0 to 1. n: which one of a row, where that matters. A name nobody knows does nothing. */
   play(name, strength = 1, n = 0) {
     if (name === "clean") return this.clean(this.streak); if (name === "hum") return this.hum(strength);
-    const e = effect(name), k = clamp(+strength || 0); if (!e || !this.able || !k) return; const t = this.ctx.currentTime, own = this.mode === "own";
+    const e = effect(name), k = clamp(+strength || 0); if (!e || !this.awake || !k) return; const t = this.ctx.currentTime, own = this.mode === "own";
     if (e.stays) { this.#bed(e.stays, (own ? e.own : e.level) * k, 3.5); return; }
     if (e.gap && t - (this.last[name] ?? -9) < e.gap) return; this.last[name] = t;
     (own && e.own || e.full)(this, k, n);
@@ -155,7 +157,7 @@ export class Sound {
     if (Math.abs(x - this.hummer.was) > .015 || !x) { this.hummer.was = x; this.hummer.g.gain.setTargetAtTime(.045 * x ** 1.4, t, .35); if (!x) { this.hummer.o.stop(t + 3); this.hummer.slow.stop(t + 3); this.hummer = null; } }
   }
   /** The end of the story: her theme, whole for the first time. Only once, however often it is asked for. */
-  finale() { if (this.home || !this.able || this.mode !== "full") return; this.home = true; this.id = "river"; this.oars = "water"; this.band.finale(this.ctx.currentTime); this.#ground(); }
+  finale(pace) { if (this.home || !this.able || this.mode !== "full") return; this.home = true; this.id = "river"; this.oars = "water"; this.band.finale(this.ctx.currentTime, pace); this.#ground(); }
 
   // the names the game itself calls them by
   crystal(n = 0) { this.play("crystal", 1, n); }

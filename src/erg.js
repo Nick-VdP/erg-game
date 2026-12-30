@@ -13,6 +13,7 @@ import { CHAR, ForceCurve, decode } from "./protocol.js";
 
 const PAUSE_AFTER = 6;       // seconds without a pull; at 14 strokes a minute they are 4.3 s apart
 const FASTEST = 8;           // metres per second; anything above is the PM5 starting a new count, not rowing
+const AWAY = 2;              // seconds without a word from the PM5; after that nobody knows what was rowed in between
 
 export class Erg extends EventTarget {
   constructor() {
@@ -23,6 +24,7 @@ export class Erg extends EventTarget {
     this.last = null;        // the PM5's previous time and distance
     this.current = null;     // the stroke being put together
     this.lastDrive = -Infinity;
+    this.heard = null;       // when the PM5 last said how things stand
   }
 
   #emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
@@ -56,27 +58,35 @@ export class Erg extends EventTarget {
     s.elapsed = d.elapsed;
     s.drag = d.drag;
 
-    const before = s.phase;
+    // back after a lost connection: a pull seen now is another one, and having missed some is not a pause
+    const away = this.heard !== null && t - this.heard > AWAY, before = s.phase;
+    this.heard = t;
+    if (away) this.lastDrive = t;
     s.phase = d.phase === "drive_end" ? "recovery" : d.phase;
-    if (s.phase === "drive" && before !== "drive") {
+    if (s.phase === "drive" && (before !== "drive" || away)) {
       this.lastDrive = t;
       if (!s.rowing) { s.rowing = true; this.#emit("resume", {}); }
       this.#emit("drive", { t });
     } else if (before === "drive" && s.phase !== "drive") {
       this.#emit("recovery", { t });
     }
-    if (s.rowing && t - this.lastDrive > PAUSE_AFTER) {
-      s.rowing = false;
-      s.power = 0;
-      this.#emit("pause", {});
-    }
+    if (s.rowing && t - this.lastDrive > PAUSE_AFTER) this.rest();
+  }
+
+  /** No pull for a while. Also for whoever notices that nothing comes from the PM5 any more. */
+  rest() {
+    if (!this.state.rowing) return;
+    this.state.rowing = false;
+    this.state.power = 0;
+    this.#emit("pause", {});
   }
 
   // A stroke comes in two halves, its movement and its power, tied together by the stroke count.
   #stroke(d) {
     if (d.count === 0) return;
     let c = this.current;
-    const newPiece = c && d.elapsed < c.elapsed - 0.5;      // the clock went back
+    // the clock went back, or the count did by more than a late copy can explain
+    const newPiece = c && (d.elapsed < c.elapsed - 0.5 || d.count < c.count - 1);
     if (c && !newPiece && d.count < c.count) return;        // a late copy of an older stroke
     if (!c || newPiece || d.count !== c.count) {
       this.#finish();

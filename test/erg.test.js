@@ -100,3 +100,23 @@ test("the first stroke, which a real PM5 sends without timing or force, says so 
   assert.equal(seen[0].driveTime, null);
   assert.equal(seen[0].peakForce, null);
 });
+
+test("back after a lost connection: a pull that was missed is not a pause, and the next one is seen", () => {
+  const { erg, sim, of } = setup({ watts: 150, rate: 22 });
+  const feed = sim.onPacket; let away = false; sim.onPacket = (...p) => { if (!away) feed(...p); };
+  while (erg.state.phase !== "drive" || sim.t < 10) sim.advance(.1);           // it drops in the middle of a pull,
+  away = true; sim.advance(9); while (sim.phase !== 2) sim.advance(.1);          // and comes back in the middle of another
+  const before = of("drive").length; away = false; sim.advance(.1); assert.equal(of("drive").length, before + 1);
+  sim.advance(20); assert.equal(of("pause").length, 0); assert.ok(Math.abs(erg.state.metres - sim.distance) < 1);
+});
+
+test("a new piece begun while the connection was away does not silence the strokes", () => {
+  const erg = new Erg(), seen = [];
+  erg.addEventListener("stroke", e => seen.push(e.detail.power));
+  const send = (elapsed, count, power) => {
+    const s = { elapsed, distance: elapsed * 4, driveLength: 1.4, driveTime: 0.8, recoveryTime: 1.9, strokeDistance: 10, peakForce: 150, averageForce: 90, work: 400, count, power };
+    erg.feed(CHAR.stroke, Uint8Array.from(encode.stroke(s)), 0); erg.feed(CHAR.strokePower, Uint8Array.from(encode.strokePower(s)), 0);
+  };
+  send(250, 100, 100); send(260, 80, 110); send(263, 81, 120); send(263.1, 80, 1);          // the last is a late copy
+  assert.deepEqual(seen, [100, 110, 120]);
+});

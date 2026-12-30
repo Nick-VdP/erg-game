@@ -6,4 +6,6 @@ import city from "./city.js";
 import stair from "./stair.js";
 import white from "./white.js";
 import storm from "./storm.js";
-export const ACTORS = { river, stair, deep, wood, city, white, storm };
+import empty from "./empty.js";
+import home from "./home.js";
+export const ACTORS = { river, stair, deep, wood, city, white, storm, empty, home };

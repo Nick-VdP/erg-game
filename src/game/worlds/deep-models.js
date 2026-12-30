@@ -421,7 +421,7 @@ export function dress(t, w) {
   // ---- 6. where the ships went
   row("ships", 40, 58, (s, side, j, r) => {
     if (side > 0 !== j % 2 > 0 || Math.abs(s - w.GREAT_SHIP) < 46 || (s > w.HULL[0] - 40 && s < w.HULL[1] + 40)) return;
-    const len = 26 + 14 * r(1), d = 9 * r(2) + len * .10, x = centre(s) + side * (halfWidth(s) + d); stand(B, put(x, s, 1.6 + r(6)), (r(3) - .5) * 2.2 + (r(7) < .5 ? Math.PI : 0), () => ship(B, { length: len, wide: len * .135, high: len * .19, masts: 1 + Math.floor(r(4) * 2.4), torn: .10 + .14 * r(8), lamps: true }), { roll: (r(5) - .5) * .9, lean: (r(9) - .5) * .16 }); shades.push({ x, s, r: 22 });
+    const len = 26 + 14 * r(1), turn = (r(3) - .5) * 2.2, d = Math.max(9 * r(2) + len * .10, Math.abs(Math.sin(turn)) * len * .72 + 9 - halfWidth(s)), x = centre(s) + side * (halfWidth(s) + d); stand(B, put(x, s, 1.6 + r(6)), turn + (r(7) < .5 ? Math.PI : 0), () => ship(B, { length: len, wide: len * .135, high: len * .19, masts: 1 + Math.floor(r(4) * 2.4), torn: .10 + .14 * r(8), lamps: true }), { roll: (r(5) - .5) * .9, lean: (r(9) - .5) * .16 }); shades.push({ x, s, r: 22 });
   });
   row("ships", 50, 84, (s, side, j, r) => { if (side > 0 === j % 2 > 0) return; const x = centre(s) + side * (halfWidth(s) + 44 + r(1) * 26), len = 44; stand(B, put(x, s, 2.5), r(2) * 6, () => ship(B, { length: len, wide: 6.4, high: 9, masts: 3, torn: .06, lamps: true }), { roll: (r(3) - .5) * .5 }); });
   sow("ships", 2, 0, 18, (x, s, d, p) => stand(B, p, R() * 6, () => anchor(B, R() < .5 ? 26 : 5), { size: rr(.8, 1.3), roll: rr(-.3, .3) }), { r: 1.5 }); sow("ships", 12, -13, 20, (x, s, d, p) => amphora(B, p, rr(.5, 1), rr(.6, 1.6))); sow("ships", 5, -12, 30, (x, s, d, p) => { const a = R() * 6, l = rr(5, 12); B.tube([p, add(p, [Math.cos(a) * l, rr(.2, 3), Math.sin(a) * l])], [.36, .22], 5, pick(PAL.wood), [1, 1]); });
@@ -463,7 +463,7 @@ export function dress(t, w) {
   if (hit(first - 14)) stand(B, [c, y, Z(first - 14)], 0, () => skull(B));
 
   // ---- 11. ice from above: roots, then walls, then a roof
-  sow("ice", 6, -8, 60, (x, s, d) => { const roof = waterY(s) + (s > w.END - 1300 ? 13 : 26); if (Math.abs(x - centre(s)) < 9) return; const h = rr(14, 34) * (.7 + d * .012); iceRoot(B, [x, roof + 4, Z(s)], h * rr(.24, .38), h, rr(.42, .66)); }, { thick: 1 });
+  sow("ice", 10, -8, 60, (x, s, d) => { const roof = waterY(s) + (s > w.END - 1300 ? 13 : 21); if (Math.abs(x - centre(s)) < 9) return; const h = rr(14, 36) * (.7 + d * .012); iceRoot(B, [x, roof + 4, Z(s)], h * rr(.24, .38), h, rr(.42, .66)); }, { thick: 1 });
   sow("crevasse", 6, -2, 12, (x, s, d) => { const h = rr(8, 22); if (Math.abs(x - centre(s)) > 8) iceRoot(B, [x, waterY(s) + 24, Z(s)], h * .2, h, .5); });
   roof(B, w, s0, s1, index);
 

@@ -2,7 +2,7 @@
 import { AdditiveBlending, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector2, Vector3, Vector4, Group } from "../../../lib/three.module.min.js";
 import { clamp, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, WHALE, bellAt, jellies, poolAt, pools, schools, smokers } from "../worlds/deep.js";
+import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, WHALE, bellAt, jellies, poolAt, pools, room, schools, smokers } from "../worlds/deep.js";
 import * as D from "../worlds/deep-models.js";
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), COLD = [.42, .74, 1], BOXES = 512;
@@ -94,7 +94,7 @@ export default function (stage) {
   const beams = add(shafts(R, 46), R.fx), flakes = add(snow(R, 1500), R.fx);
 
   // ---- how the story stands: gone, then lying there, then tied to you again
-  let tied = stage.s >= FOUND ? 99 : -1, lying = false, hum = 0, humSaid = -1, sink = 0, deeper = 0, ask = null, reach = 52, reachWant = 52, wave = 0, flare = 0, kick = 0, clock = 0, sinking = stage.s < 60;
+  let floor = -8, roof = 8, tied = stage.s >= FOUND ? 99 : -1, lying = false, hum = 0, humSaid = -1, sink = 0, deeper = 0, ask = null, reach = 52, reachWant = 52, wave = 0, flare = 0, kick = 0, clock = 0, sinking = stage.s < 60;
   const herBed = out => out.set(deep.centre(FOUND), deep.waterY(FOUND) - 17 + BED + moon.size * .8, FOUNDZ());
   /** Where she hangs while you haul: low behind you, so that you see what you are lifting. */
   const hauled = out => { const t = stage.time; return out.copy(stage.pos).addScaledVector(stage.ahead, -(5.6 + moon.size)).addScaledVector(stage.right, -.9 + Math.sin(t * .37) * .5).setY(stage.pos.y + 1.95 + Math.sin(t * 1.1) * .15); };
@@ -112,13 +112,13 @@ export default function (stage) {
       lying = !sinking && near; moon.ropeOn = false;
       const menu = stage.o?.menu; moon.present = !menu && (lying || sinking) ? 1 : 0; if (menu) moon.shown = 0;
       moon.dim = sinking ? .95 * smooth(40, 188, stage.s) : .86 - .5 * (ask?.kind === "found" ? ask.got / ask.n : 0);
-      if (lying && moon.shown < 1 && d > 250) moon.shown = 1;
+      if (lying && !menu && d > 250) moon.shown = 1;
       if (d < 7 || (ask === "found" && d < 80)) tie();
     } else { tied += dt; moon.ropeOn = tied > 1.1; moon.present = 1; moon.dim = Math.max(0, .5 - tied * .2); }
     // what she adds to the water. While she lies there only a breath of light, in time with the hum
     const breath = .5 + .5 * Math.sin(stage.time * 1.35), k = tied < 0 ? 0 : ease(tied / 3), m = stage.mood; flare = Math.max(0, flare - dt * 1.5);
     const quiet = stage.o?.menu && tied < 0 ? 0 : lying ? smooth(400, 40, d) * (.55 + .45 * breath) * (ask?.kind === "found" ? 1 + 1.4 * ask.got / ask.n : 1) : sinking ? 1 - smooth(60, 185, stage.s) : 0, flash = tied >= 0 ? Math.exp(-((tied - 1.6) ** 2) * .55) : 0, blaze = smooth(0, 3, tied) * smooth(FOUND + 330, FOUND + 90, stage.s);
-    U.uHerGlow.value.w = (tied < 0 ? quiet * .13 : (.012 + .014 * flare + .02 * stage.boost) * k + flash * .30) * (1 - .55 * smooth(13200, 14600, metre()));
+    U.uHerGlow.value.w = (tied < 0 ? quiet * .13 : (.007 + .012 * flare + .02 * stage.boost) * k + flash * .30) * (1 - .55 * smooth(13200, 14600, metre()));
     const bright = 1 - .55 * smooth(11300, 13000, metre()); U.uKindle.value.set(tied < 0 ? quiet * 1.5 : (.80 + .7 * flare + .9 * stage.boost + 1.8 * blaze) * k * bright * Math.max(.55, m.lamp / 1.6) + flash * 2.6, tied < 0 ? .010 : lerp(.010, lerp(.0065, .0032, blaze), k));
     reachWant = tied < 0 ? 0 : 66 + Math.min(16, (stage.o?.streak || 0)) * 1.2 + (ask?.n && ask.kind !== "found" ? 55 * ask.got / ask.n : 0) + 26 * stage.boost;
     if (wave > 0) { wave -= dt; reachWant = 190; } reach = tied < 0 ? 0 : tied < 6 ? 1 + 130 * ease((tied - .9) / 4.5) : toward(reach, reachWant, dt * (reachWant > reach ? 1.1 : .5));
@@ -127,7 +127,7 @@ export default function (stage) {
     if (tied < 0 && !lying && !sinking) { U.uHer.value.set(stage.pos.x, stage.pos.y + 1.8, stage.pos.z, 0); U.uHerGlow.value.set(...COLD, .004); U.uKindle.value.set(.62, .011); }      // alone, all there is to see by is the lamp at the bow
     // the boat's own lamp gives way to her
     const w = tied < 0 ? 0 : ease((tied - 1) / 3); boatLamp.visible = shellMesh.visible = w < .98; shellMesh.scale.set(3.3, 2.7, 5.2).multiplyScalar(1 - w); bow(b);
-    const come = tied < 0 ? 0 : ease(tied / 7); if (tied >= 0) halos.add(moon.pos.x, moon.pos.y, moon.pos.z, 4.6, [1, .82, .54], (.20 + .14 * flare) * w);
+    const come = tied < 0 ? 0 : ease(tied / 7); if (tied >= 0) halos.add(moon.pos.x, moon.pos.y, moon.pos.z, 4.2, [1, .82, .54], (.12 + .16 * flare) * w);
     if (come < 1) { a.set(stage.pos.x, stage.pos.y + 2.2, stage.pos.z).lerp(moon.pos, come); U.uLamp.value.set(a.x, a.y, a.z, lerp(1.25, m.lamp * 1.25, w)); U.uLampCol.value.set(lerp(COLD[0], 1, w), lerp(COLD[1], .82, w), lerp(COLD[2], .56, w), lerp(.075, .055, w)); halos.add(b.x, b.y, b.z, 2.6, COLD, .55 * (1 - w)); halos.add(b.x, b.y, b.z, 9, COLD, .07 * (1 - w)); } else { U.uLamp.value.w = m.lamp * (1.1 + .6 * flare); U.uLampCol.value.set(1, .82, .56, .055); }
   }
   function tie() {
@@ -211,14 +211,14 @@ export default function (stage) {
   const warm = swimmers(B => B.tri([0, 0, 0], [.01, 0, 0], [0, .01, 0], [0, 0, 0]), 1);
   let cow = null, calf = null, eye = 0; const c2 = V();
   /** Where the whale is while she overtakes you: off is how far ahead of you her middle is. */
-  const pass = (off, late, out) => { const over = smooth(40, 230, off), s = stage.s + off, x = lerp(late ? -38 : -35.5, late ? 6 : 16, over), way = smooth(20, 170, off); c2.copy(stage.pos).addScaledVector(stage.ahead, off).addScaledVector(stage.right, x); return out.set(lerp(c2.x, deep.path(s) + x, way), deep.waterY(stage.s) + 3.4 + (late ? 46 : 34) * smooth(30, 330, off) + Math.sin(stage.time * .5) * .7, lerp(c2.z, stage.z(s), way)); };
+  const pass = (off, late, out) => { const over = smooth(40, 230, off), s = stage.s + off, x = lerp(late ? -38 : -35.5, late ? 6 : 16, over), way = smooth(20, 170, off); c2.copy(stage.pos).addScaledVector(stage.ahead, off).addScaledVector(stage.right, x); return out.set(lerp(c2.x, deep.path(s) + x, way), deep.waterY(stage.s) + (late ? 10.5 : 3.4) + (late ? 40 : 34) * smooth(30, 330, off) + Math.sin(stage.time * .5) * .7, lerp(c2.z, stage.z(s), way)); };
   const whaling = () => (stage.s > WHALE && stage.s < WHALE + 520 ? WHALE : stage.s > CALF && stage.s < CALF + 620 ? CALF : 0);
   function whales(dt) {
     const at = whaling(); if (!at) { if (cow && (cow.off += dt * 14) > 420) { dismiss(cow); cow = null; if (calf) { dismiss(calf); calf = null; } } if (!cow) { U.uShade.value.w = 0; return; } }
     if (!cow && at) {
       if (stage.s > at + 200) return; const late = at === CALF; seed(50); cow = swimmers(D.whale, 1.3); cow.swim.w = 70; cow.off = -128; cow.late = late; cow.t = 0;
       cow.eye = new Group(); cow.eye.position.set(16.7, -.6, -27); for (const part of ["lids", "ball"]) { seed(3); const m = stage.mesh(B => D.whaleEye(B, part), { mat: mats.still, scene: cow.eye, jit: .02 }); m.userData.noShadow = m.userData.noMirror = true; } cow.g.add(cow.eye);
-      if (late) { seed(51); calf = swimmers(D.whale, .40); calf.swim.w = 70; } sound("whale", late ? 1 : .8);
+      if (late) { seed(51); calf = swimmers(B => { D.whale(B); for (const e of [-1, 1]) { B.ico([e * 17.3, -.4, -27.5], 1.7, 1, 0, D.PAL.dark, [0, 1, 0]); B.ico([e * 18.7, .5, -28], .42, 0, 0, [1, 1, 1], [2.4, 0, .4]); } }, .40); calf.swim.w = 70; } sound("whale", late ? 1 : .8);
     }
     const late = cow.late, e = cow.off + 27 * 1.3, slow = ask?.kind === "whale" || ask?.kind === "calf" ? .22 : 1, v = (cow.off > 90 ? 9 : lerp(2.6, 15, clamp(Math.abs(e + 6) / 62)) * (Math.abs(e + 6) < 8 ? slow : 1)); cow.off += dt * v; cow.t += dt;
     pass(cow.off, late, a); pass(cow.off + 6, late, c); cow.g.position.copy(a); face(cow.g, a, c, -.10 * smooth(20, 160, cow.off)); cow.swim.x += dt * .62; cow.swim.y = 9; cow.swim.z = 7;
@@ -314,7 +314,7 @@ export default function (stage) {
     if (!near) { stage.liftBy = null; return; }
     const d = END - stage.s; if (through) through += dt; else if (d < 7) open_();
     const t = Math.max(0, through - .1), y0 = roofAt(deep.centre(END), END); let n = 0;
-    for (const o of shards) { const heave = through ? 0 : .25 * Math.sin(stage.time * 2 + o.a) * clamp(struck / 8); a.set(deep.centre(END) + o.x + o.v.x * t * 5, y0 + heave + (through ? 1.8 * o.v.y * t - 2.2 * t * t : 0), stage.z(END) + o.z + o.v.z * t * 5); q.setFromAxisAngle(o.ax, through ? o.w * t * 1.7 : .08 * Math.sin(o.a)); put(plate, n++, a, q, k3.set(o.k, 1.5, o.k), [1, 1, 1], .6 + struck * .30 + (through ? .5 : 0)); } sent(plate, n);
+    for (const o of shards) { const heave = through ? 0 : .25 * Math.sin(stage.time * 2 + o.a) * clamp(struck / 8); a.set(deep.centre(END) + o.x + o.v.x * t * 5, y0 + heave + (through ? 1.8 * o.v.y * t - 2.2 * t * t : 0), stage.z(END) + o.z + o.v.z * t * 5); q.setFromAxisAngle(o.ax, through ? o.w * t * 1.7 : .08 * Math.sin(o.a)); put(plate, n++, a, q, k3.set(o.k, 1.5, o.k), [1, 1, 1], through ? lerp(3, .7, ease(through / .7)) : .6 + struck * .30); } sent(plate, n);
     const glare = clamp(struck / 9) * .4 + (through ? .34 * ease(through / .8) : 0); halos.add(deep.centre(END), y0 + 1, stage.z(END), 30 + 34 * glare, [.9, .98, 1], glare); halos.add(deep.centre(END), y0 - 6, stage.z(END), 16 + 12 * glare, [1, .96, .86], glare * .4);
     // it lifts you until your head is under the ice, however strong the last pull was, and then right through it
     lift = toward(lift, smooth(300, 70, d) * (D.ROOF - 6.2 - stage.alt) + (through ? 28 * ease((through - .3) / 3) : 0), dt * (through ? 2.4 : 1.2)); stage.liftBy = lift;
@@ -340,9 +340,9 @@ export default function (stage) {
   return {
     tick(dt) {
       const m = stage.mood; warm.g.position.copy(stage.pos);
-      stage.quiet = tied < 0 || metre() < 7700; if (stage.play) stage.play.boosts = tied >= 0 && metre() > 7900;      // no scores and no boost until she is found, and a while longer U.uBelow.value = m.below; U.uShaft.value = m.shaft; U.uSnow.value = m.snow; shellMesh.position.set(stage.pos.x, stage.pos.y + .9, stage.pos.z);
+      stage.quiet = tied < 0 || metre() < 7700; if (stage.play) { stage.play.boosts = tied >= 0 && metre() > 7900; if (tied < 0) stage.play.charge = 0; }      // no scores and no boost until she is found, and a while longer U.uBelow.value = m.below; U.uShaft.value = m.shaft; U.uSnow.value = m.snow; shellMesh.position.set(stage.pos.x, stage.pos.y + .9, stage.pos.z);
       // resting lets the boat sink, and asking her to be heard lets it sink further
-      deeper = toward(deeper, heavy(ask?.kind) ? 2 + 2.2 * ask.got / ask.n : ask?.kind === "haul" ? -2.2 * ask.got / ask.n : 0, dt * .6); sink = toward(sink, clamp(((stage.play?.resting ?? 0) - 3.2) * .5, 0, 3), dt * .5); if (!crossing()) stage.liftBy = -sink - deeper;
+      deeper = toward(deeper, heavy(ask?.kind) ? 2 + 2.2 * ask.got / ask.n : ask?.kind === "haul" ? -2.2 * ask.got / ask.n : 0, dt * .6); sink = toward(sink, clamp(((stage.play?.resting ?? 0) - 3.2) * .5, 0, 3), dt * .5); if (!crossing()) { const [lo, hi] = room(stage.s); floor = toward(floor, lo, dt * 3); roof = toward(roof, hi, dt * 3); stage.liftBy = clamp(-sink - deeper, floor - stage.alt, Math.max(floor, roof) - stage.alt); lift = stage.liftBy; }
       open = toward(open, ask?.kind === "school" ? .3 + .7 * ask.got / ask.n : sing > 0 ? .7 : 0, dt);
       beats(dt); her(dt); rope(dt); lanterns(); followers(); jelly(dt); whales(dt); pods(dt); angler(dt); smokes(); calling(dt); lakes(); ice(dt); look(dt);
     },

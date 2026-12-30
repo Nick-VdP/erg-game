@@ -11,6 +11,10 @@ export class Words {
     this.weight = weight; this.until = t + Math.min(seconds, 2.2); clearTimeout(this.timer); this.timer = setTimeout(() => { c.classList.remove("on"); this.weight = 0; }, seconds * 1000);
     return true;
   }
+  /** Is something being said that a call of the same weight would cut off? */
+  get busy() { return performance.now() / 1000 < this.until; }
+  /** Seconds since the last call. */
+  get idle() { return performance.now() / 1000 - this.until; }
   clear() { $("call").classList.remove("on"); $("line").classList.remove("on"); this.weight = 0; }
   say(text, seconds) { if (!this.lines) return; const c = $("line"); c.textContent = text; c.classList.add("on"); clearTimeout(this.wait); this.wait = setTimeout(() => c.classList.remove("on"), seconds * 1000); }
 }

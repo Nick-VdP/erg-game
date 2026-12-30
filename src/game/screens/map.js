@@ -6,6 +6,7 @@ import { clamp, fbm, h2, lerp, mulberry, noise, smooth } from "../maths.js";
 import { cut, drawMoon, fullness, lighter, mix, poly, svg } from "../draw.js";
 import { far } from "../records.js";
 import { anew, whereabouts } from "../journey.js";
+import { FINDS, foundIn } from "../finds.js";
 import { bar, h, pic, sign } from "./ui.js";
 
 const W = 400, TALL = 980, MIST = 170, FOOT = 150, SKY = 110;         // in the map's own measure: width, a reached world, a hidden one, and room below the first and above the last
@@ -97,11 +98,11 @@ const PAINT = [
     ribbon(g, 6, y, () => 11, ["#fff0c8", "#ffe2a4", "#ffd98a"], { alpha: .75 });
     for (const [x, t] of [[70, .24], [322, .44], [100, .7], [300, .88]]) { const yy = y(t); glow(g, x, yy, 46, "#cfd8ff", .5); pen(g, [[x, yy - 34], [x - 12, yy + 2], [x - 1, yy + 1], [x - 9, yy + 32], [x + 12, yy - 8], [x + 2, yy - 7], [x + 9, yy - 34]], "#fffbe0"); }
   },
-  function empty(g, y0, y) {
+  function empty(g, y0, y, there) {
     field(g, y0, y0 + TALL, 81, (x, yy) => { const n = noise(x * .012 + 3, yy * .012); return { c: mix("#090d2a", n > .55 ? "#4a2f7a" : "#143a63", clamp(n * 1.5 - .55)), z: n * 1.5 }; }, 46);
     const r = mulberry(5); for (let i = 0; i < 190; i++) { const x = r() * W, yy = y(r()), s = .7 + r() ** 4 * 3.4; if (s > 2.6) glow(g, x, yy, 12, "#cfe0ff", .5); pen(g, [[x, yy - s * 1.5], [x + s, yy], [x, yy + s * 1.5], [x - s, yy]], i % 5 ? "#ffffff" : "#ffe3a8"); }
     ribbon(g, 7, y, () => 5, ["#ffe7b0", "#fff3d6"], { alpha: .5, to: .93 });
-    const x = course(7, .965), yy = y(.955); glow(g, x, yy, 80, "#fff0c0", .5); pen(g, Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * .3927) * 24, yy + Math.sin(i * .3927) * 24]), "#fff3d0"); pen(g, Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * .3927) * 20, yy + Math.sin(i * .3927) * 20]), "#04061a");
+    const x = course(7, .965), yy = y(.955); glow(g, x, yy, 80, "#fff0c0", .5); pen(g, Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * .3927) * 24, yy + Math.sin(i * .3927) * 24]), "#fff3d0"); pen(g, Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * .3927) * 20, yy + Math.sin(i * .3927) * 20]), "#04061a"); if (there) pen(g, Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * .3927) * 20.6, yy + Math.sin(i * .3927) * 20.6]), "#fff6df");
   },
 ];
 function light(g, x, y, lit, s = 1) {
@@ -110,6 +111,8 @@ function light(g, x, y, lit, s = 1) {
   pen(g, [[x - 4.4 * s, y - 13 * s], [x + 4.4 * s, y - 13 * s], [x + 3.4 * s, y - 20 * s], [x - 3.4 * s, y - 20 * s]], lit ? "#ffd45e" : "#25424d"); pen(g, [[x - 5 * s, y - 20 * s], [x + 5 * s, y - 20 * s], [x, y - 26 * s]], lit ? "#d8583c" : "#35545f");
 }
 
+/** What there still is to get in world k: its stars, and the things that drift there. */
+const gained = (j, k) => ({ stars: Array.from({ length: 15 }, (_, i) => j.stars[`${k}:${i + 1}`] ?? 0).reduce((a, n) => a + n, 0), found: foundIn(j.found, WORLDS[k].id).length, of: FINDS[WORLDS[k].id].length });
 /** arg: { world, metres } of a place that was touched, to begin a row there again. */
 export default function map(game, arg, screens) {
   const { journey: j } = game, done = j.finished, top = done ? WORLDS.length - 1 : j.reached, open = WORLDS.slice(0, top + 1), here = whereabouts(j), hidden = WORLDS.length - 1 - top;
@@ -122,7 +125,7 @@ export default function map(game, arg, screens) {
     const g = canvas.getContext("2d"); g.scale(scale, scale); g.fillStyle = "#0d2f3d"; g.fillRect(0, 0, W, high);
     if (!hidden) field(g, 0, SKY + 6, 92, (x, y) => ({ c: mix("#090d2a", "#17285c", noise(x * .012 + 3, y * .02)), z: noise(x * .02, y * .02) }), 46);
     open.forEach((world, k) => {
-      const y0 = floor(k) - TALL; g.save(); g.beginPath(); g.rect(0, y0 - 1, W, TALL + 2 + (k ? 0 : FOOT)); g.clip(); PAINT[k](g, y0, Y(k)); g.restore();
+      const y0 = floor(k) - TALL; g.save(); g.beginPath(); g.rect(0, y0 - 1, W, TALL + 2 + (k ? 0 : FOOT)); g.clip(); PAINT[k](g, y0, Y(k), done || !!j.ending); g.restore();
       if (k) { const c = floor(k); field(g, c - 46, c + 46, 95 + k, (x, y) => ({ c: "#dfeaf0", z: noise(x * .03, y * .05) * 2, a: .62 * (1 - Math.abs(y - c) / 48) }), 30); }
       // the line already rowed
       const far = k < j.world || done ? 1 : k === j.world ? j.metres / world.metres : 0;
@@ -144,20 +147,20 @@ export default function map(game, arg, screens) {
   }
   const chosen = arg && (arg.world !== undefined), pickAt = (world, metres) => { screens.top.arg = { world, metres }; screens.again(screens.top.arg); };
   open.forEach((w, k) => {
-    const all = done || k < j.reached, far = all ? w.metres : j.metres, label = (text, x, y, right, act, cls = "") => {
+    const all = done || k < j.reached, far = all ? w.metres : j.metres, label = (text, x, y, right, act, cls = "", stars = null) => {
       const room = right ? W - x : x, long = text.length * 8.4 + 14; if (room < Math.min(long, 78)) { right = !right; x += right ? 92 : -92; }      // no room at the edge: over the water
-      box.append(h(act ? "button" : "div", { style: `position:absolute;${right ? `left:${x / W * 100}%` : `right:${(W - x) / W * 100}%`};top:${y / high * 100}%;translate:0 -50%;display:flex;align-items:center;font-size:15px;line-height:1.05;max-width:${Math.max(26, (right ? W - x : x) / W * 100)}%;text-align:${right ? "left" : "right"};padding:0 8px;min-height:44px;text-shadow:0 0 5px #0a2632,0 0 3px #0a2632,0 1px 2px #0a2632;${cls}`, onclick: act }, text));
+      box.append(h(act ? "button" : "div", { style: `position:absolute;${right ? `left:${x / W * 100}%` : `right:${(W - x) / W * 100}%`};top:${y / high * 100}%;translate:0 -50%;display:flex;align-items:center;font-size:15px;line-height:1.05;max-width:${Math.max(26, (right ? W - x : x) / W * 100)}%;text-align:${right ? "left" : "right"};padding:0 8px;min-height:44px;text-shadow:0 0 5px #0a2632,0 0 3px #0a2632,0 1px 2px #0a2632;${cls}`, onclick: act }, stars === null ? text : h("span", text, h("br"), h("span", { style: "color:#ffd45e;font-size:14px;letter-spacing:.06em", "aria-label": `${stars} of 3 stars` }, "★".repeat(stars) + "☆".repeat(3 - stars)))));
     };
     box.append(h("button", { "aria-label": w.name, style: `left:0;right:0;top:${(floor(k) + 8) / high * 100}%;translate:0 -100%;font-size:27px;line-height:1;min-height:54px;text-align:center;text-shadow:0 0 8px #0a2632,0 0 4px #0a2632,0 2px 3px #0a2632;${chosen && arg.world === k && !arg.metres ? "color:#ffd45e" : ""}`, onclick: () => pickAt(k, 0) }, k ? w.name : null));
     if (!k) box.append(h("div", { style: `position:absolute;left:0;right:0;top:${(floor(0) + 40) / high * 100}%;text-align:center;font-size:27px;text-shadow:0 0 8px #0a2632` }, w.name));
-    for (let i = 1; i <= 15; i++) { const t = i * MARK_EVERY / w.metres, lit = i * MARK_EVERY <= far, next = !lit && (i - 1) * MARK_EVERY <= far && k === j.world && !done, side = i % 2 ? 1 : -1, x = course(k, t) + side * 46; if (lit || next) label(w.markName(i), x, Y(k)(t) - 3, side > 0, lit && i < 15 ? () => pickAt(k, i * MARK_EVERY) : null, chosen && arg.world === k && arg.metres === i * MARK_EVERY ? "color:#ffd45e" : next ? "color:#cfe6e2" : ""); }
+    for (let i = 1; i <= 15; i++) { const t = i * MARK_EVERY / w.metres, lit = i * MARK_EVERY <= far, next = !lit && (i - 1) * MARK_EVERY <= far && k === j.world && !done, side = i % 2 ? 1 : -1, x = course(k, t) + side * 46; if (lit || next) label(w.markName(i), x, Y(k)(t) - 3, side > 0, lit && i < 15 ? () => pickAt(k, i * MARK_EVERY) : null, chosen && arg.world === k && arg.metres === i * MARK_EVERY ? "color:#ffd45e" : next ? "color:#cfe6e2" : "", lit ? j.stars[`${k}:${i}`] ?? 0 : null); }
   });
   const y1 = high - FOOT - open.length * TALL; for (let i = 0; i < hidden; i++) box.append(h("div", { style: `position:absolute;left:0;right:0;top:${(y1 - i * MIST - 88) / high * 100}%;translate:0 -50%;text-align:center;font-size:46px;color:#d5ecee;text-shadow:0 0 10px #0d2f3d;opacity:${1 - i / (hidden + 1) * .6}` }, "?"));
   // you, and what you have on your rope
-  const moon = h("canvas", { width: 58, height: 58, style: "width:58px;height:58px;position:absolute;left:-74px;top:-44px" }), mark = h("div.here", { style: `position:absolute;${pos(course(k0, t0), Y(k0)(t0))};width:0;height:0` }, h("i"), done ? null : moon, pic(svg(poly([[0, 44], [50, 30], [100, 44], [76, 66], [24, 66]], "#e9d9bd") + poly([[0, 44], [50, 52], [100, 44], [50, 34]], "#cf8443") + cut([[42, 16], [58, 16], [62, 46], [38, 46]], "#f0503a") + cut([[43, 3], [57, 3], [58, 16], [42, 16]], "#fff8ef"), { cls: "you", label: "You are here" }))); mark.lastChild.style.cssText = "position:absolute;width:62px;height:62px;left:-31px;top:-41px;filter:drop-shadow(0 2px 3px #04161fd0)"; box.append(mark);
+  const moon = h("canvas", { width: 58, height: 58, style: "width:58px;height:58px;position:absolute;left:-74px;top:-44px" }), mark = h("div.here", { style: `position:absolute;${pos(course(k0, t0), Y(k0)(t0))};width:0;height:0` }, h("i"), done || j.ending ? null : moon, pic(svg(poly([[0, 44], [50, 30], [100, 44], [76, 66], [24, 66]], "#e9d9bd") + poly([[0, 44], [50, 52], [100, 44], [50, 34]], "#cf8443") + cut([[42, 16], [58, 16], [62, 46], [38, 46]], "#f0503a") + cut([[43, 3], [57, 3], [58, 16], [42, 16]], "#fff8ef"), { cls: "you", label: "You are here" }))); mark.lastChild.style.cssText = "position:absolute;width:62px;height:62px;left:-31px;top:-41px;filter:drop-shadow(0 2px 3px #04161fd0)"; box.append(mark);
 
-  const rowed = done ? TOTAL : along(j.world, j.metres), w = chosen ? WORLDS[arg.world] : WORLDS[here.world], from = chosen && arg.metres ? `from ${w.markName(arg.metres / MARK_EVERY)}` : "from the beginning";
-  const card = h("div.herecard", chosen ? [h("b", w.name), h("p", `Row here again, ${from}. Your journey waits where it is.`)] : [h("b", done ? "The whole way is rowed" : `${far(rowed)} rowed, ${far(TOTAL - rowed)} to go`), bar(rowed / TOTAL), h("p", done ? "Touch any place to row there again." : j.visit ? `You are visiting ${w.name}.` : j.metres > 0 || j.reached ? "Touch a lit place to row there again." : "Every light you reach stays lit.")]);
+  const rowed = done ? TOTAL : along(j.world, j.metres), got = gained(j, chosen ? arg.world : here.world), w = chosen ? WORLDS[arg.world] : WORLDS[here.world], from = chosen && arg.metres ? `from ${w.markName(arg.metres / MARK_EVERY)}` : "from the beginning";
+  const card = h("div.herecard", chosen ? [h("b", w.name), h("p", done ? `Row here again, ${from}, the way you remember it.` : `Row here again, ${from}. Your journey waits where it is.`), h("p", { style: "color:var(--gold)" }, `${got.stars} of 45 stars, ${got.found} of ${got.of} things found here`)] : [h("b", done ? "The whole way is rowed" : `${far(rowed)} rowed, ${far(TOTAL - rowed)} to go`), bar(rowed / TOTAL), h("p", done ? "Touch any place to row it the way you remember it, with her on the rope." : j.visit ? `You are visiting ${w.name}.` : j.metres > 0 || j.reached ? "Touch a lit place to row there again." : "Every light you reach stays lit."), h("p", { style: "color:var(--gold)" }, `${w.name}: ${got.stars} of 45 stars, ${got.found} of ${got.of} things found`)]);
   return {
     title: "Map", cls: "map", body: box, shelf: card, arg,
     main: chosen ? h("button.main", { onclick: () => game.visit(arg.world, arg.metres || 0) }, "Row here again") : done ? h("button.main", { onclick: () => screens.open("setout") }, "Set out again") : j.visit ? h("button.main", { onclick: () => game.leaveVisit() }, "Back to the journey") : null,

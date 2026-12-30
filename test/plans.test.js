@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLANS, Plan, chosen, expected, parts, suits, title } from "../src/game/plans.js";
-import { Play } from "../src/game/play.js";
+import { FILL, FULL, Play } from "../src/game/play.js";
 import { Story } from "../src/game/story.js";
 import { defineWorld } from "../src/game/course.js";
 
@@ -41,10 +41,10 @@ test("waves: each strong minute is announced, caught by pulls a little stronger 
   const p = new Plan({ kind: "waves", size: 0 }), part = seen(p, "part"), soon = seen(p, "soon"), wave = seen(p, "wave"), goal = seen(p, "goal");
   row(p, 16 * 60, { watts: q => (q.part === "hard" ? 135 : q.part === "cool" ? 90 : 120) });
   assert.deepEqual(part.map(x => x.part), ["warm", "hard", "recover", "hard", "recover", "hard", "recover", "hard", "cool"]);
-  assert.equal(soon.length, 4); assert.equal(wave.filter(w => w.caught).length, 4); assert.equal(p.caught, 4); assert.equal(goal.length, 1);
+  assert.equal(soon.length, 4); assert.equal(wave.filter(w => w.caught).length, 4); assert.equal(p.caught, 4); assert.equal(goal.length, 1); assert.equal(p.allows({ type: "strong" }), false, "nothing hard after a cool-down"); assert.equal(p.allows({ type: "soft" }), true);
   const q = new Plan({ kind: "waves", size: 0 }), w2 = seen(q, "wave"); row(q, 16 * 60); assert.equal(w2.filter(w => w.caught).length, 0);
 });
-test("no wish asks for a challenge that tonight's plan would leave out", () => { assert.ok(suits("free", "strong") && suits("steady", "strong") && suits("easy", "even")); assert.ok(!suits("easy", "strong") && !suits("waves", "even")); });
+test("no wish asks for a challenge that tonight's plan would leave out", () => { assert.ok(suits("free", "strong") && suits("steady", "hold") && suits("easy", "even")); assert.ok(!suits("easy", "strong") && !suits("steady", "strong") && !suits("waves", "even")); });
 test("a cool-down pays for easing off, up to a limit, and never for pulling on", () => {
   const p = new Plan({ kind: "easy", size: 0 }), eased = seen(p, "eased"); row(p, 15 * 60, { watts: q => (q.part === "cool" ? 80 : 120) }); assert.ok(eased.length > 10); assert.ok(p.eased <= 120);
   const q = new Plan({ kind: "easy", size: 0 }), no = seen(q, "eased"); row(q, 15 * 60); assert.equal(no.length, 0);
@@ -76,7 +76,7 @@ test("strong pulls in a strong minute count as clean and do not raise what is us
   const p = new Play(); let t = 0; const pull = (power, rest = 1.9) => { p.drive(t); t += .9; p.recovery(t); p.stroke({ power, driveTime: .9 }); t += rest; };
   for (let i = 0; i < 6; i++) pull(120); const usual = p.average; p.hard = true; for (let i = 0; i < 10; i++) pull(150); assert.equal(p.average, usual); assert.equal(p.clean, 16);
   const q = new Play(); let u = 0, boost = 0; q.gentle = true; q.addEventListener("boost", () => boost++); const soft = rest => { q.drive(u); u += .9; q.recovery(u); q.stroke({ power: 100, driveTime: .9 }); u += rest; };
-  for (let i = 0; i < 12; i++) soft(1.5); assert.equal(boost, 0); for (let i = 0; i < 4; i++) soft(2.2); assert.equal(boost, 1);
+  q.charge = FULL - 5 * FULL / FILL; for (let i = 0; i < 12; i++) soft(1.5); assert.ok(q.ready); assert.equal(boost, 0); for (let i = 0; i < 4; i++) soft(2.2); assert.equal(boost, 1);
 });
 
 test("when a world ends, a challenge well on its way counts and any other is over; nothing is carried into the next world", () => {

@@ -1,7 +1,8 @@
 // The Water Stair: the falling water, the leap over each edge, spray and rainbows, the bells, whoever lives here, and the valley that shines far below.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Euler, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, NormalBlending, PlaneGeometry, Quaternion, Vector3, Vector4 } from "../../../lib/three.module.min.js";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, NormalBlending, PlaneGeometry, Vector3, Vector4 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
+import { Flock } from "../flock.js";
 import { mixMood, named } from "../render.js";
 import stair, { LIP, TONGUE, falls, fallsIn, islesIn, leapOver, poolAt, pools, postAt, posts, sidesIn } from "../worlds/stair.js";
 import * as S from "../worlds/stair-models.js";
@@ -52,15 +53,6 @@ class Spray {
   well(x, y, z, high, wide, deep, out, size) { if (this.n >= this.wells || high < .05) return; this.U.uWell.value[this.n].set(x, y, z, high); this.U.uShape.value[this.n++].set(wide, deep, out, size); }
   done() { for (let i = this.n; i < this.wells; i++) this.U.uWell.value[i].w = 0; }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
-}
-
-/** Many of one small thing that moves. Each frame: clear(), add(), done(). */
-class Flock {
-  constructor(stage, build, count, shadow = false) { this.R = stage.R; this.mesh = stage.R.instances(stage.geo(build), count); this.mesh.userData.noShadow = !shadow; stage.R.world.add(this.mesh); this.max = count; this.n = 0; this.m = new Matrix4(); this.p = new Vector3(); this.q = new Quaternion(); this.e = new Euler(0, 0, 0, "YXZ"); this.k = new Vector3(); this.tint = this.mesh.geometry.attributes.tint; }
-  clear() { this.n = 0; }
-  add(x, y, z, turn = 0, size = 1, { pitch = 0, roll = 0, flap = 1, c = null, glow = 1 } = {}) { if (this.n >= this.max) return; this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e.set(pitch, turn, roll)), this.k.set(size * flap, size, size)); this.mesh.setMatrixAt(this.n, this.m); this.tint.setXYZW(this.n++, c ? c[0] : 1, c ? c[1] : 1, c ? c[2] : 1, glow); }
-  done() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = this.tint.needsUpdate = true; }
-  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); }
 }
 
 export default function (stage) {
@@ -118,7 +110,7 @@ export default function (stage) {
 
   // ---- over the edge. With the strong pulls it asked for, the boat leaps clear of the fall; without them it slides down the tongue; and a pull right on the lip gives a small hop.
   const crown = waterMesh(W => S.crown(W)); crown.visible = false;
-  let leap = null, before = stage.s, landed = 9, hit = 0, carry = 0, asked = null, swing = 0, swingSide = 1, dive = 0, next = null;
+  let leap = null, before = stage.s, landed = 9, hit = 0, carry = 0, asked = null, swing = 0, swingSide = 1, belled = 0, dive = 0, next = null;
   const fountain = [0, 0, 0, 0, 0], at = { s: 0, x: 0, y: 0 };
   function edge(dt) {
     const s = stage.s, f = next = fallsIn(s - 60, s + 170).find(f => s < f.s + f.run + 44) || null;
@@ -126,7 +118,7 @@ export default function (stage) {
       const small = poolAt(e.s - 1).small, power = asked?.fall === e.i ? asked.got / asked.n : small ? carry * .85 : 0;
       leap = { f: e, power: Math.max(power, stage.pulling ? .16 : 0), high: 1 };
       if (asked && stage.play?.challenge === asked) asked.left = 0;       // too late now: the edge is here
-      if (leap.power > .5) { swingSide = poolAt(e.s + 1).open || (e.i % 2 ? 1 : -1); moon.pull(); }
+      if (leap.power > .5) { swingSide = poolAt(e.s + 1).open || (e.i % 2 ? 1 : -1); belled = e.bell ? 1 : 0; moon.pull(); }
     }
     before = s; landed += dt;
     let lift = 0, slope = null;
@@ -264,13 +256,15 @@ export default function (stage) {
     if (landed < 3 && joy > .05) out.y += Math.abs(Math.sin(landed * 3.4)) * 1.5 * joy;      // that was not so bad
     out.y = Math.max(out.y, stair.sheetY(out.x, stage.s - (out.z - pos.z)) + size + .3);
   };
+  stage.moonAt.clear = true;
 
   // ---- the camera rises before an edge to look down the stair, and turns round to see the boat come over the fall
   stage.shot = () => {
     const f = next, grand = f && f.great ? 1 : 0, here = poolAt(stage.s), k = dive * (1 - swing) * (stage.calm ? .5 : 1), foot = here.kind === "C" ? 10 : here.kind === "K" ? 12 : 14.5, base = .23 + .09 * Math.sin(stage.s / 380 + 1.2), tilt = clamp(stage.pitch * .6, -.3, .3), cave = here.cave ? smooth(here.cave.s0 - 20, here.cave.s0 + 6, stage.s) * smooth(here.cave.s1 + 22, here.cave.s1 + 6, stage.s) : 0, peer = Math.max(sees, looking ? .4 : 0), up = f?.bell && !f.end ? smooth(190, 130, f.s - stage.s) * (1 - k) * (f.s > stage.s ? 1 : 0) * (1 - swing) : 0;
     const past = f ? smooth(-9, 3, stage.s - f.s) : 0;
-    shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(8.2, lerp(13.5, 8, past), grand), k), 4.6, swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(15, lerp(20, 12.5, past), grand), k), foot, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.25, -.31, grand), k) - k * tilt * .6, -.20 - tilt, swing) - peer * .12 + up * .085;
-    shot.fov = lerp(45, 51, Math.max(k, swing, up)); shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * 2.35, swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
+    const under = belled * swing;      // after a gate it looks up from low over the water, to the bell that is still ringing
+    shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(8.2, lerp(13.5, 8, past), grand), k), lerp(4.6, 2.1, belled), swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(15, lerp(20, 12.5, past), grand), k), foot + 2 * belled, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.25, -.31, grand), k) - k * tilt * .6, lerp(-.20, .065, belled) - tilt, swing) - peer * .12 + up * .085;
+    shot.fov = lerp(45, 51, Math.max(k, swing, up)) + 10 * under; shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * 2.35, swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
     return shot;
   };
 

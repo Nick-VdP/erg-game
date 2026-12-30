@@ -12,15 +12,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const clock = () => performance.now() / 1000;
 
 /** Show the browser's device list and connect. Must be called from a tap.
- *  onState gets "connecting", "live", "reconnecting" or "lost".
+ *  onState gets "connecting", "live", "reconnecting" or "lost". It is not lost while hopeful() says that it is still
+ *  wanted, as in the middle of a row: a PM5 that fell asleep wakes up at the next pull, however long that takes.
  *  device: a rower from known(), to connect to that one without the list; then no tap is needed. */
-export async function connect({ device, onPacket, onState = () => {}, retryDelays = RETRY_DELAYS }) {
+export async function connect({ device, onPacket, onState = () => {}, hopeful = () => false, retryDelays = RETRY_DELAYS }) {
   device ??= await navigator.bluetooth.requestDevice({
     // Newer firmware may not announce the discovery service, so match in three ways.
     filters: [{ services: [uuid(SERVICE.discovery)] }, { services: [uuid(SERVICE.info)] }, { namePrefix: "PM5" }],
     optionalServices: [uuid(SERVICE.rowing)],
   });
-  const link = new Link(device, onPacket, onState, retryDelays);
+  const link = new Link(device, onPacket, onState, hopeful, retryDelays);
   onState("connecting");
   try {
     await link.open();
@@ -56,8 +57,8 @@ export async function awaken(devices, signal) {
 }
 
 class Link {
-  constructor(device, onPacket, onState, retryDelays) {
-    Object.assign(this, { device, onPacket, onState, retryDelays, live: false, closed: false, session: 0 });
+  constructor(device, onPacket, onState, hopeful, retryDelays) {
+    Object.assign(this, { device, onPacket, onState, hopeful, retryDelays, live: false, closed: false, session: 0 });
     this.onDrop = () => { if (this.live && !this.closed) { this.live = false; this.#reconnect(); } };
     device.addEventListener("gattserverdisconnected", this.onDrop);
   }
@@ -118,8 +119,8 @@ class Link {
 
   async #reconnect() {
     this.onState("reconnecting");
-    for (const delay of this.retryDelays) {
-      await wait(delay);
+    for (let i = 0; i < this.retryDelays.length || this.hopeful(); i++) {
+      await wait(this.retryDelays[Math.min(i, this.retryDelays.length - 1)]);
       if (this.closed) return;
       try {
         await this.open();
