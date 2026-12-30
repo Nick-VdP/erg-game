@@ -79,25 +79,27 @@ export default function (stage) {
   function horizon() {
     const s = stage.s, y = storm.waterY(s), cam = R.camera.position, open = here.sea + here.keepers + here.rain + here.lost + here.top + .4 * here.gates;
     for (const m of [plain, deep]) { const g = m.userData.cell, z = stage.base - cam.z; m.position.set(Math.round(cam.x / g) * g, 0, stage.base - Math.round(z / g) * g); }
-    U.uFar.value.set((s < 700 ? s * .009 - 17 : floorAt(s)) - 4 - 90 * smooth(EDGE - 200, EDGE + 60, s), W.WHOLE.rain * here.rain + W.WHOLE.lost * here.lost + (1 - here.rain - here.lost), y - 150, here.eye); deep.visible = s < 900 || here.rain + here.lost > .02 || (s > W.LOOKOUT[0] - 700 && s < W.LOOKOUT[1] + 300);
+    U.uFar.value.set(floorAt(s) - 4 - 90 * smooth(EDGE - 200, EDGE + 60, s), W.WHOLE.rain * here.rain + W.WHOLE.lost * here.lost + (1 - here.rain - here.lost), y - 150, here.eye); deep.visible = s < 900 || here.rain + here.lost > .02 || (s > W.LOOKOUT[0] - 700 && s < W.LOOKOUT[1] + 300);
     banks.position.set(cam.x, U.uFar.value.x - 10, cam.z); banks.rotation.y = s * .00006; banks.scale.set(1, .55 + .75 * smooth(0, 5000 * M, s) - .75 * here.top, 1); banks.visible = open > .05 && here.hollow < .3;
     const near = smooth(200, 5700 * M, s), size = lerp(.42, 1.9, near * near); giant.visible = s < 5900 * M && open > .05; giant.position.set(cam.x * .4 - 250 + 60 * near, U.uFar.value.x - 8, cam.z - lerp(1050, 760, near)); giant.scale.setScalar(size);
   }
 
   // ---- lightning. It lights the clouds from inside, softly: at most one flash and its echo in a second, and never the whole picture
-  const flashes = [], bolts = [1, 2, 3].map(i => { seed(300 + i); const m = keep(R.instances(stage.geo(T.bolt, 0), 1)); m.material = paint.inst; m.userData.noShadow = m.userData.noMirror = true; m.visible = false; R.world.add(m); return m; }); let calm = 3, slot = 0;
+  const flashes = [], bolts = [1, 2, 3].map(i => { seed(300 + i); const m = keep(R.instances(stage.geo(T.bolt, 0), 1)); m.material = paint.inst; m.userData.noShadow = m.userData.noMirror = true; m.visible = false; R.world.add(m); return m; }); let calm = 3, slot = 0, struck = -9;
   /** ahead, across: where from the boat. high: above it. line: how long a visible bolt is, or 0. */
   function strike(ahead, across, high, power = 1, { reach = 36, line = 0, quiet = false } = {}) {
+    if (stage.time - struck < 1.1) return false; struck = stage.time;      // with the echo that makes two flashes in a second at the very most
     const s = stage.s + ahead, f = { s, x: storm.centre(s) + across, y: storm.waterY(stage.s) + high, t: 0, power: power * (stage.calm ? .4 : 1), reach, i: slot++ % 3, bolt: line ? bolts[slot % 3] : null, line, loud: quiet ? 0 : clamp(1.15 - ahead / 420, .15, 1), wait: .25 + ahead / 190 };
     for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i].i === f.i) end(flashes.splice(i, 1)[0]);
     flashes.push(f); if (f.bolt) { f.bolt.visible = true; f.turn = h2(slot, 5) * 6; }
+    return true;
   }
   const end = f => { U.uBolt.value[f.i].w = 0; if (f.bolt) f.bolt.visible = false; };
   function thunder(dt) {
     const wild = here.wall + .7 * here.hollow + .45 * here.rain * smooth(4900 * M, 5300 * M, stage.s) + .35 * here.gates * smooth(6900 * M, 7000 * M, stage.s) * smooth(12000 * M, 11900 * M, stage.s) + .3 * here.keepers * smooth(6300 * M, 6400 * M, stage.s) + .25 * here.top; let all = 0;
     calm -= dt; if (calm < 0) {
       calm = lerp(7, 2.6, wild) * (.75 + .7 * Math.random()); const side = Math.random() < .5 ? -1 : 1;
-      if (stage.s < 5800 * M && stage.s > 2300 * M && giant.visible && wild < .3) { const g = giant.position, r = giant.scale.x; strike(-g.z + stage.z(stage.s), 0, 0, .8, { reach: 60 * r, quiet: true }); const f = flashes.at(-1); f.fixed = [g.x + (Math.random() - .5) * 130 * r, g.y + (60 + Math.random() * 110) * r, g.z + 50 * r]; if (Math.random() < .5) sound("thunder", .16); }
+      if (stage.s < 5800 * M && stage.s > 2300 * M && giant.visible && wild < .3) { const g = giant.position, r = giant.scale.x; if (strike(-g.z + stage.z(stage.s), 0, 0, .8, { reach: 60 * r, quiet: true })) flashes.at(-1).fixed = [g.x + (Math.random() - .5) * 130 * r, g.y + (60 + Math.random() * 110) * r, g.z + 50 * r]; if (Math.random() < .5) sound("thunder", .16); }
       else if (wild > .05 && here.top < .5) { const w = storm.halfWidth(stage.s + 100); strike(50 + Math.random() * 190, side * (w + 8 + Math.random() * 26), -8 + Math.random() * 40, (.7 + .5 * Math.random()) * Math.min(1, wild + .25), { reach: 30 + 26 * Math.random(), line: Math.random() < .4 * wild ? 55 : 0 }); }
     }
     for (let i = flashes.length - 1; i >= 0; i--) {
@@ -133,16 +135,17 @@ export default function (stage) {
     const p = play(), g = p?.gaps, usual = g?.length ? g.reduce((x, y) => x + y, 0) / g.length : 2.7, resting = o.menu || !p || p.driveAt === null ? 0 : p.resting, want = resting > (asked() && asked().type === "rest" ? 1.7 : usual + .5) ? 1 : 0;
     if (want && lull < .05) sound("lift", .8); lull += (want - lull) * Math.min(1, dt * (want ? 1.8 : 1.1));
     soar = Math.max(0, Math.min(soar + (lull > .1 && want ? 3.6 * lull : -(.35 + .045 * soar)) * dt, Math.max(roomAbove(), soar - 4 * dt))); hope *= Math.exp(-dt * .35);
-    stage.liftTo = o.menu ? 0 : clamp(.18 * Math.sin(stage.time * .23) + hope + lull, -1, 1); shake *= Math.exp(-dt * 2.2);
+    stage.liftTo = o.menu ? 0 : clamp(.18 * Math.sin(stage.time * .23) + hope + lull, -1, 1); shake *= Math.exp(-dt * (stage.calm ? 30 : 2.2));
     stage.liftBy = soar + crossed * 22 + Math.sin(stage.time * 11) * shake * .10; stage.moon.dim = -.35 * lull - .25 * bright - .25 * crossed / 3;
   }
+  const larger = (dt, menu) => { grow += ((menu ? 1 : 1.9) - grow) * Math.min(1, dt * .8); stage.moon.grow = grow; };      // in the menu she floats beside you, and must leave room for you
   const looking = () => smooth(W.LOOKOUT[0] - 215, W.LOOKOUT[0] - 90, stage.s) * smooth(W.LOOKOUT[1] + 5, W.LOOKOUT[1] - 120, stage.s);
   stage.shot = () => { const v = storm.view, l = looking(), n = crossed / 3; return { ...v, dist: v.dist + soar * .42 + 3 * l + 2.5 * n, high: v.high + soar * .36 + 3.2 * l + 4.4 * crossed + 2 * n, pitch: v.pitch - soar * .0055 - .235 * l - .10 * n, fov: v.fov + soar * .35 + 5 * l + 4 * n }; };
 
   // ---- she is above and ahead, and the boat hangs from her
   const lines = [stage.rope(12, .04, [.72, .56, .36]), stage.rope(12, .04, [.72, .56, .36]), stage.rope(10, .055, [.72, .56, .36])];
-  stage.moon.ropeOn = false; stage.moon.grow = 1.9;
-  stage.moonAt = out => { const t = stage.time; out.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, .4 + Math.sin(t * .31) * .6).setY(stage.pos.y + 7.7 + Math.sin(t * .9) * .25 + .8 * lull); };
+  stage.moon.ropeOn = false; let grow = 1;
+  stage.moonAt = out => { const t = stage.time; out.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, -1.5 + Math.sin(t * .31) * .5).setY(stage.pos.y + 7.1 + Math.sin(t * .9) * .25 + .8 * lull); };
   function ropes(menu) {
     const m = stage.moon, g = stage.boat.group, t = stage.time, wild = .5 + here.wall + .5 * here.rain; g.rotation.z += Math.sin(t * .8) * .03 * wild + Math.sin(t * 9) * .035 * shake; g.rotation.x += Math.sin(t * .63 + 1) * .02 + .05 * lull; g.updateMatrixWorld();
     c.lerpVectors(stage.pos, m.pos, menu ? .5 : .42); c.y += .3; const p = m.pulse, light = { glow: [1, .85, .5], strands: m.strands };
@@ -184,8 +187,8 @@ export default function (stage) {
     gliders.clear(); greet *= Math.exp(-dt * .5);
     for (const s0 of W.GLIDERS) {
       const q = s0 - stage.s; if (q > 420 || q < -330) continue; const add = (i, d, x, y, size, pitch = 0) => { const t = stage.time * .55 + i * 1.9, s = stage.s + d; if (d < -40 || d > 330) return; gliders.add(storm.centre(s) + x + Math.sin(t * .3) * 3, storm.waterY(stage.s) + y + Math.sin(t) * 1.4 + 3 * greet, stage.z(s), size, storm.heading(s) + .12 * Math.sin(t * .23), pitch + .12 + .05 * Math.cos(t), (i > 4 ? 0 : -Math.sign(x) * (y < 0 ? -.30 : .42)) + .16 * Math.sin(t * .37 + i) + (i === greetWho ? greet * .9 : 0), t * 1.9, 0, .34, .5 + greet); };
-      [[30, -27, -10, 12], [62, 30, -12, 16], [98, -34, -8, 16], [124, 36, 11, 13], [160, -22, 20, 11]].forEach(([d0, x, y, size], i) => add(i, q * .48 + d0 - 30, x, y, size));
-      const k = smooth(150, -170, q); add(5, lerp(-36, 104, k), lerp(-3, 15, k), lerp(-22, 11, smooth(.30, .85, k)), 17, .35 * smooth(.3, .5, k) * smooth(.9, .6, k));      // this one comes from behind, underneath
+      [[30, -30, -9, 16], [64, 33, -11, 21], [104, -36, -3, 21], [128, 40, 13, 17], [168, -22, 22, 15]].forEach(([d0, x, y, size], i) => add(i, q * .48 + d0 - 30, x, y, size));
+      const k = clamp((170 - q) / 330); add(5, lerp(-40, 96, k), lerp(-2, 13, k), lerp(-25, 12, smooth(.34, .80, k)), 20, .35 * smooth(.3, .5, k) * smooth(.9, .6, k));      // this one comes from behind, underneath
     }
     gliders.done();
   }
@@ -309,7 +312,7 @@ export default function (stage) {
   return {
     tick(dt, o) {
       Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 2, 11, .5, 0); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
-      leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
+      larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
       stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
     },
     event(name, q) {
@@ -317,7 +320,7 @@ export default function (stage) {
       else if (name === "challengeStep") answers[q.kind]?.(q, q.got);
       else if (name === "challengeDone") { if (q.kind === "door" || q.kind === "last") { won = W.doors(q.s, q.s + 200)[0]?.i ?? -1; sound(q.kind === "last" ? "shimmer" : "thunder", .8); burst(40, 1.6); } if (q.kind === "bow") closing = 1; if (q.kind === "lighthouse") found = 1; if (q.kind === "birds") plumes = 1; if (q.kind === "stars") stage.sound?.quiet?.(); }
       else if (name === "challengeOver") { if (q.kind === "bow") closing = Math.max(closing, .5); if (q.kind === "birds") plumes = 1; }
-      else if (name === "rebase") { /* everything here asks for its place in every frame */ }
+      else if (name === "beat" && q.do === "strike") { const side = h2(q.at, 1) < .5 ? -1 : 1, s = stage.s + 105; strike(105, side * (storm.halfWidth(s) + 3), 14, 1.25, { reach: 46, line: 62 }); shake = Math.max(shake, .5); }
     },
     dispose() { lines.forEach(r => r.dispose()); mine.forEach(m => stage.remove(m)); stage.moon.grow = 1; U.uBolt.value.forEach(q => q.set(0, 0, 0, 0)); stage.sound?.near?.("wind", 0); stage.sound?.hum?.(0); },
   };

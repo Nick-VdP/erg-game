@@ -19,7 +19,8 @@ export default function (stage) {
   const gap = { dir: new Vector3(), size: .02 }, wide = m => (1.05 + 1.3 * smooth(0, 9000, m) + 1.5 * smooth(8000, 13400, m) + 2.0 * smooth(13200, 14950, m)) / 57.3;
   const ending = makeEnding(stage, { gap, earth });
   function hole() {
-    const m = metre(), up = lerp(.095, .155, smooth(9000, 14900, m)); gap.dir.set(0, Math.sin(up), -Math.cos(up)); gap.size = wide(m); G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
+    const m = metre(), up = lerp(.095, .155, smooth(9000, 14900, m)); gap.dir.set(0, Math.sin(up), -Math.cos(up)); gap.size = wide(m);
+    if (stage.o?.menu && ending.gone) { const cam = R.camera, tall = cam.aspect < 1, yaw = cam.rotation.y + (tall ? .13 : -.22), e = tall ? .015 : .12; gap.dir.set(-Math.sin(yaw) * Math.cos(e), Math.sin(e), -Math.cos(yaw) * Math.cos(e)); gap.size *= tall ? .8 : 1; }      // on the home screen she is where you look G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
     v.set(Math.sin(.62), Math.cos(.62), 0).cross(gap.dir).normalize(); G.uBand.value.copy(v);
     if (ending.t > 12) return; const g = earth.group, k = shots.look, cam = R.camera.position; g.visible = m < 13300; if (!g.visible) return; earth.tide = 2;
     const far = 300, size = lerp(.40, .15, smooth(0, 12000, m)); a.set(.02, -.235, -1).normalize().multiplyScalar(far).add(cam); b.set(stage.pos.x + 40, stage.pos.y - 150, stage.pos.z - 150); a.lerp(b, k); g.position.copy(a); g.scale.setScalar(lerp(size, .92, k)); g.rotation.set(lerp(.42, .12, k), 2.5 + m * .00006, 0); g.updateMatrixWorld(); G.uEarth.value = lerp(1.25, 1.5, k);
@@ -41,7 +42,7 @@ export default function (stage) {
   // ---- she floats ahead of you now, on a rope that hangs loose. Once she runs off, to be caught
   let away = 0, chase = -1, skip = 0, wet = true, loops = -1; const spot = new Vector3(), rope = stage.rope(24, .035, [.72, .56, .36]);
   stage.moonAt = out => {
-    const t = stage.time; if (ending.gone) return ending.place(out); const dark = smooth(13200, 13420, metre()), s = stage.s + away;
+    const t = stage.time; const dark = smooth(13200, 13420, metre()), s = stage.s + away;
     out.copy(stage.pos).addScaledVector(stage.ahead, lerp(5.6, 2.2, dark) + Math.sin(t * .23) * .6).addScaledVector(stage.right, lerp(-4.9, -2.6, dark) + Math.sin(t * .31) * .4); out.y += lerp(3.4, 3.3, dark) + Math.sin(t * .47) * .3;
     if (away > .5) { const k = smooth(.5, 12, away), hop = Math.abs(Math.sin(skip)); spot.set(empty.path(s) + Math.sin(skip * .5) * 4.5, empty.waterY(s) + 1.7 + hop * 7, stage.z(s)); out.lerp(spot, k); }
     if (loops >= 0) { const f = loops / 4.4, c = f * Math.PI * 4 - 2.2, r = 6.5 * Math.sin(Math.min(1, f * 1.0) * Math.PI) ** .5; spot.copy(stage.pos).addScaledVector(stage.ahead, Math.cos(c) * r + 1).addScaledVector(stage.right, Math.sin(c) * r); spot.y += 3.2 + Math.sin(c * .5) * 1.2; out.lerp(spot, smooth(0, .15, f) * smooth(1, .82, f)); }
@@ -128,7 +129,7 @@ export default function (stage) {
 
   // ---- the lake: a slow whirl of stars, as wide as the eye can see
   const N = 6200, rnd = mulberry(15), tri = new BufferGeometry(); tri.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 1, -.86, 0, -.5, .86, 0, -.5]), 3)); tri.setAttribute("seed", new InstancedBufferAttribute(Float32Array.from({ length: N * 4 }, (_, i) => (i % 4 ? rnd() : rnd() ** .62)), 4)); const uWhirl = { value: { x: 0, y: 0, z: 0, w: 0 } }, uTurn = { value: { x: 0, y: 0, z: 0, w: 0 } };
-  const whirl = new InstancedMesh(tri, R.raw(`in vec3 position; in vec4 seed; uniform mat4 viewMatrix,projectionMatrix; uniform vec4 uWhirl,uTurn; uniform vec3 uCam; uniform float uTime; out vec3 vC; void main(){ float r=8.+seed.x*205., arm=floor(seed.y*3.)/3.*6.2832, spread=(seed.z-.5)*(1.-.35*seed.x), a=arm+r*.026+spread*spread*sign(spread)*3.2-uTurn.x*(1.4-.8*seed.x); vec3 c=vec3(uWhirl.x+cos(a)*r,uWhirl.y+.25+(seed.w-.5)*(1.2+6.*exp(-r*.05))+.5*sin(r*.10-uTime*.8),uWhirl.z+sin(a)*r); float t=uTime*(.5+seed.w)+seed.z*40.; float size=mix(.10,.52,pow(seed.w,3.))*(1.+uTurn.y*.35); vec3 q=position*size; q=vec3(q.x*cos(t)-q.z*sin(t),q.z*.35*sin(t*.7),q.x*sin(t)+q.z*cos(t)); vec3 p=c+q; float d=length(p-uCam), wave=exp(-pow((r-uTurn.z)/12.,2.))*uTurn.w; vec3 col=mix(vec3(1.,.80,.46),mix(vec3(.55,.62,1.1),vec3(.95,.55,.85),fract(seed.y*17.)),smoothstep(.05,.75,seed.x)); vC=col*(.42+1.0*pow(seed.w,4.))*(.7+uTurn.y*1.1+wave*2.6)*(1.-smoothstep(.15,.5,abs(spread))*.45)*smoothstep(2.,7.,d)*smoothstep(430.,300.,d); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`, { uniforms: { ...G, uWhirl, uTurn }, blending: AdditiveBlending, transparent: true, depthWrite: false }), N); whirl.frustumCulled = false; R.fx.add(whirl);
+  const whirl = new InstancedMesh(tri, R.raw(`in vec3 position; in vec4 seed; uniform mat4 viewMatrix,projectionMatrix; uniform vec4 uWhirl,uTurn; uniform vec3 uCam; uniform float uTime; out vec3 vC; void main(){ float r=8.+seed.x*205., arm=floor(seed.y*3.)/3.*6.2832, spread=(seed.z-.5)*(1.-.35*seed.x), a=arm+r*.024+spread*spread*sign(spread)*2.3-uTurn.x*(1.4-.8*seed.x); vec3 c=vec3(uWhirl.x+cos(a)*r,uWhirl.y+.25+(seed.w-.5)*(1.2+6.*exp(-r*.05))+.5*sin(r*.10-uTime*.8),uWhirl.z+sin(a)*r); float t=uTime*(.5+seed.w)+seed.z*40.; float size=mix(.16,.80,pow(seed.w,3.))*(1.+uTurn.y*.35); vec3 q=position*size; q=vec3(q.x*cos(t)-q.z*sin(t),q.z*.35*sin(t*.7),q.x*sin(t)+q.z*cos(t)); vec3 p=c+q; float d=length(p-uCam), wave=exp(-pow((r-uTurn.z)/12.,2.))*uTurn.w; vec3 col=mix(vec3(1.,.80,.46),mix(vec3(.55,.62,1.1),vec3(.95,.55,.85),fract(seed.y*17.)),smoothstep(.05,.75,seed.x)); vC=col*(.75+1.6*pow(seed.w,4.))*(.8+uTurn.y*1.2+wave*2.6)*(1.-smoothstep(.15,.5,abs(spread))*.45)*smoothstep(2.,7.,d)*smoothstep(430.,300.,d); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`, { uniforms: { ...G, uWhirl, uTurn }, blending: AdditiveBlending, transparent: true, depthWrite: false }), N); whirl.frustumCulled = false; R.fx.add(whirl);
   let turning = 0, glow = 0, wave = 999;
   function lake(dt) { const d = Math.abs(stage.s - LAKE); whirl.visible = d < 620; if (!whirl.visible) return; const k = got("lake"); glow += ((ask?.kind === "lake" ? .25 + .75 * k : .25) - glow) * Math.min(1, dt); turning += dt * (.030 + .12 * glow); wave += dt * 42; Object.assign(uWhirl.value, { x: empty.centre(LAKE), y: empty.waterY(LAKE), z: stage.z(LAKE) }); Object.assign(uTurn.value, { x: turning, y: glow, z: wave, w: Math.exp(-wave / 110) }); }
 
@@ -140,21 +141,22 @@ export default function (stage) {
   }
 
   // ---- where it is seen from
-  const shots = { look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed)); let lastDt = .016;
+  const shots = { lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
   stage.shot = () => {
-    const end = ending.shot(lastDt); if (end) return end.eye ? end : end; const o = { side: .23 + .07 * Math.sin(stage.s / 380 + 1.2) }, mix = (k, to) => { if (k > .001) for (const n in to) o[n] = lerp(o[n] ?? { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, off: 1.15 }[n], to[n], k); };
-    mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .52, fov: 38, pitch: -.12, dist: 12 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
+    const end = ending.shot(); if (end) return end; const o = { side: .23 + .07 * Math.sin(stage.s / 380 + 1.2) }, mix = (k, to) => { if (k > .001) for (const n in to) o[n] = lerp(o[n] ?? { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, off: 1.15 }[n], to[n], k); };
+    mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 9.5, pitch: -.205, dist: 15, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .52, fov: 38, pitch: -.12, dist: 12 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
     return o;
   };
-  function look(dt) { lastDt = dt; const m = metre(), d = 12030 * U - stage.s; toward("look", ask?.kind === "look", .9, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little", 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
+  function look(dt) { const m = metre(), d = 12030 * U - stage.s; toward("look", ask?.kind === "look", .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little", 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
 
   let fell = .5, bloom = 0, silent = false;
   return {
+    get t() { return ending.t; },
     tick(dt) {
-      sky.clear(); figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); earth.tick(dt); cord();
+      sky.clear(); figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord();
       const m = metre(), dark = smooth(13150, 13480, m); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
       G.uAir.value.set(lerp(1, .05, dark) * (ending.gone ? 1 + G.uDawn.value.w * 6 : 1), 1 + bloom * 1.1, 1, fell);
-      const hush = m > DARK / U && !ending.gone; if (hush !== silent) { silent = hush; stage.quiet = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
+      const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
       sky.done(); figures.done();
     },
     event(name, d) {

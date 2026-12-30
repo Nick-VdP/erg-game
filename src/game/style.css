@@ -160,14 +160,25 @@ button.main:has(.gems) { display: flex; align-items: center; justify-content: ce
 .goods.tones button { width: 64px; min-height: 60px; }
 .about { padding: 0 max(20px, calc(50vw - 300px)); min-height: 52px; display: grid; align-content: center; } .about b { font-size: 21px; } .about span { font-size: 16px; font-weight: 500; color: var(--soft); }
 
-/* map */
-.sheet.map > .body { padding: 0; position: relative; } .sheet.map > .body > * { max-width: none; }
-.land { position: relative; width: 100%; } .land canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; } .land svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.land button { position: absolute; background: none; clip-path: none; padding: 0; min-height: 48px; min-width: 48px; }
+/* map: an open book of two pages, wider than a phone held upright */
+.sheet.map { grid-template-rows: 1fr auto auto; } .sheet.map > footer::before { display: none; }
 .sheet.map > header { position: absolute; inset: 0 0 auto; z-index: 1; max-width: none; background: linear-gradient(#0d2f3de6, #0d2f3d00); pointer-events: none; padding-bottom: 30px; }
-.sheet.map { grid-template-rows: 1fr auto auto; }
-.herecard { padding: 14px 20px 4px; width: 100%; max-width: 640px; margin-inline: auto; display: grid; gap: 4px; position: relative; } .herecard b { font-size: 21px; } .herecard p { color: var(--soft); font-size: 16px; }
+.sheet.map > .body { padding: 0; position: relative; overflow: auto; scroll-snap-type: x mandatory; } .sheet.map > .body > * { max-width: none; }
+.land { --page: min(100vw, 560px); position: relative; width: var(--page); } .land.two { --page: min(94vw, 560px); width: calc(var(--page) * 2.035); }
+.land canvas { position: absolute; } .page { position: absolute; top: 0; bottom: 0; left: 0; width: var(--page); scroll-snap-align: start; pointer-events: none; } .page + .page { left: auto; right: 0; scroll-snap-align: end; }
+.land > * { --under: #0a2632; } .land button { position: absolute; background: none; clip-path: none; padding: 0; min-height: 48px; min-width: 48px; }
+.land .name { translate: -50% -50%; min-height: 60px; padding: 0; display: grid; justify-items: center; align-content: center; gap: 5px; font-size: 27px; line-height: 1; white-space: nowrap; text-shadow: 0 0 9px var(--under), 0 0 5px var(--under), 0 2px 3px var(--under); }
+.land .name small { display: flex; align-items: center; gap: 5px; font-size: 17px; color: #ffd45e; } .land .name .wish { width: 17px; height: 17px; }
+.land .mark { position: absolute; translate: 0 -50%; display: grid; align-content: center; gap: 2px; min-height: 52px; padding: 0 4px 0 calc(var(--page) * var(--half) / 400); font-size: 17px; line-height: 1.05; text-align: left; text-shadow: 0 0 6px var(--under), 0 0 3px var(--under), 0 1px 2px var(--under); }
+.land .mark.left { padding: 0 calc(var(--page) * var(--half) / 400) 0 4px; text-align: right; justify-items: end; }
+.land .mark.under { translate: -50% 0; padding: calc(var(--page) * .115) 0 0; text-align: center; justify-items: center; }
+.stars { display: block; width: 72px; height: 24px; background: var(--stars) 0 calc(var(--n) * -24px) / 72px 96px; }
+.land .next { color: #eaf4f4; opacity: .85; } .land .on { color: #ffd45e; }
+.land .moment.on { background: radial-gradient(closest-side, #ffd45e00 80%, #ffe08a 90%, #ffd45e66 94%, #ffd45e00); }
+.herecard { padding: 14px 20px 4px; width: 100%; max-width: 640px; margin-inline: auto; display: grid; align-content: start; gap: 4px; min-height: 124px; position: relative; } .herecard b { font-size: 21px; line-height: 1.2; } .herecard p { color: var(--soft); font-size: 16px; min-height: 43px; }
+.herecard .title b { white-space: nowrap; } .herecard .title { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .herecard small { font-size: 16px; font-weight: 500; color: var(--soft); white-space: nowrap; } .herecard .stars { flex: none; width: 84px; height: 28px; background-position-y: calc(var(--n) * -28px); background-size: 84px 112px; }
 
+.here { position: absolute; width: 0; height: 0; pointer-events: none; } .land .here canvas { width: 58px; height: 58px; left: -74px; top: -44px; } .here svg { position: absolute; width: 62px; height: 62px; left: -31px; top: -41px; filter: drop-shadow(0 2px 3px #04161fd0); }
 .here i { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; background: radial-gradient(#fff3d6aa, #ffd45e44 45%, #ffd45e00 70%); animation: here 2.4s ease-in-out infinite alternate; }
 @keyframes here { from { opacity: .45; transform: scale(.8); } }
 
@@ -194,6 +205,8 @@ input[type=range]::-moz-range-track { height: 10px; background: #0f3644; } input
   .sheet > footer { padding-top: 6px; padding-bottom: calc(8px + var(--bottom)); } .sheet > footer .back, .sheet > footer .main { min-height: 50px; }
   .sheet.clear { grid-template: auto 1fr auto / min(56vw, 520px); justify-content: end; } .sheet.clear > header { grid-area: 1 / 1; background: var(--deep); } .shelf { grid-area: 2 / 1; background: var(--deep); padding-top: 4px; align-content: start; overflow: auto; } .sheet.clear > .body { display: none; } .sheet.clear > footer, .kinds, .goods, .about { padding-inline: 16px; }
   .goods button { min-height: 88px; }
+  .sheet.map { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(300px, 44vw); } .sheet.map > .body { grid-area: 1 / 1 / 2 / 3; } .land { --page: min(62vw, 560px); } .land.two { --page: min(49vw, 560px); }
+  .herecard { padding: 8px 20px 10px calc(24px + var(--left)); max-width: none; min-height: 72px; align-content: center; gap: 2px; } .herecard p { min-height: 0; font-size: 15px; line-height: 1.25; } .sheet.map > footer { align-content: center; padding-top: 8px; }
   .after .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; } .sheet.after > .body > *, .sheet.after > header { max-width: 860px; }
 }
 

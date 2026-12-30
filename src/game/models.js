@@ -135,15 +135,15 @@ export function bridge(B, x0, x1, y0, y1, z) {
   for (const t of [.14, .86]) for (const s of [-1.3, 1.3]) { const q = P(t); B.tube([[q[0], -1.5, z + s], [q[0], q[1], z + s]], .22, 6, PAL.dark, [0, 0]); }
   for (const t of [.3, .7]) { const q = add(P(t), [0, 1.2, 1.5]); B.tube([q, add(q, [0, .9, 0])], .06, 4, PAL.dark, [0, 0]); B.ico(add(q, [0, 1.15, 0]), .26, 0, 0, PAL.lamp, [4, 0, .6]); }
 }
+/** Without its sails: they turn, so the actors draw them. MILL says where: how high the hub is, and how far out along the way it looks. */
+export const MILL = { up: 8.1, out: 2.1 };
+export function sails(B) {
+  B.ico([0, 0, 0], .35, 1, 0, PAL.dark);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), at = (u, v, w = 0) => [u * c - v * s, u * s + v * c, w]; B.tube([[0, 0, 0], at(5.2, 0)], .1, 4, PAL.dark, [0, 1]); for (let i = 0; i < 4; i++) B.quad(at(1 + i, .08, .02), at(1.94 + i, .08, .02), at(1.94 + i, 1 + i * .05, .16), at(1 + i, .95 + i * .05, .16), i % 2 ? PAL.cream : mix3(PAL.cream, PAL.roof[2], .25)); }
+}
 export function windmill(B, p, turn) {
   const st = [hex("#f0dfc6"), hex("#e6d0b4"), hex("#f7e9d2")], ring = (y, r) => Array.from({ length: 8 }, (_, k) => { const a = (k + .5) / 8 * 6.283; return [p[0] + Math.cos(a) * r, p[1] + y, p[2] + Math.sin(a) * r]; });
   B.loft([ring(-1, 2.6), ring(3, 2.2), ring(8, 1.6)], () => pick(st), [0, 0]); B.loft([ring(8, 1.95), ring(9.1, 1.5), ring(10.8, .1)], pick(PAL.roof), [PAL.dark, 1]);
-  const f = [Math.sin(turn), 0, Math.cos(turn)], side = [f[2], 0, -f[0]], hub = add(add(p, [0, 8.1, 0]), mul(f, 2.1));
-  B.ico(hub, .35, 1, 0, PAL.dark);
-  for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2 + .4, d = add(mul(side, Math.cos(a)), [0, Math.sin(a), 0]), e = add(mul(side, -Math.sin(a)), [0, Math.cos(a), 0]), at = (u, v) => add(add(hub, mul(d, u)), mul(e, v));
-    B.tube([hub, at(5.2, 0)], .1, 4, PAL.dark, [0, 1]); B.quad(at(1, .08), at(5, .08), at(5, 1.15), at(1, .95), PAL.cream);
-  }
   for (const [y, a] of [[2.4, .3], [5.2, .1]]) B.box(add(add(p, [0, y, 0]), mul([Math.sin(turn + a), 0, Math.cos(turn + a)], 2.05 - y * .07)), [.7, 1.1, .35], PAL.lamp, turn + a, [2.6, 0, .5]);
 }
 export function stones(B, p) {
@@ -229,7 +229,7 @@ export function horizon(B) {
   for (let j = 0; j <= rows; j++) { const row = []; for (let i = 0; i < N * 2; i++) { const a = (i + (j % 2) * .5 + rr(-.25, .25)) / (N * 2) * 6.283, d = 560 + j * 52 + rr(-14, 14), x = Math.cos(a) * d, z = Math.sin(a) * d; row.push([x, 26 + height(x, z) + rr(-4, 4) - (j === 0 ? 30 : 0), z]); } pts.push(row); }
   const face = (a, b, c) => { const m = mul(add(add(a, b), c), 1 / 3), h = m[1] - 26, line = 70 + rr(-12, 12); B.tri(a, b, c, h > line ? snow : h > 24 + rr(-8, 8) ? pick(rk) : pick(low), [0, 0, .42]); };
   for (let j = 0; j < rows; j++) for (let i = 0; i < N * 2; i++) { const k = (i + 1) % (N * 2), a = pts[j][i], b = pts[j][k], c = pts[j + 1][k], d = pts[j + 1][i]; if (j % 2) { face(a, b, c); face(a, c, d); } else { face(a, b, d); face(b, c, d); } }
-  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rr(-.1, .1), d = 1000, y = rr(200, 330), s = rr(18, 42), n = 5, ux = -Math.sin(a), uz = Math.cos(a); for (let k = 0; k < n; k++) { const t = (k / (n - 1) - .5) * 2, r = s * (1 - .65 * t * t) * rr(.55, .8); B.ico([Math.cos(a) * d + ux * t * s * 2.1, y + r * .35, Math.sin(a) * d + uz * t * s * 2.1], [r * 1.25, r * .8, r * 1.25], 1, .09, hex("#fff3ea"), [.1, 0, .72], y - s * .12); } }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rr(-.1, .1), d = 1000, y = rr(150, 285), s = rr(18, 42), n = 5, ux = -Math.sin(a), uz = Math.cos(a); for (let k = 0; k < n; k++) { const t = (k / (n - 1) - .5) * 2, r = s * (1 - .65 * t * t) * rr(.55, .8); B.ico([Math.cos(a) * d + ux * t * s * 2.1, y + r * .35, Math.sin(a) * d + uz * t * s * 2.1], [r * 1.25, r * .8, r * 1.25], 1, .09, hex("#fff3ea"), [.1, 0, .72], y - s * .12); } }
 }
 
 /** A six-sided crystal around the origin. */

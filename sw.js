@@ -2,7 +2,7 @@
 // A copy only ever changes as a whole, so old and new files never meet. Every visit asks for what is new and puts it aside;
 // once all of it is there, the game opens from it. If that takes longer than PATIENCE, this visit still gets the old copy
 // and the next one the new.
-const SET = "erg-game-set-", WHICH = "erg-game-which", PATIENCE = 3000, TOO_LONG = 240000;
+const SET = "erg-game-set-", WHICH = "erg-game-which", BEFORE = "erg-game", PATIENCE = 3000, TOO_LONG = 240000;
 const root = new URL("./", self.location.href).href, WHOLE = root + "whole";      // a note in a copy that has everything
 
 /** The files a file asks for by itself, so that there is no list of files to keep. */
@@ -17,13 +17,14 @@ async function current() {
   if (now === undefined) now = await (await (await caches.open(WHICH)).match(root))?.text() ?? null;
   return now && await caches.has(now) ? caches.open(now) : null;
 }
+const stored = async url => { try { return await (await current())?.match(url); } catch { return undefined; } };       // whatever is wrong with the copy, there is still the network
 /** Goes over to a copy that has become whole. Only as the game opens, never in the middle of a visit. */
 async function change() {
   await current();
   for (const name of await sets()) {
     const set = await caches.open(name); if (name === now || !await set.match(WHOLE)) continue;
     await set.delete(WHOLE); await (await caches.open(WHICH)).put(root, new Response(name)); now = name;
-    for (const k of await caches.keys()) if (k !== WHICH && k !== name) await caches.delete(k);
+    for (const k of [BEFORE, ...await sets()]) if (k !== name) await caches.delete(k);
   }
 }
 
@@ -68,10 +69,10 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   const { request } = e, url = new URL(request.url), key = url.origin + url.pathname.replace(/index\.html$/, "");
   if (request.method !== "GET" || !key.startsWith(root)) return;
-  if (request.mode !== "navigate") e.respondWith((async () => await (await current())?.match(key) ?? fetch(request))());
+  if (request.mode !== "navigate") e.respondWith(stored(key).then(r => r ?? fetch(request)));
   else if (key === root) e.respondWith((async () => {
-    await change(); const news = update(false); e.waitUntil(news);
-    if (now) { await Promise.race([news, new Promise(r => setTimeout(r, PATIENCE))]); await change(); }
-    return await (await current())?.match(root) ?? fetch(request);
+    await change().catch(() => {}); const news = update(false); e.waitUntil(news);
+    if (now) { await Promise.race([news, new Promise(r => setTimeout(r, PATIENCE))]); await change().catch(() => {}); }
+    return await stored(root) ?? fetch(request);
   })());
 });

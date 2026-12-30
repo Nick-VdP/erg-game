@@ -159,7 +159,7 @@ const asks = [
   [12330, "bow", "soft", 5, "5 slow recoveries", "They saw you"],
 ].map(([m, kind, type, n, call, done, say]) => ({ s: Math.round(m * U), kind, type, n, call, done, say }));
 /** The last thing the story asks for. It goes on asking until the world ends; what comes of it is in actors/empty-ending.js. */
-export const ASK = { s: CALL, kind: "gap", type: "rest", n: 5, call: "Stop rowing", done: " ", say: "That's far enough.", seconds: 900 };
+export const ASK = { s: CALL, kind: "gap", type: "rest", n: 8, call: "Stop rowing", done: " ", say: "That's far enough.", seconds: 900 };
 asks.push(ASK);
 
 const empty = defineWorld({

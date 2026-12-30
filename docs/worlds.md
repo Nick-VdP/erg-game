@@ -28,7 +28,8 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 | `scenery({ B, w, index, s0, s1, len, put })` | Builds what stands still in the stretch s0 to s1 into Builder `B`, at `[x, height, -(s - s0)]`. `put(x, s, sink)` gives a place on the ground. Returns `[{ x, s, r }]` for soft shade on the ground. Use the seeded `R()`, `rr()`, `pick()` or `h2(i, key)`, never `Math.random()` |
 | `obstacles(s0, s1)` | `[{ s, x, side, kind, clear? }]`; the boat steers round them. Must be at least 5.4 units from the path (or `clear`) |
 | `kept(s)` | True near places of the story, where nothing else should be in the way |
-| `light` | `{ every, order: [names or moods] }`, or a function of `s` that returns a mood. See `MOODS` in `render.js` for the fields; also `aurora`, `nebula`, `caustic`, `lamp` |
+| `light` | `{ every, order: [names or moods] }`, or a function of `s` that returns a mood. See `MOODS` in `render.js` for the fields; also `aurora`, `nebula`, `caustic`, `lamp`, and `hero`: how bright the boat and the rower stay at least (left out, it follows from the light). Fields of your own are blended too: Home River has `rain` and `bow` |
+| `lane` | How far from the middle of the course the viewer may come. Left out, it stays over the water, a little away from the bank |
 | `water` | Three colours from shallow to deep (for ice: ice, dark ice, deep) |
 | `rise` | How much far land is lifted into view (default .085; 0 for none) |
 | `horizon` | `false` for no mountains. `farDrop` moves them down |
@@ -36,7 +37,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 | `marks`, `markWord` | Names of the landmarks, one per 1000 metres. Draw them in the actors |
 | `boost` | `{ name, call }` for the big boost; `boosts: false` switches it off |
 | `beats` | `[{ at, say, do }]`: a spoken line and/or a named event for the actors, at a rowed metre |
-| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`). `points` if it is worth more than 500. Always the same words for the same thing: "5 strong pulls", "6 even strokes", "5 long glides", "6 equal pulls". At least 400 m between two strong ones, unless the world is about them. What `say` holds is told 22 m before the call, except for a rest |
+| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds?, each? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`; with `each`, a rest of that many seconds after every pull, n times). `points` if it is worth more than 500. Always the same words for the same thing: "5 strong pulls", "6 even strokes", "5 long glides", "6 equal pulls". At least 400 m between two strong ones, unless the world is about them. What `say` holds is told 22 m before the call, except for a rest |
 | `before` | `[[from metre, text], ...]`: what the portrait menu says before a row |
 | `after` | `{ crossing: "mist" / "white" / "dark" / "storm", say }`: how it fades into the next world |
 
@@ -49,13 +50,15 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - `stage.mesh(B => ..., { mat, shadow, mirror, jit })`, `stage.remove(mesh)`: one moving thing. Call `seed(n)` first so it always looks the same.
 - `stage.along(source, { make, tick, drop, ahead, behind })`: things at fixed places that move or change. Made and removed as they come and go.
 - `stage.R.instances(geometry, count)`: many of the same thing in one draw call. Set matrices and the `tint` attribute (colour, and how much its glow counts). Add it to `stage.R.world`, remove it in `dispose()`.
-- `stage.halos.add(x, y, z, size, colour, strength)`: a soft glow, to be added again every frame. At most 160 at once in all.
+- `stage.halos.add(x, y, z, size, colour, strength)`: a soft glow, to be added again every frame. At most 160 at once in all. With a size below zero it lies behind what shines, as it does round her.
+- `new Flock(stage, build, count, shadow)` from `flock.js`: many birds, fish or leaves in one draw call. Every frame `add(x, y, z, turn, size, { pitch, roll, flap, c, glow })` for each, then `done()` and `clear()`. `new Rain(stage)` from `weather.js`: `tick(how hard)`. Both have a `dispose()`.
 - `stage.rope(links, radius, colour)`, `stage.burst(place, colour, count, force)`, `stage.drop(...)`: ropes, bursts, single drops.
-- `stage.moon`: `present` (0 or 1), `dim` (0 to 1), `lampOn`, `ropeOn`. `stage.moonAt`: null for the usual place behind the boat, `"above"` for ahead and up, or `(out, dt) => ...` that puts her place in `out`.
-- `stage.tweak = mood => mood`: change the light. `stage.shot = () => ({ ... })`: change the camera for a while. `stage.liftBy`: lift the boat. `stage.slopeBy`: how steeply it goes up or down while it is lifted (otherwise it follows the surface). `stage.R.U.uFlash.value`: lightning. For a dark world lit by her alone, `stage.R.U.uReach` (x, z, how far, how much glows beyond) makes everything that glows in the ground and in `stage.mesh` answer her light, and `uWave` (how far, how wide, how bright, light on the land) sends a ring of it out; set both back in `dispose()`. `stage.cross(...)` is called for you at the end of the world.
+- `stage.moon`: `present` (0 or 1), `dim` (0 to 1), `lampOn`, `ropeOn`. `stage.moonAt`: null for the usual place behind the boat, `"above"` for ahead and up, or `(out, dt) => ...` that puts her place in `out`; give that function `clear = true` and she steps aside when she would hide the rower. `stage.R.U.uSwell.value`: a hill of water under the boat, that high; set it back to 0.
+- `stage.tweak = mood => mood`: change the light. `stage.shot = () => ({ ... })`: change the camera for a while. `stage.liftBy`: lift the boat. `stage.liftTo` (-1 to 1): where a boat that rises and sinks should be, instead of by the strength of the pulls. `stage.moon.grow`: how much larger she is than elsewhere. `stage.slopeBy`: how steeply it goes up or down while it is lifted (otherwise it follows the surface). `stage.R.U.uFlash.value`: lightning. For a dark world lit by her alone, `stage.R.U.uReach` (x, z, how far, how much glows beyond) makes everything that glows in the ground and in `stage.mesh` answer her light, and `uWave` (how far, how wide, how bright, light on the land) sends a ring of it out; set both back in `dispose()`. `stage.cross(...)` is called for you at the end of the world.
 - Own materials: `stage.R.raw(vertex, fragment, options)` with `stage.R.COMMON` (light, sky, haze) and `stage.R.BEND`. Tell `addMirror` and `addDepth` about them if they should be reflected or cast shadows.
 
-- `stage.landMat`: a material of your own for the ground and the standing things of this world; set it while the actors are made. `stage.behind`: how many units of the course stay in place behind the boat (normally 46), for a camera that lingers. Both are put back when the world is left.
+- `stage.landMat`: a material of your own for the ground and the standing things of this world; set it while the actors are made. `stage.behind`: how many units of the course stay in place behind the boat (normally 46), for a camera that lingers. `stage.surfaceMat`: a material of your own for the sheet of water or ice. All three are put back when the world is left.
+- `stage.hush = true`: a landmark passed now counts, but nothing is said, played or thrown about it. For a moment that must not be interrupted.
 
 `event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak, run }` (run: clean ones without a slip between them; streak forgives a little), `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
 
@@ -71,6 +74,17 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - `stage.sound.energy` and `.beat`: how full the music is and where its beat falls, 0 to 1, for things that glow.
 
 What a world sounds like (key, chords, instruments, layers) is its entry in `src/game/sound/scores.js`.
+
+## The map
+
+The map (`screens/map.js`) is an open book of two pages, painted in strips by the files in `src/game/map/`. It asks every world for its order of stretches (`kindAt`, `look`, `pools` or `STRETCHES`), its landmark names and its name, so those are always right. Four things have to be kept in step by hand when a world changes:
+
+- `map/moments.js`: the big moments, each a picture with a name and a line of at most 16 words, at the rowed metre where it happens. `from` is where a row to see it again begins: before the call that belongs to it.
+- `map/lands.js`: the colours of the ground along the way, and what stands there for every kind of stretch.
+- `map/marks.js`: what a landmark looks like, about 34 units high.
+- `map/ways.js`: the passage to the next world.
+
+Nothing ahead of the boat may be told, not even to somebody who has the page read aloud: beyond the mist nothing is painted, and no element is made for it (`test/map.test.js`).
 
 ## Limits
 

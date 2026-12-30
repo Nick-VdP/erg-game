@@ -65,7 +65,7 @@ export default function (stage) {
 
   // ---- her light: how far it reaches is how even you row, and every stroke sends a ring of it out through the trees
   const wave = { x: 0, z: 0, r: 999, k: 0 };
-  let glow = .3, awake = stage.s < WAKE * 2 ? 0 : 1, wakes = awake, ring = 999, ringSize = 0, first = true, rest = .03, flash = 0, k = .5;
+  let glow = .3, awake = stage.s < WAKE * 2 ? 0 : 1, wakes = awake, ring = 999, ringSize = 0, first = true, rest = .03, flash = 0, k = .5, bold = 0;
   function shine(dt, o) {
     const streak = o.menu ? 6 : o.streak || 0, want = 1 - Math.exp(-streak / 6.5) + (o.boost ? .3 : 0); glow += (want - glow) * (first ? 1 : Math.min(1, dt * (want > glow ? 1.1 : .7)));
     if (stage.s > 2 * (WAKE + 230)) wakes = 1;
@@ -75,15 +75,16 @@ export default function (stage) {
     // while the wood answers a challenge, more and more of it stays awake beyond her reach; then it dozes off again
     const stay = asked ? .06 + .85 * asked.got / asked.n : .03; rest += (Math.max(stay, city * .9) - rest) * Math.min(1, dt * (stay > rest ? 2 : .22)); flash *= Math.exp(-dt * 2.4);
     ring += dt * lerp(26, 46, clamp(k)) * (1 + ring * .004); const p = stage.moon.pos, b = stage.pos;
+    bold += ((kindAt(stage.s + 30) === "caps" ? 1 : 0) - bold) * Math.min(1, dt * .5);      // the great mushrooms shine enough by themselves
     U.uReach.value.set(lerp(p.x, b.x, .5), lerp(p.z, b.z, .5), lerp(15, 138, k), rest + flash * rest);
-    U.uWave.value.set(ring, 4 + ring * .10, ringSize * Math.exp(-ring / 85), lerp(.03, .88, k) * (1 - .62 * inside(stage.s)));
+    U.uWave.value.set(ring, 4 + ring * .10, ringSize * Math.exp(-ring / 85), lerp(.03, .88, k) * (1 - .62 * inside(stage.s)) * (1 - .42 * bold));
     wave.x = U.uReach.value.x; wave.z = U.uReach.value.y; wave.r = ring; wave.k = ring < 200 ? .8 * ringSize * Math.exp(-ring / 60) * smooth(5, 26, ring) : 0;
   }
   /** Inside something hollow the walls are close: they need less of her light. */
   const inside = s => { let e = smooth(70, 40, Math.abs(s - HOLLOW)); for (const l of LOGS) e = Math.max(e, smooth(34, 16, Math.abs(s - l))); return e; };
   const send = size => { ring = 2; ringSize = size; };
   stage.tweak = m => {
-    const bright = lerp(.40, 1.10, Math.max(k, stage.o?.menu ? .55 : 0));
+    const bright = lerp(.40, 1.10, Math.max(k, stage.o?.menu ? .55 : 0)) * (1 - .26 * bold * k);
     m.hero = lerp(.30, .74, clamp(k * 1.6)); m.haze *= lerp(2.3, .88, k); m.lamp *= lerp(.4, 1.2, k); m.amb *= lerp(.72, 1.06, k); for (const c of m.sky) { c[0] *= bright; c[1] *= bright; c[2] *= bright; } for (let i = 0; i < 3; i++) m.sunCol[i] *= bright;
     return m;
   };

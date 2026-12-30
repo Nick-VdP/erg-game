@@ -29,7 +29,7 @@ export function makeEnding(stage, { gap, earth }) {
   function landing(dt) {
     const s = stage.s, there = PIER - s; if (there > 420 && t < 0) { if (pier) drop(); return; } if (!pier) build();
     // it waits a little ahead for as long as you pull, and comes alongside when you stop
-    const rest = asked && (stage.play?.resting ?? 0) > 1.4 || t >= 0, to = rest ? 6.4 : Math.max(44, there); if (there > 90) near = there; else near += clamp((to - near) * .9, -13, 6) * dt;
+    const rest = asked && (stage.play?.resting ?? 0) > 1.4 || t >= 0, to = rest ? 6.4 : Math.max(44, there); if (there > 90) near = there; else near += clamp((to - near) * .9, t >= 0 ? -30 : -18, 6) * dt;
     const at = s + near, x = empty.path(at) - 4.7, y = empty.waterY(at) - .15 + Math.sin(stage.time * .6) * .05, z = stage.z(at), turn = empty.heading(at); for (const m of pier.things) { m.position.set(x, y, z); m.rotation.y = turn; }
     const cs = Math.cos(turn), sn = Math.sin(turn), seat = -.28; pier.body.position.set(x + seat * cs, y + .66 + .10, z - seat * sn); pier.body.rotation.y = turn + 1.42;
     // the head follows her, or you
@@ -52,10 +52,13 @@ export function makeEnding(stage, { gap, earth }) {
     stage.quiet = true; stage.bare = true; stage.keep?.("tide"); stage.sound?.play("slip", 1); from.copy(stage.moon.pos);
   }
 
+  /** The row was ended in the middle of it: she stays in her place, and the next one goes on with the tide, from its beginning. */
+  function again() { t = LIGHT - 2; back = true; going = lit = set = false; fit = true; heard = bang = 0; front = 1.03; earth.tide = 1.03; R.U.uDawn.value.set(0, 0, 0, 0); stage.quiet = stage.bare = false; stage.hum(0); }
+
   // ---- where she is: with the one, with the other, then up, and as large as she really is
   const dirOf = (v, cam) => v.sub(cam).normalize();
-  function place(out) {
-    const cam = R.camera.position, m = stage.moon, D = 160; end.copy(gap.dir).multiplyScalar(D).add(cam); const true_ = D * Math.tan(gap.size) * 1.015 / .95, now = Math.sin(stage.time * .9) * .16;
+  function place(out, dt) {
+    if (t > LIGHT + 1.3) flight(dt); const cam = set ? eye : R.camera.position, m = stage.moon, D = 160; end.copy(gap.dir).multiplyScalar(D).add(cam); const true_ = D * Math.tan(gap.size) * 1.015 / .95, now = Math.sin(stage.time * .9) * .16;
     if (t >= FITS) { m.grow = true_; out.copy(end); m.pos.copy(end).addScaledVector(stage.moved, -.86); m.vel.set(0, 0, 0); return; }
     if (pier) a.copy(pier.body.position).add(b.set(1.5, 3.7 + now, .2)); else a.copy(stage.pos).add(b.set(-3, 4, -5)); c.copy(stage.pos).addScaledVector(stage.right, -1.7).addScaledVector(stage.ahead, 1.3); c.y += 3.9 + now;
     if (t < FIRST) { out.lerpVectors(from, a, ease(t / (FIRST - .8))); return; } if (t < SECOND) { out.lerpVectors(a, c, ease((t - FIRST) / 1.9)); return; }
@@ -74,32 +77,33 @@ export function makeEnding(stage, { gap, earth }) {
     if (bang > 0 && Math.random() < dt * 2.4) { bang--; earth.way(.67 + .05 * (Math.random() - .5), w); earth.world(w[0] + (Math.random() - .5) * 20, 20 + Math.random() * 10, w[1] + (Math.random() - .5) * 20, a); stage.burst(a, [[1, .7, .3], [1, .4, .5], [.5, .9, 1]][bang % 3], 26, 9); }
     if (q > NOTES[4] && q < NOTES[5] + 1 && Math.random() < dt * 26) { earth.way(lerp(.49, .60, Math.random()), w); earth.world(w[0] + (Math.random() - .5) * 26, 3 + Math.random() * 4, w[1] + (Math.random() - .5) * 26, a); stage.drop(a.x, a.y, a.z, (Math.random() - .5) * 2, 3 + Math.random() * 4, (Math.random() - .5) * 2, .16 + .16 * Math.random(), [1, .84, .46], 2.6, 4, .1); }      // moths, from the wood
   }
-  let heard = 0, bang = 0; const wakes = [[NOTES[1], "crack", .8], [NOTES[2], "whale", .9], [NOTES[3], "cheer", .5], [NOTES[3] + .7, "firework", .7], [NOTES[4], "moths", .7], [NOTES[5], "splash", .9], [NOTES[6], "tide", 1], [NOTES[8], "lamp", 1]];
+  let heard = 0, bang = 0, wait = 0; const wakes = [[NOTES[1], "crack", .8], [NOTES[2], "whale", .9], [NOTES[3], "cheer", .5], [NOTES[3] + .7, "firework", .7], [NOTES[4], "moths", .7], [NOTES[5], "splash", .9], [NOTES[6], "tide", 1], [NOTES[8], "lamp", 1]];
   earth.way(0, w); const turn = Math.atan2(-w[2], -w[3]) * -1;      // so that the way home ends looking down the river, toward her
   const P = (u, up, out) => { earth.way(u, w); return earth.world(w[0], up, w[1], out); };
   /** Where it is all seen from: first the whole of it, then along the way behind the tide, and at last low over your own river. */
   function flight(dt) {
-    const q = t - LIGHT, along_ = smooth(NOTES[1] - .4, NOTES[2] + 1.2, q), last = smooth(NOTES[7] - 1.6, NOTES[8] + 1.8, q), u = Math.max(.012, front + lerp(.13, .085, smooth(NOTES[3], NOTES[6], q))), h = lerp(lerp(66, 40, smooth(.95, .72, u)), 17, smooth(.44, .12, u));
-    earth.world(6, 226, 168, E); earth.world(-4, 0, 6, L); P(Math.min(1, u), 6 + h, a); P(clamp(front - .035, .004, 1), 2, b); E.lerp(a, along_); L.lerp(b, along_);
-    earth.way(0, w); earth.world(w[0] - w[2] * 6.2 + -w[3] * 1.0, 14.1, w[1] - w[3] * 6.2 + w[2] * 1.0, a); earth.world(w[0] + w[2] * 30 - w[3] * -1.5, 15.0, w[1] + w[3] * 30 + w[2] * -1.5, b); E.lerp(a, last); L.lerp(b, last);
-    if (!set) { set = true; eye.copy(R.camera.position); look.copy(gap.dir).multiplyScalar(200).add(eye); began = q; } const s = smooth(0, 3.2, q - began), k = Math.min(1, dt * lerp(1.3, 2.6, s)); eye.lerp(E, k); look.lerp(L, Math.min(1, dt * lerp(1.0, 3.0, s)));
+    const q = t - LIGHT, along_ = smooth(NOTES[1] - .4, NOTES[2] + 1.2, q), last = smooth(NOTES[7] - 2.6, NOTES[8] + 1.2, q), u = Math.max(.012, front + lerp(.13, .085, smooth(NOTES[3], NOTES[6], q))), h = lerp(lerp(66, 40, smooth(.95, .72, u)), 17, smooth(.44, .12, u));
+    earth.world(6, 226, 168, E); earth.world(-4, 0, 6, L); P(Math.min(1, u), 6 + h, a); P(clamp(front - lerp(.035, .075, smooth(.30, .15, u)), .004, 1), lerp(2, 12, smooth(.30, .15, u)), b); E.lerp(a, along_); L.lerp(b, along_);
+    earth.way(0, w); earth.world(w[0] - w[2] * 6.2 + -w[3] * 1.0, 14.1, w[1] - w[3] * 6.2 + w[2] * 1.0, a); earth.world(w[0] + w[2] * 34 - w[3] * -1.5, 15.6, w[1] + w[3] * 34 + w[2] * -1.5, b); E.lerp(a, last); L.lerp(b, last);
+    if (!set) { set = true; eye.copy(R.camera.position); look.copy(gap.dir).multiplyScalar(200).add(eye); began = q; } const s = smooth(0, 3.2, q - began), k = Math.min(1, dt * 2.6 * s); eye.lerp(E, k); look.lerp(L, Math.min(1, dt * lerp(.5, 3.0, s)));
     a.subVectors(look, eye); flown.yaw = Math.atan2(-a.x, -a.z); flown.pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)); flown.fov = lerp(50, 46, last); return flown;
   }
   let began = 0; const flown = { eye, yaw: 0, pitch: 0, fov: 50 };
 
   return {
-    get t() { return t; }, get gone() { return t >= 0; }, get lit() { return t > LIGHT; }, get front() { return front; }, place,
+    get t() { return t; }, get gone() { return t >= 0; }, get waiting() { return t >= 0 && !going; }, get lit() { return t > LIGHT; }, get front() { return front; }, place,
     /** 0 to 1: how far the rope has come off. */
     get slipped() { return t < 0 ? 0 : clamp(t / 3.4); },
     /** Seen at the gap: a little closer, and a little up. */
-    shot(dt) { if (t > LIGHT + 1.3) return flight(dt); const k = smooth(14700, 14860, stage.s / UNITS_PER_METRE); return t >= 0 || k > 0 ? { side: lerp(.23, .17, k), dist: lerp(13.5, 12.4, k), high: lerp(4.1, 3.0, k), pitch: lerp(-.075, t > SECOND ? .035 : -.012, k), fov: lerp(45, t > SECOND + 1 ? 41 : 46, k) } : null; },
+    shot() { if (set) return flown; const k = smooth(14700, 14860, stage.s / UNITS_PER_METRE); return t >= 0 || k > 0 ? { side: lerp(.23, .17, k), dist: lerp(13.5, 12.4, k), high: lerp(4.1, 3.0, k), pitch: lerp(-.075, t > SECOND ? .035 : -.012, k), fov: lerp(45, t > SECOND + 1 ? 41 : 46, k) } : null; },
     tick(dt) {
-      if (home) return; const m = stage.s / UNITS_PER_METRE, p = stage.play; if (m < 14100 && t < 0) { if (pier) drop(); lampStar(); return; }
-      const strokes = p?.strokes ?? 0; if (back && going === false && strokes >= 2) { going = true; stage.quiet = stage.bare = true; stage.voice?.say("Where were we. Ah, yes. Look down."); }
-      if (t < 0 && !asked && stage.s >= CALL && pulls >= 3 && p && !p.challenge) p.ask({ ...ASK, left: undefined });      // the row began right here
-      if (t < 0 && asked && p && p.resting > 4.4) free(false);
-      if (t >= 0 && going) t += dt;
-      if (t >= 0 && t < LIGHT) { stage.sound?.quiet(); stage.hum(t < FITS ? .5 + .3 * smooth(SECOND, FITS, t) : .8 * smooth(FITS + 1.6, FITS, t)); }
+      if (home) return; const m = stage.s / UNITS_PER_METRE, p = stage.play, menu = stage.o?.menu;
+      if (menu && t >= 0 && going) again(); if (m < 14100 && t < 0) { if (pier) drop(); lampStar(); return; }
+      const strokes = p?.strokes ?? 0; if (back && !going && !menu && strokes >= 2) { going = true; if (p) p.boosts = false; stage.quiet = stage.bare = true; stage.voice?.say("Where were we. Ah, yes. Look down."); }
+      if (t < 0 && !asked && stage.s >= CALL && pulls >= 3 && p && !p.challenge) p.ask({ ...ASK });      // the row began right here
+      if (t < 0 && asked && p && p.resting > 4.4 && (near < 13 || p.resting > 8)) free(false);
+      if (t >= 0 && going && (t > .1 || near < 13 || (wait += dt) > 5)) t += dt;
+      if (t >= 0 && t < LIGHT && going) { stage.sound?.quiet(); stage.hum(t < FITS ? .5 + .3 * smooth(SECOND, FITS, t) : .8 * smooth(FITS + 1.6, FITS, t)); }
       if (t >= FITS && !fit) { fit = true; stage.sound?.play("fit", 1); } if (t >= LIGHT && !lit) { lit = true; stage.hum(0); stage.sound?.finale(PACE); }
       if (t < LIGHT + 4) landing(dt); else if (pier) drop(); lampStar(); over(dt);
       if (t >= HOME && !home) { home = true; stage.homeward?.(); }

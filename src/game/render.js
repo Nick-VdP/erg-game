@@ -14,8 +14,8 @@ export const MOODS = {
   day: { sky: [[.74, .82, .80], [.56, .76, .86], [.24, .54, .80], [.06, .28, .62]], sun: [-.55, .74, .32], sunCol: [2.35, 2.0, 1.48], glow: [.6, .5, .3], amb: .86, haze: .8, lamp: .7 },
   rose: { sky: [[1.0, .46, .36], [.86, .44, .50], [.42, .34, .58], [.12, .15, .40]], sun: [.84, .26, -.44], sunCol: [3.0, 1.45, .92], glow: [1.0, .36, .22], amb: .95, haze: 1.2, lamp: 1.8, stars: .15 },
   night: { sky: [[.115, .205, .34], [.066, .125, .265], [.024, .054, .160], [.007, .016, .075]], sun: [.42, .58, -.40], sunCol: [.24, .42, .84], glow: [.03, .08, .14], amb: 1.0, haze: 1.15, lamp: 4.0, stars: 1 },
-  mist: { sky: [[.93, .80, .70], [.80, .77, .76], [.56, .68, .76], [.24, .40, .56]], sun: [-.72, .30, -.50], sunCol: [2.3, 1.62, 1.12], glow: [1.0, .62, .36], amb: .92, haze: 3.3, lamp: 1.7 },
-  rain: { sky: [[.43, .52, .56], [.35, .45, .52], [.24, .34, .44], [.12, .19, .30]], sun: [-.40, .80, .30], sunCol: [.62, .72, .80], glow: [.05, .06, .07], amb: 1.0, haze: 1.9, lamp: 2.4, rain: 1 },
+  mist: { sky: [[.90, .74, .62], [.72, .72, .74], [.44, .60, .72], [.16, .32, .50]], sun: [-.72, .30, -.50], sunCol: [2.7, 1.75, 1.12], glow: [1.1, .62, .32], amb: .82, haze: 2.5, lamp: 1.7 },
+  rain: { sky: [[.36, .47, .52], [.26, .37, .45], [.15, .24, .34], [.07, .12, .21]], sun: [-.40, .80, .30], sunCol: [.62, .74, .84], glow: [.05, .06, .07], amb: 1.0, haze: 1.7, lamp: 2.8, rain: 1 },
   clear: { sky: [[.86, .84, .66], [.52, .78, .86], [.14, .50, .84], [.03, .20, .58]], sun: [-.70, .56, .30], sunCol: [2.9, 2.2, 1.35], glow: [.8, .55, .28], amb: .78, haze: .48, lamp: .7, bow: 1 },
 };
 /** How bright the rower stays at least, for a mood that does not say: much where there is light, little where even she has none. */
@@ -97,7 +97,7 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cro
   // round the boat the picture in the water quietens, so that nothing competes with it; and she lays her light on the facets
   float pool=exp(-(across*across*.030+along*along*.014)), lum=dot(rf,vec3(.3,.55,.15)); rf=mix(rf,rf*min(1.,(.13+.36*min(uSunCol.g,1.6))/max(lum,.001)),pool*.92);
   float f=1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.), F=.05+.80*pow(f,3.2); vec3 c=mix(body,rf*vec3(.90,.98,.97),F);
-  { vec3 q=uLamp.xyz-vP; float m2=dot(q.xz,q.xz), k=fract(r*7.7); q=normalize(q); float gl=pow(max(dot(reflect(-v,normalize(vec3(n.x*3.6+(r-.5)*.18,1.,n.z*3.6+(k-.5)*.18))),q),0.),36.); c+=uLampCol.rgb*vec3(1.,.70,.34)*min(uLamp.w,5.)*((.005+.036*smoothstep(.50,.95,r)*(.6+.4*sin(uTime*(.6+k)+k*40.)))*exp(-m2*.036)+gl*(.05+.42*step(.6,fract(r*5.7+uTime*.23)))*exp(-m2*.012)); }
+  { vec3 q=uLamp.xyz-vP; float m2=dot(q.xz,q.xz), k=fract(r*7.7); q=normalize(q); float gl=pow(max(dot(reflect(-v,normalize(vec3(n.x*3.6+(r-.5)*.18,1.,n.z*3.6+(k-.5)*.18))),q),0.),36.); c+=uLampCol.rgb*vec3(1.,.70,.34)*min(uLamp.w,5.)*((.005+.036*smoothstep(.50,.95,r)*(.6+.4*sin(uTime*(.6+k)+k*40.)))*exp(-m2*.036)+gl*(.04+.30*smoothstep(.55,.85,fract(r*5.7+uTime*.23)))*smoothstep(6.,15.,dist)*exp(-m2*.012))*(1.-.75*min(uSunCol.g,1.)); }
   c=mix(c,uSky[0]*vec3(1.05,1.2,1.35)*(.80+.36*r),smoothstep(80.,230.,dist)*.42);
   vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp;
   float fo=smoothstep(0.,.03,.17+.22*fract(r*7.3)*step(.4,r)+.05*sin(uTime*1.4+vP.z*.5)+dist*.0035-d); c=mix(c,vec3(.80,.95,.90)*(L*.30+.03+.15*min(uSunCol.g,1.)),fo*.80);
@@ -134,7 +134,7 @@ export function makeRenderer(canvas) {
     uWater: { value: [new Vector3(.40, .70, .52), new Vector3(.075, .50, .47), new Vector3(.018, .255, .33)] }, uWind: { value: new Vector4(.3, 1, 0, 0) },
     tRef: { value: null }, uRes: { value: new Vector2(1, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uRingCol: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uBoat: { value: new Vector4(0, 0, 0, -1) }, uWake: { value: new Vector4(0, .7, .9, .88) }, uCalm: { value: 1 }, uGold: { value: 0 },
   };
-  const raw = (vertexShader, fragmentShader, o = {}) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms: U, side: DoubleSide, ...o });
+  const unready = [], raw = (vertexShader, fragmentShader, o = {}) => { const m = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms: U, side: DoubleSide, ...o }); unready.push(m); return m; };
   const DEPTH_FS = "precision highp float; out vec4 o; void main(){ o=vec4(1.); }";
   const mat = {
     solid: raw(solidVS(), solidFS()), solidM: raw(solidVS({ mirror: 1 }), solidFS({ mirror: 1 })), hero: raw(solidVS(), solidFS({ hero: 1 })), inst: raw(solidVS({ inst: 1 }), solidFS({ inst: 1 })), instM: raw(solidVS({ inst: 1, mirror: 1 }), solidFS({ inst: 1, mirror: 1 })),
@@ -154,11 +154,11 @@ export function makeRenderer(canvas) {
   const skyPass = pass(COMMON + `in vec2 uv; out vec4 o; uniform mat4 uInv; uniform float uFlip,uSunIn,uStars,uAurora,uNebula;
     float hs(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); } float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }
     vec3 starry(vec3 d){ vec3 c=vec3(0.); for(int k=0;k<2;k++){ vec3 p=d*(k==0?64.:118.), i=floor(p), f=fract(p)-.5; float h=hs(i+float(k)*9.1); if(h>.955){ vec3 off=(vec3(hs(i+1.7),hs(i+4.3),hs(i+8.9))-.5)*.6; float l=length(f-off), b=(h-.955)/.045; c+=mix(vec3(.75,.85,1.1),vec3(1.1,.9,.7),hs(i+2.2))*smoothstep(k==0?.14:.11,.02,l)*(.35+1.9*b*b)*(.75+.25*sin(uTime*(1.+3.*b)+h*900.)); } } return c; }
-    void main(){ vec4 q=uInv*vec4(uv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w-uCam); if(uFlip>.5) d.y=abs(d.y)+.02; vec3 c=sky(d);
+    void main(){ vec4 q=uInv*vec4(uv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w-uCam); if(uFlip>.5) d=normalize(vec3(d.x,abs(d.y)+.02,d.z)); vec3 c=sky(d);
       if(uNebula>0.){ vec3 p=d*2.2+vec3(3.,1.,7.); float n1=ns(p)*.6+ns(p*2.1)*.3+ns(p*4.7)*.14, n2=ns(p*1.3+5.)*.7+ns(p*3.1+2.)*.3; c+=uNebula*(vec3(.34,.10,.42)*pow(smoothstep(.42,.86,n1),1.5)+vec3(.05,.24,.40)*pow(smoothstep(.40,.9,n2),1.4)+vec3(.55,.28,.16)*pow(smoothstep(.60,.95,n1*n2*1.9),2.)); }
       if(uStars>0.) c+=starry(d)*uStars*mix(1.,smoothstep(.02,.22,d.y),1.-uNebula);
       if(uAurora>0.&&d.y>0.){ vec2 p=d.xz/(d.y+.22); for(int k=0;k<3;k++){ float f=float(k), w=sin(p.x*(1.1+.3*f)+uTime*.10*(1.+f*.4)+sin(p.y*.9+uTime*.07+f*2.)*1.3)*.5+p.y*.5-.6-f*.55, a=exp(-w*w*34.)*(.55+.45*sin(p.x*9.+uTime*.6+f)); c+=uAurora*a*mix(vec3(.08,.72,.42),vec3(.42,.16,.72),clamp(d.y*1.5+f*.15,0.,1.))*smoothstep(.02,.22,d.y)*.55; } }
-      vec3 s=normalize(uSun); float a=max(dot(d,s),0.); c+=uSunCol*(smoothstep(.99955,.99985,a)*2.+pow(a,400.)*.35)*step(0.,d.y)*(uFlip>.5?.12*uSunIn:1.)*smoothstep(.5,1.5,uSunCol.r); c+=vec3(.7,.8,1.05)*uFlash*(.35+.4*smoothstep(-.1,.5,d.y)); o=vec4(c,1.); }`, { ...U, uInv: M(), uFlip: { value: 0 } });
+      vec3 s=normalize(uSun); float a=max(dot(d,s),0.); c+=uSunCol*(smoothstep(.99955,.99985,a)*2.+pow(a,400.)*.35)*step(0.,d.y)*(uFlip>.5?.55*uSunIn:1.)*smoothstep(.5,1.5,uSunCol.r); c+=vec3(.7,.8,1.05)*uFlash*(.35+.4*smoothstep(-.1,.5,d.y)); o=vec4(c,1.); }`, { ...U, uInv: M(), uFlip: { value: 0 } });
   const H = "precision highp float; in vec2 uv; out vec4 o; ";
   const blurU = { t: { value: null }, d: { value: new Vector2() }, th: { value: 0 } };
   const blur = pass(H + `uniform sampler2D t; uniform vec2 d; uniform float th; void main(){ vec3 c=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float g=exp(-float(i*i)/13.); vec3 x=min(texture(t,uv+d*float(i)).rgb,vec3(12.)); if(th>0.){ float l=max(x.r,max(x.g,x.b)); x*=smoothstep(th,th*1.9,l); } c+=x*g; w+=g; } o=vec4(c/w,1.); }`, blurU);
@@ -210,7 +210,10 @@ export function makeRenderer(canvas) {
   let farAt = new Vector3(1e9, 0, 0), farSun = new Vector3(), farAge = 0;
   const nearC = new Vector3(), farC = new Vector3();
 
+  /** Shaders are made ready as soon as they are known, mostly behind the fade into a world. Otherwise the picture stumbles when a thing is seen for the first time. */
+  function makeReady() { const s = new Scene(); for (const m of unready.splice(0)) s.add(new Mesh(quad, m)); gl.compile(s, camera); }
   function render(o) {
+    if (unready.length) makeReady();
     camera.updateMatrixWorld(); U.uCam.value.copy(camera.position);
     gl.info.reset();
     nearC.copy(o.focus); farC.copy(o.focus).addScaledVector(o.ahead, 78); farC.y = 6 + (o.level ?? 0);

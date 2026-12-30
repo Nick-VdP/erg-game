@@ -72,7 +72,7 @@ export function pastures(s0, s1) {
   for (let i = Math.max(0, Math.floor(s0 / step) - 1); i * step < s1 + step; i++) {
     const s = i * step + 70 + 60 * h2(i, 41), side = i === 0 ? 1 : h2(i, 42) < .5 ? -1 : 1, l = look(s); if (s < s0 || s >= s1 || l.meadow + .8 * l.autumn < .7 || kept(s) && i || h2(i, 43) < .18) continue;
     const x = centre(s) + side * (halfWidth(s) + 11 + 5 * h2(i, 44)), n = 2 + Math.floor(h2(i, 45) * 5);
-    out.push({ s, x, side, i, sheep: Array.from({ length: n }, (_, k) => { const a = k * 2.4 + 6 * h2(i, 46), r = 1.4 + 1.5 * Math.sqrt(k); return { x: x + Math.cos(a) * r, s: s + Math.sin(a) * r * 1.5, turn: 6.283 * h2(i * 7 + k, 47), size: k > 3 ? .72 : 1.05 + .2 * h2(k, i) }; }) });
+    out.push({ s, x, side, i, sheep: Array.from({ length: n }, (_, k) => { const a = k * 2.4 + 6 * h2(i, 46), r = 1.4 + 1.5 * Math.sqrt(k); return { x: x + Math.cos(a) * r, s: s + Math.sin(a) * r * 1.5, turn: 6.283 * h2(i * 7 + k, 47), size: k > 3 ? .95 : 1.4 + .25 * h2(k, i) }; }) });
   }
   return out;
 }
@@ -84,6 +84,15 @@ export function lamps(s0, s1) {
 }
 
 // Now and then something people made: a bridge to row under, a cabin with a jetty, a windmill, old stones.
+/** What stands by the water in the stretch number index: { what: 0 or 1 bridge, 2 cabin, 3 windmill, 4 stones; where }. */
+function sightAt(index) {
+  const s = index * CHUNK + CHUNK / 2; if (index < 3 || index % 4 !== 1 || kept(s) || Math.abs((s / (MARK_EVERY * UNITS_PER_METRE)) % 1) < .06) return null;
+  const side = h2(index, 1) < .5 ? -1 : 1, what = look(s).gorge > .4 ? 0 : Math.floor(h2(index, 2) * 5), c = centre(s), w = halfWidth(s), x = c + side * (w + (what === 2 ? 6 : 13)); return { s, side, what, c, w, x, y: Math.max(.4, land(x, s)), index };
+}
+const sights = (s0, s1, what) => { const out = []; for (let i = Math.max(0, Math.floor(s0 / CHUNK)); i * CHUNK < s1; i++) { const q = sightAt(i); if (q?.what === what && q.s >= s0 && q.s < s1) out.push(q); } return out; };
+/** Windmills, whose sails turn, and chimneys that smoke. */
+export const mills = (s0, s1) => sights(s0, s1, 3).map(q => ({ ...q, turn: q.side > 0 ? -1 : 1 }));
+export const chimneys = (s0, s1) => [...(HOME >= s0 && HOME < s1 ? [{ x: centre(HOME) - halfWidth(HOME) - 7, s: HOME + 3, y: Math.max(.4, land(centre(HOME) - halfWidth(HOME) - 7, HOME)), side: -1, index: 0 }] : []), ...sights(s0, s1, 2)].map(q => ({ index: q.index, s: q.s - 1.3 * q.side, x: q.x + .6 * q.side, y: q.y + 5 }));
 function sight({ B, index, s0, s1 }) {
   if (index === 0) {
     const x = centre(HOME) - halfWidth(HOME), z = -HOME;
@@ -92,10 +101,8 @@ function sight({ B, index, s0, s1 }) {
   }
   if (WEIR >= s0 && WEIR < s1) { M.weir(B, centre(WEIR), halfWidth(WEIR), -(WEIR - s0)); return { x: centre(WEIR), s: WEIR, r: halfWidth(WEIR) + 12 }; }
   for (const l of locks(s0, s1)) { M.lock(B, centre(l.s), halfWidth(l.s), -(l.s - s0)); return { x: centre(l.s), s: l.s, r: halfWidth(l.s) + 9 }; }
-  const s = s0 + CHUNK / 2, z = -CHUNK / 2, side = h2(index, 1) < .5 ? -1 : 1, what = Math.floor(h2(index, 2) * 5), c = centre(s), w = halfWidth(s);
-  if (index < 3 || index % 4 !== 1 || kept(s) || Math.abs((s / (MARK_EVERY * UNITS_PER_METRE)) % 1) < .06) return null;
-  if (what <= 1 || look(s).gorge > .4) { const x0 = c - w - 3.5, x1 = c + w + 3.5; M.bridge(B, x0, x1, land(x0, s), land(x1, s), z); return { x: c, s, r: w + 8 }; }
-  const x = c + side * (w + (what === 2 ? 6 : 13)), y = Math.max(.4, land(x, s));
+  const q = sightAt(index); if (!q) return null; const { s, side, what, c, w, x, y } = q, z = -CHUNK / 2;
+  if (what <= 1) { const x0 = c - w - 3.5, x1 = c + w + 3.5; M.bridge(B, x0, x1, land(x0, s), land(x1, s), z); return { x: c, s, r: w + 8 }; }
   if (what === 2) { M.cabin(B, [x, y, z], side > 0 ? -Math.PI / 2 : Math.PI / 2); M.jetty(B, c + side * (w + 1.5), z + 2.4, side, 5); } else if (what === 3) M.windmill(B, [x, y, z], side > 0 ? -1 : 1); else M.stones(B, [x, y, z]);
   return { x, s, r: 7 };
 }
@@ -125,8 +132,8 @@ const CALM = [
 const river = defineWorld({
   id: "river", name: "Home River", metres: 15000,
   centre, halfWidth, dry, kept, obstacles, land, paint, scenery,
-  // evening when you set out, then night, and on through the days. The second round of them has weather: mist, rain, and a clear sky after it
-  light: { every: 1500, order: ["rose", "night", "dawn", "gold", "day", "gold", "rose", "night", "mist", "rain", "clear", "gold"] },
+  // evening when you set out, then night, and on through three days. The second has weather: mist, rain, and a clear sky after it
+  light: { every: 1500, order: ["rose", "night", "dawn", "gold", "day", "gold", "rose", "night", "mist", "rain", "clear", "gold", "rose", "night", "dawn", "clear", "mist", "gold", "rose", "night", "dawn"] },
   marks: ["Low", "Heron", "Mill", "Pine", "Red Rock", "Blossom", "Fiddler's", "Otter", "Kettle", "Long", "Crooked", "Orchard", "Stone", "Willow", "Weir"], markWord: "Light",
   places: { locks, barges, moths, rings },
   challenges: (s0, s1) => [

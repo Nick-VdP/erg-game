@@ -39,7 +39,7 @@ export function makeSky(stage) {
       vec3 rim=mix(vec3(.80,.90,1.15),vec3(1.2,.95,.70),fract(h*7.))*(smoothstep(sz,sz*.25,length(at))*(1.6+2.2*h)*(.75+.25*sin(uTime*(1.+h*2.)+h*40.)));
       c+=(rim+vec3(.36,.42,.62)*exp(-max(t2-1.,0.)*2.6)*.36)*uRim; c=mix(vec3(.0,.0,.002)+c*.012,c,hole);
       // her light going out over everything
-      float k=smoothstep(uDawn.x,uDawn.x-.5,af+(r-.5)*.10)*uDawn.y, edge=exp(-pow((af-uDawn.x)/.085,2.)); c=c*(1.+1.25*k)+vec3(.115,.150,.235)*k*(.6+.5*r)*hole+vec3(1.,.92,.74)*edge*uDawn.z*(.5+.8*r);
+      float k=smoothstep(uDawn.x,uDawn.x-.5,af+(r-.5)*.10)*uDawn.y, edge=exp(-pow((af-uDawn.x)/.085,2.)); c=c*(1.+.9*k)+vec3(.022,.042,.100)*k*(.7+.5*r)*hole+vec3(1.,.92,.74)*edge*uDawn.z*(.5+.8*r);
       o=vec4(c,1.); }`;
   const flat = { depthTest: false, depthWrite: false }, sky = raw(skyVS(0), skyFS, flat), skyM = raw(skyVS(1), skyFS, flat), ball = new Mesh(facets(5), sky); R.addMirror(sky, skyM);
   ball.frustumCulled = false; ball.renderOrder = -1000; ball.userData.noShadow = true; R.world.add(ball);

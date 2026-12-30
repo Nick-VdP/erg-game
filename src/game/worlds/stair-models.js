@@ -127,7 +127,7 @@ export function garland(B, x0, x1, y0, y1, z, pal) {
   for (let i = 0; i < n; i++) {
     const a = P(i / n), b = P((i + 1) / n), c = under(i / n), d = under((i + 1) / n), o = [0, 0, 1.6], m = () => pick(PAL.marble);
     B.quad(sub(a, o), add(a, o), add(b, o), sub(b, o), m); B.quad(sub(c, o), add(c, o), add(d, o), sub(d, o), () => pick(PAL.stone)); for (const s of [-1, 1]) B.quad(add(a, mul(o, s)), add(b, mul(o, s)), add(d, mul(o, s)), add(c, mul(o, s)), m);
-    for (const s of [-1, 1]) { balustrade(B, add(a, [0, 0, s * 1.45]), add(b, [0, 0, s * 1.45])); if (i > 1 && i < n - 2) hanging(B, add(mix3(a, c, .1), [0, 0, s * 1.75]), add(mix3(b, d, .1), [0, 0, s * 1.75]), 2.4 + 1.6 * Math.sin(i * 1.3), pal, 1.3); }
+    for (const s of [-1, 1]) { balustrade(B, add(a, [0, 0, s * 1.45]), add(b, [0, 0, s * 1.45])); if (i > 1 && i < n - 2) hanging(B, add(mix3(a, c, .1), [0, 0, s * 1.75]), add(mix3(b, d, .1), [0, 0, s * 1.75]), Math.max(.7, Math.min(2.4 + 1.6 * Math.sin(i * 1.3), a[1] - mid - 5)), pal, 1.3); }      // nothing hangs down to where the viewer passes
     if (i % 3 === 1) cushion(B, add(a, [0, .3, 1.5]), .8, pal, [0, .5]);
   }
 }

@@ -12,7 +12,7 @@ export class Halos {
     this.place = new InstancedBufferAttribute(new Float32Array(count * 4), 4); this.tint = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
     for (const a of [this.place, this.tint]) a.setUsage(DynamicDrawUsage);
     g.setAttribute("place", this.place); g.setAttribute("tint", this.tint);
-    this.mesh = new InstancedMesh(g, R.raw(`in vec3 position; in vec4 place,tint; uniform mat4 viewMatrix,projectionMatrix; ${R.BEND} out vec2 vU; out vec4 vT; void main(){ vec3 p=place.xyz; p.y+=bend(p.xz); vU=position.xy; vT=tint; vec4 v=viewMatrix*vec4(p,1.); float w=abs(place.w); v.xy+=position.xy*w; v.z+=place.w<0.?-w*.21:min(w*.4,1.2); gl_Position=projectionMatrix*v; }`,
+    this.mesh = new InstancedMesh(g, R.raw(`in vec3 position; in vec4 place,tint; uniform mat4 viewMatrix,projectionMatrix; ${R.BEND} out vec2 vU; out vec4 vT; void main(){ vec3 p=place.xyz; p.y+=bend(p.xz); vU=position.xy; vT=tint; vec4 v=viewMatrix*vec4(p,1.); float w=abs(place.w); v.xy+=position.xy*w; v.z+=place.w<0.?(w>40.?0.:-w*(.05+.06*w)):min(w*.4,1.2); gl_Position=projectionMatrix*v; }`,
       `precision highp float; in vec2 vU; in vec4 vT; out vec4 o; void main(){ float r=length(vU); if(r>1.) discard; float a=pow(1.-r,2.2)*.55+pow(max(0.,1.-r*2.6),2.)*.6; o=vec4(vT.rgb*vT.a*a,1.); }`, { blending: AdditiveBlending, transparent: true, depthWrite: false }), count);
     this.mesh.frustumCulled = false; this.max = count; this.n = 0; R.fx.add(this.mesh);
   }
@@ -98,7 +98,7 @@ export class Moon {
     this.mesh.visible = this.shown > .02; this.mesh.position.copy(pos); this.mesh.scale.setScalar(Math.max(.001, s)); this.spin += dt * .12; this.mesh.rotation.set(.3, this.spin, .15);
     const angle = Math.acos(clamp(2 * this.full - 1, -1, 1)); U.uMoon.value.x = Math.sin(angle); U.uMoon.value.y = Math.cos(angle); U.uMoon.value.z = .30 + .62 * seen + .18 * mood.stars * seen;
     // behind her, so that she keeps her edge; by day only a little, or it lies over the picture like milk
-    if (this.mesh.visible) { const night = 1 - .72 * clamp(mood.sunCol[1] / 1.3); this.halos.add(pos.x, pos.y, pos.z, -s * 5, [1, .80, .48], .80 * night * seen * this.shown); this.halos.add(pos.x, pos.y, pos.z, -s * 13, [.70, .66, .80], .12 * night * seen * this.shown * Math.min(1.6, mood.lamp * .5)); }
+    if (this.mesh.visible) { const night = 1 - .72 * clamp(mood.sunCol[1] / 1.3); this.halos.add(pos.x, pos.y, pos.z, -s * 5, [1, .80, .48], .80 * night * seen * this.shown); this.halos.add(pos.x, pos.y, pos.z, -s * 13, [.70, .66, .80], .10 * night * seen * this.shown * Math.min(1.6, mood.lamp * .5)); }
     U.uLamp.value.set(pos.x, pos.y, pos.z, mood.lamp * glow * this.shown * (.75 + .6 * this.full) * this.lampOn); U.uLampCol.value.set(1, .86, .60, .22);
     if (this.pulse >= 0) { this.pulse += dt * 1.7; if (this.pulse > 1.25) { this.pulse = -1; } }
     if (this.ropeOn && this.shown > .05) {

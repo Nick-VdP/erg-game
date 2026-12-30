@@ -83,13 +83,14 @@ const game = {
   },
   end() {
     if (!this.rowing) return;
-    const { row } = this, from = along(...row.from); if (row.home && !row.visit) row.over = true; const r = row.record();       // on the way home the end of the row is the end of the story
+    const { row } = this, from = along(...row.from), said = row.over; if (row.home && !row.visit) row.over = true; const r = row.record();       // on the way home the end of the row is the end of the story
     this.rowing = false; this.rower.stop(); sound.quiet(); echo.stop(); stage.rest(); voice.hush(); words.clear(); document.body.classList.remove("rowing", "tools"); leaveRowingScreen();
     if (row.pretend) { this.note = r ? "That was only to look at. Nothing of it is kept." : ""; screens.leaveRow(); this.rower.disconnect(); this.rower.look(); return; }      // and the real rower can be connected
     if (!r) { keeper.dropRow(); this.unlock?.(); screens.leaveRow(); this.home.show(); return; }
     this.catchUp(); const earlier = journey.rows.slice(); settle(journey, r, lengths); const last = journey.rows.at(-1), medals = award(journey, last);
     if (this.save()) keeper.dropRow(); else keeper.keepRow(r);         // refused: it stays the row in progress, for the next time the game opens
-    this.unlock?.(); voice.say("Let it run."); this.recording = row.lines; this.home.show();
+    this.unlock?.(); if (!said) voice.say("Let it run."); this.recording = row.lines; this.home.show();
+    const next = whereabouts(journey); if (!!next.home !== !!stage.home || (next.home && Math.abs(next.metres - stage.metres) > 30)) this.settleIn();
     screens.open("after", { row: { ...last, over: r.over }, earlier, medals, before: r.visit || row.over ? along(journey.world, journey.metres) : from, after: along(journey.world, journey.metres) }, true);
   },
 };

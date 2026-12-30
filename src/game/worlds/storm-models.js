@@ -144,6 +144,27 @@ export function flags(B, a, b, sag, n) {
   const at = u => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)]; B.tube(Array.from({ length: 9 }, (_, i) => at(i / 8)), .04, 3, PAL.rope, [0, 0]);
   for (let i = 0; i < n; i++) { const p = at((i + .5) / n), q = at((i + .95) / n); B.tri(p, q, [(p[0] + q[0]) / 2 + rr(-.2, .2), p[1] - .95, (p[2] + q[2]) / 2 + rr(-.2, .2)], pick(PAL.cloth), [.12, 0, 0]); }
 }
+// A breaking wave, cut across: its back and over the crest to the lip, and, point for point, its hollow side
+const finer = list => list.flatMap((p, i) => { if (i === list.length - 1) return [p]; const o = list[Math.max(0, i - 1)], q = list[i + 1], r = list[Math.min(list.length - 1, i + 2)]; return [p, [0, 1].map(k => (9 * (p[k] + q[k]) - o[k] - r[k]) / 16)]; });
+const BACK = finer([[1.9, 0], [1.5, .09], [1.1, .26], [.76, .52], [.46, .79], [.14, .97], [-.22, 1.0], [-.56, .90], [-.77, .70], [-.81, .48], [-.70, .30]]), HOLLOW = finer([[0, 0], [.17, .05], [.31, .17], [.37, .35], [.34, .53], [.23, .68], [.04, .78], [-.20, .80], [-.43, .72], [-.55, .57], [-.56, .42]]);
+/** A wave of cloud that breaks towards the way and stands still while it does. side: which side of the way it is on. long: how far it runs along it. */
+export function wave(B, at, tall, side, long) {
+  const m = 13, k = BACK.length, col = white, rows = Array.from({ length: m + 1 }, (_, j) => {
+    const u = j / m, H = tall * (.52 + .48 * Math.sin(Math.PI * Math.min(1, .16 + u * .84)) ** .8) * rr(.95, 1.05), z = at[2] + (.5 - u) * long, push = (Math.sin(u * 5 + tall) * .10 + .16 * u) * tall, put = ([x, y], ao, i) => mark([at[0] + side * (x * H + push) + rr(-.02, .02) * H, at[1] + y * H + rr(-.02, .02) * H, z + rr(-.03, .03) * long], ao, y * 1.02);
+    return [BACK.map((p, i) => put(p, 1, i)), HOLLOW.map((p, i) => put(p, lerp(.72, .38, Math.sin(Math.PI * i / (k - 1))), i))];
+  });
+  paintCloud(B, () => {
+    const four = (a, b, c, d) => { B.tri(a, b, c, col()); B.tri(a, c, d, col()); };
+    for (let j = 0; j < m; j++) for (const s of [0, 1]) for (let i = 0; i < k - 1; i++) four(rows[j][s][i], rows[j][s][i + 1], rows[j + 1][s][i + 1], rows[j + 1][s][i]);
+    for (let j = 0; j < m; j++) four(rows[j][0][k - 1], rows[j][1][k - 1], rows[j + 1][1][k - 1], rows[j + 1][0][k - 1]); for (let i = 0; i < k - 1; i++) four(rows[0][0][i], rows[0][0][i + 1], rows[0][1][i + 1], rows[0][1][i]);
+  });
+  const foam = []; for (let i = 0; i < 9; i++) { const u = (i + rr(0, .8)) / 9, j = Math.round(u * m), p = rows[j][0][k - 2], q = rows[Math.min(m, j + 1)][0][k - 1]; foam.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - rr(0, .08) * tall, lerp(p[2], q[2], .5), tall * rr(.045, .10)]); } balls(B, foam, { foot: at[1], top: at[1] + tall });
+}
+/** Lamps on a line from a to b. */
+export function lamps(B, a, b, sag, n) {
+  const at = u => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)]; B.tube(Array.from({ length: 13 }, (_, i) => at(i / 12)), .05, 3, PAL.dark, [0, 0]);
+  for (let i = 0; i < n; i++) { const p = at((i + .5) / n), c = i % 4 === 2 ? hex("#ff9a5a") : PAL.lamp; B.tube([p, [p[0], p[1] - .5, p[2]]], .03, 3, PAL.dark, [0, 0]); B.ico([p[0], p[1] - 1.0, p[2]], [.42, .55, .42], 1, 0, c, [3.6, 0, .4]); }
+}
 /** Ice that grows in the wind on top of the storm: fans of thin blades, all bent the same way. */
 export function frost(B, at, h) {
   const n = 5 + Math.floor(rr(0, 4)), ice = [[.72, .86, 1.0], [.60, .76, .98], [.86, .94, 1.0]];
@@ -165,7 +186,7 @@ export function giant(B) {
 /** One flash of lightning: a crooked line down from the origin, 1 unit long, with branches. */
 export function bolt(B) {
   const glow = [8, 0, .6], line = (p, d, n, w) => { for (let i = 0; i < n; i++) { const q = [p[0] + d[0] / n + rr(-.045, .045), p[1] + d[1] / n, p[2] + d[2] / n + rr(-.02, .02)]; B.tube([p, q], [w, w * .82], 3, [1, .92, .74], [0, 0], glow); w *= .84; if (n > 5 && random() < .45) line(q, [rr(-.26, .26), -rr(.10, .26), rr(-.05, .05)], 4, w * .6); p = q; } };
-  line([0, 0, 0], [rr(-.12, .12), -1, 0], 11, .0085);
+  line([0, 0, 0], [rr(-.12, .12), -1, 0], 11, .015);
 }
 
 // ---- what flies. The sway of a corner is how far out on a wing it lies; actors/storm.js beats it
@@ -234,7 +255,7 @@ export function lighthouse(B) {
 }
 /** A trunk of water that stands between sea and cloud. 1 high, from the origin up; bent, so that it writhes as it turns. */
 export function spout(B) {
-  const n = 12, rows = 30, wide = t => .052 + .075 * (1 - t) ** 7 + .17 * t ** 5 + .02 * t, axis = t => [.045 * Math.sin(t * 5.2) * (1 - t) + .02 * Math.sin(t * 13), t, .045 * Math.cos(t * 4.4) * (1 - t)], ring = (t, j) => Array.from({ length: n }, (_, k) => { const a = (k / n + j * .043) * 6.283, r = wide(t) * (1 + .16 * Math.sin(k * 2.1 + j * .8)), c = axis(t); return mark([c[0] + Math.cos(a) * r, t, c[2] + Math.sin(a) * r], .6 + .4 * ((k + j) % 3) / 2, .25 + .6 * t); });
+  const n = 18, rows = 34, wide = t => .050 + .075 * (1 - t) ** 7 + .17 * t ** 5 + .02 * t, axis = t => [.045 * Math.sin(t * 5.2) * (1 - t) + .02 * Math.sin(t * 13), t, .045 * Math.cos(t * 4.4) * (1 - t)], ring = (t, j) => Array.from({ length: n }, (_, k) => { const a = (k / n + j * .022) * 6.283, ridge = Math.sin(k / n * 6.283 * 3), r = wide(t) * (1 + .10 * ridge), c = axis(t); return mark([c[0] + Math.cos(a) * r, t, c[2] + Math.sin(a) * r], .72 + .28 * ridge, .25 + .6 * t); });
   paintCloud(B, () => { let last = ring(0, 0); for (let j = 1; j <= rows; j++) { const next = ring(j / rows, j); for (let k = 0; k < n; k++) { const q = (k + 1) % n; B.tri(last[k], last[q], next[k], white()); B.tri(last[q], next[q], next[k], white()); } last = next; } });
 }
 

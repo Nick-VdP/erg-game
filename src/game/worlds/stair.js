@@ -255,9 +255,9 @@ const DAY = [
 // gold dust over the old locks, and the clearest sky over the wide pools. Factors for the light of the day.
 const AIR = {
   T: { sun: [1, 1, 1], low: [1, 1, 1], high: [1, 1, 1], amb: 1, haze: 1 },
-  G: { sun: [1.05, .97, .90], low: [1.10, .97, .98], high: [1.12, .98, 1], amb: 1.04, haze: 1.45 },
-  C: { sun: [1.04, 1, .90], low: [.80, .98, 1.10], high: [.72, .92, 1.0], amb: .74, haze: 1.9 },
-  K: { sun: [1.10, .98, .80], low: [1.12, 1.0, .82], high: [1.10, 1.0, .88], amb: .92, haze: 1.7 },
+  G: { sun: [1.05, .97, .90], low: [1.06, .94, .98], high: [1.0, .94, 1.02], amb: 1.04, haze: 1.12 },
+  C: { sun: [1.04, 1, .90], low: [.80, .98, 1.10], high: [.72, .92, 1.0], amb: .74, haze: 1.35 },
+  K: { sun: [1.10, .98, .80], low: [1.08, .98, .80], high: [1.0, .98, .92], amb: .92, haze: 1.2 },
   L: { sun: [1, 1, 1.02], low: [.96, 1.0, 1.04], high: [.74, .90, 1.02], amb: .96, haze: .8 },
 };
 function airAt(s) {

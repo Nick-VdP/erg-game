@@ -39,7 +39,7 @@ const FLY = `in vec3 position; in vec4 from,go,look; in vec2 how; uniform mat4 m
 const sparkVS = mirror => R => `${FLY} ${R.BEND} out vec2 vU; out vec4 vC;
 void main(){ float age=uTime-from.w; if(age<0.||age>go.w){ gl_Position=vec4(2.,2.,2.,1.); return; } float k=age/go.w, d=(1.-exp(-how.x*age))/how.x; vec3 p=(modelMatrix*vec4(from.xyz+go.xyz*d-vec3(0.,.5*how.y*age*age,0.),1.)).xyz; ${mirror ? "p.y=2.*uPlane-p.y;" : ""}
   p.y+=bend(p.xz); vec3 v=mat3(viewMatrix)*(go.xyz*exp(-how.x*age)-vec3(0.,how.y*age,0.)); ${mirror ? "v.y=-v.y;" : ""} float l=length(v.xy); vec2 u=l>.01?v.xy/l:vec2(0.,1.), q=position.xy*look.w*(1.-.45*k); q.y*=1.+min(5.,l*.22); vec4 e=viewMatrix*vec4(p,1.); e.xy+=u*q.y+vec2(u.y,-u.x)*q.x; vU=position.xy; float t=fract(from.w*7.3+go.x*3.1+go.z);
-  vC=vec4(mix(vec3(1.6,1.4,1.1),look.rgb,smoothstep(0.,.22,k)),pow(1.-k,1.1)*(.75+.25*sin(uTime*(22.+20.*t)+t*50.)*step(.35,k))); gl_Position=projectionMatrix*e; }`;
+  vC=vec4(mix(vec3(1.6,1.4,1.1),look.rgb*1.15,smoothstep(0.,.13,k)),pow(1.-k,1.1)*(.75+.25*sin(uTime*(22.+20.*t)+t*50.)*step(.35,k))); gl_Position=projectionMatrix*e; }`;
 const sparkFS = `precision highp float; in vec2 vU; in vec4 vC; out vec4 o; void main(){ float r=length(vU); if(r>1.) discard; o=vec4(vC.rgb*vC.a*(pow(1.-r,2.)*1.1+pow(max(0.,1.-r*2.2),2.)*2.2),1.); }`;
 /** Flowers and paper: tumble, land, and lie on the water. */
 const petalVS = R => `${FLY} in vec4 col; ${R.BEND} out vec3 vP; out vec3 vC;
@@ -124,8 +124,8 @@ export default function (stage) {
     const t0 = stage.time + after, t = t0 + .95, rise = high / .95, n = [130, 90, 110, 150][shape], c2 = FIRE[Math.floor(Math.random() * FIRE.length)];
     for (let i = 0; i < 9; i++) one(sparks, x, 1, z, t0 + i * .02, 0, rise * 1.02, 0, .95 - i * .02, [1.4, .8, .35], .32 - i * .02, .04, 2);
     for (let i = 0; i < n; i++) {
-      const e = Math.acos(1 - 2 * (i + .5) / n), g = i * 2.39996, r = .9 + .2 * Math.random(); let v = [Math.sin(e) * Math.cos(g), Math.cos(e), Math.sin(e) * Math.sin(g)], w = 40 * power, life = 1.8 + Math.random() * .7, drag = 1.6, fall = 3, c = i % 3 ? colour : c2, size = .85;
-      if (shape === 1) { const q = i / n * 6.283; v = [Math.cos(q), Math.sin(q) * .35 + .1, Math.sin(q)]; w = 46 * power; c = colour; } else if (shape === 2) { w = 27 * power; life = 3 + Math.random(); drag = 1.1; fall = 3.4; c = [1.6, .95, .38]; size = .7; }
+      const e = Math.acos(1 - 2 * (i + .5) / n), g = i * 2.39996, r = .9 + .2 * Math.random(); let v = [Math.sin(e) * Math.cos(g), Math.cos(e), Math.sin(e) * Math.sin(g)], w = 54 * power, life = 2.2 + Math.random() * .9, drag = 2.2, fall = 2.2, c = i % 3 ? colour : c2, size = 1.15;      // it opens at once, then hangs
+      if (shape === 1) { const q = i / n * 6.283; v = [Math.cos(q), Math.sin(q) * .35 + .1, Math.sin(q)]; w = 60 * power; c = colour; } else if (shape === 2) { w = 27 * power; life = 3 + Math.random(); drag = 1.1; fall = 3.4; c = [1.6, .95, .38]; size = .7; }
       else if (shape === 3) { const q = -2.0 + 4 * (i % 75) / 74, inner = i >= 75; v = inner ? [Math.cos(q) * .80 - .42, Math.sin(q) * .98, 0] : [Math.cos(q), Math.sin(q), 0]; v = [-(v[0] * .86 - v[1] * .5), v[0] * .5 + v[1] * .86, 0]; w = 38 * power; c = [1.7, 1.45, .95]; drag = 1.6; fall = .5; life = 3 + Math.random() * .3; }
       one(sparks, x, 1 + high, z, t + Math.random() * .03, v[0] * w * r, v[1] * w * r, v[2] * w * r, life, c, size, drag, fall);
     }
@@ -242,7 +242,7 @@ export default function (stage) {
       const loud = wish?.type === "strong" ? 1 : 0, want = s - (loud ? 11 : 2) + Math.sin(stage.time * .4) * 1.2, wide = Math.min(city.halfWidth(s) - 2.2, 5.6); at.s += gone ? dt * 1.6 * Math.exp(-(stage.time - gone) * .5) : (stage.speed + clamp((want - at.s) * .6, -5, 6)) * dt; at.x += (city.path(at.s) + wide - at.x) * Math.min(1, dt * .7);
     }
     toy.position.set(at.x, .06 + .05 * Math.sin(stage.time * 1.9), stage.z(at.s)); toy.rotation.set(.05 * Math.sin(stage.time * 1.5), city.heading(at.s) + .3 * Math.sin(stage.time * .5), .06 * Math.sin(stage.time * 1.2)); const on = gone ? smooth(gone + 10.5, gone + 9, stage.time) : 1; toy.material = on > .1 ? R.mat.solid : paint.solid;      // the last light of all to go out
-    halos.add(at.x, 1.15, toy.position.z, 1.7, [1, .62, .28], .75 * on * (.9 + .1 * Math.sin(stage.time * 7)));
+    halos.add(at.x, 1.15, toy.position.z, 1.3, [1, .62, .28], .46 * on * (.9 + .1 * Math.sin(stage.time * 7)));
   }
 
   // ---- the glassblowers' moon: it grows with even pulls, floats for a breath, and breaks

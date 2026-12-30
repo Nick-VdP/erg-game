@@ -116,7 +116,7 @@ export { ICO };
 
 /** The old rower, sitting. In metres, hips at the origin, facing +z, legs hanging. part: "body", "head" (from the neck) or "arm" (the right one, from the shoulder, along +z). */
 export function elder(B, part = "body") {
-  const coat = hex("#4d6f86"), coatD = hex("#3a5468"), wool = hex("#c9503c"), legs = hex("#5b4c4a"), boot = hex("#7a4a30"), skin = hex("#d9a07c"), hair = hex("#f4f1ea"), hand = hex("#d09a78"), E8 = (y, z, a, b, n = 8) => Array.from({ length: n }, (_, k) => { const t = (k + .5) / n * 6.283; return [Math.cos(t) * a, y, z + Math.sin(t) * b]; });
+  const coat = hex("#6f93a8"), coatD = hex("#55788e"), wool = hex("#c9503c"), legs = hex("#5b4c4a"), boot = hex("#7a4a30"), skin = hex("#d9a07c"), hair = hex("#f4f1ea"), hand = hex("#d09a78"), E8 = (y, z, a, b, n = 8) => Array.from({ length: n }, (_, k) => { const t = (k + .5) / n * 6.283; return [Math.cos(t) * a, y, z + Math.sin(t) * b]; });
   if (part === "arm") { B.tube([[0, 0, 0], [.03, -.05, .17], [.01, -.02, .31]], [.074, .064, .052], 6, coat, [1, 1]); B.tube([[.01, -.02, .30], [0, .0, .50]], [.050, .042], 6, coat, [1, 0]); B.ico([0, .01, .55], [.045, .035, .055], 1, .05, hand); return; }
   if (part === "head") {
     B.tube([[0, -.05, -.01], [0, .06, .01]], [.062, .058], 7, skin, [0, 0]); B.loft([E8(.04, .02, .055, .07), E8(.08, .025, .088, .10), E8(.16, .02, .102, .112), E8(.25, .01, .102, .108), E8(.31, .0, .080, .088)], skin, [1, 1]);
@@ -132,6 +132,6 @@ export function elder(B, part = "body") {
 /** The lantern on its post, at the origin. part: "post" or "light". */
 export function lantern(B, part) {
   const y = 2.5, r6 = (h, r) => Array.from({ length: 6 }, (_, k) => { const a = k / 6 * 6.283; return [Math.cos(a) * r, y + h, Math.sin(a) * r]; }), iron = hex("#4a4650");
-  if (part === "light") { B.loft([r6(-.42, .13), r6(-.05, .16)], hex("#ffc66e"), [1, 1], [6, 0, .7]); return; }
+  if (part === "light") { B.loft([r6(-.42, .13), r6(-.05, .16)], hex("#ffae4a"), [1, 1], [3.2, 0, .7]); return; }
   B.tube([[-.5, -1.6, 0], [-.5, 2.75, 0]], .075, 6, hex("#8a6248"), [0, 1]); B.tube([[-.52, 2.6, 0], [0, 2.62, 0]], .035, 4, iron, [1, 1]); B.loft([r6(-.05, .20), r6(.08, .05)], iron, [1, 1]); B.loft([r6(-.48, .17), r6(-.42, .17)], iron, [1, 1]);
 }

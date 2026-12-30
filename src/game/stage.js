@@ -14,8 +14,8 @@ import { Halos, Moon, Rope } from "./moon.js";
 const AHEAD = 500, BEHIND = 46, BACK = 512;
 export const TINT = [[1, .62, .16], [1, .32, .62], [.25, .95, .85]];
 
-/** The nearest place to x at s that is over the water, a little away from the bank. */
-const overWater = (w, x, s) => { const c = w.centre(s), room = Math.max(2, w.halfWidth(s) - 1.7); return c + clamp(x - c, -room, room); };
+/** The nearest place to x at s that is over the water, a little away from the bank. A world without banks close by can say how far from the middle that is: lane. */
+const overWater = (w, x, s) => { const c = w.centre(s), room = w.lane ?? Math.max(2, w.halfWidth(s) - 1.7); return c + clamp(x - c, -room, room); };
 
 export class Stage {
   constructor(R) {
@@ -228,7 +228,7 @@ export class Stage {
   // ---- where it is seen from. An actor may set stage.shot = () => ({ dist, high, pitch, fov, side, off }) to change any of it for a while.
   #camera(dt, menu) {
     const cam = this.R.camera, tall = cam.aspect < 1, w = this.w, near = menu ? this.menuView || this.homeView || {} : {}, shot = { ...(menu ? null : w.view), ...(menu || !this.shot ? null : this.safely(() => this.shot())) };
-    const side = this.side = menu ? 0 : shot.side ?? .23 + .09 * Math.sin(this.s / 380 + 1.2), want = w.heading(this.s + (menu ? 4 : 13)) + (menu ? (near.yaw ?? .62) + (this.calm || this.menuView ? 0 : .25) * Math.sin(this.time * .09) : side);
+    const side = this.side = menu ? 0 : shot.side ?? .23 + .09 * Math.sin(this.s / 380 + 1.2), want = w.heading(this.s + (menu ? 4 : 13)) + (menu ? (near.yaw ?? .62) + (this.calm || this.menuView ? 0 : near.sway ?? .25) * Math.sin(this.time * .09) : side);
     if (this.yaw === null) this.yaw = want;
     this.yaw += (want - this.yaw) * Math.min(1, dt * (menu && this.menuView !== undefined ? 3 : .9));
     const dist = menu ? near.dist ?? (tall ? 8.6 : 9.5) : (shot.dist ?? 13) - this.boost * 1.2, high = menu ? near.high ?? (tall ? 2.5 : 2.7) : (shot.high ?? 3.9) - this.boost * .4, off = menu ? (tall ? 0 : 2.4) : shot.off ?? 1.15;
@@ -240,7 +240,7 @@ export class Stage {
     // in a bend the viewer would pass through the bushes on the bank: it keeps to the water, and turns so that the boat stays where it is in the picture
     const turn = ex === ex0 ? 0 : Math.atan2(ex - this.pos.x, ez - this.pos.z) - Math.atan2(ex0 - this.pos.x, ez - this.pos.z); this.aside = (this.aside ?? 0) + (turn - (this.aside ?? 0)) * k;
     // below a fall the boat would slide out of the picture at the bottom: the view looks down after it
-    const low = menu || shot.free ? 0 : clamp(Math.atan2(this.eye.y - this.pos.y - .7, Math.max(4, (this.pos.x - this.eye.x) * fx + (this.pos.z - this.eye.z) * fz)) + this.tilt - cam.fov * .0035, 0, .4); this.after = (this.after ?? 0) + (low - (this.after ?? 0)) * Math.min(1, dt * 5);
+    const low = menu || shot.free || w.surface !== "water" ? 0 : clamp(Math.atan2(this.eye.y - this.pos.y - .7, Math.max(4, (this.pos.x - this.eye.x) * fx + (this.pos.z - this.eye.z) * fz)) + this.tilt - cam.fov * .0035, 0, .4); this.after = (this.after ?? 0) + (low - (this.after ?? 0)) * Math.min(1, dt * 5);
     cam.position.copy(this.eye); cam.rotation.set(this.tilt - this.after, this.yaw + this.aside, this.calm ? 0 : shot.roll ?? 0);
     if (shot.eye) { cam.position.copy(shot.eye); cam.rotation.set(shot.pitch, shot.yaw, 0); this.eye.copy(shot.eye); this.yaw = shot.yaw; this.tilt = shot.pitch; }      // a view of its own, not tied to the boat
     const fov = menu && tall ? 60 : tall ? 66 : (shot.fov ?? 42) + (this.calm ? 0 : this.boost * 8);

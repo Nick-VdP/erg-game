@@ -32,7 +32,7 @@ export class Home {
     const open = name => () => game.screens.open(name);
     root.replaceChildren(
       h("p#where", w.name), h("h1#title", this.words(at)),
-      h("div#next", h("span", h("b", w.markName(i)), h("span", `${far(end - at.metres)} ahead`)), bar(1 - (end - at.metres) / MARK_EVERY)),
+      h("div#next", h("span", h("b", at.ending ? "The way home" : w.markName(i)), h("span", at.ending ? "" : `${far(end - at.metres)} ahead`)), bar(at.ending ? 1 : 1 - (end - at.metres) / MARK_EVERY)),
       h("p#message", { role: "status" }, game.note || rower.message || (first ? (rower.ready ? "" : "Pull the handle once to wake the rower.") : `${night.name}. ${night.says}`)),
       h("button.main#connect", { hidden: rower.ready, disabled: rower.busy, onclick: () => { game.note = ""; rower.connect(); } }, rower.busy ? "Connecting…" : first ? "Connect to the rower" : "Connect"),
       h("button.main#go", { hidden: !rower.ready, onclick: () => game.start() }, "Start"),
@@ -50,6 +50,6 @@ export class Home {
     for (const c of [...this.chips.childNodes]) if (c.nodeName === "#text") c.remove();
   }
   /** Moves the camera so that the boat is seen above the words, however many there are. */
-  frame() { const free = this.root.offsetTop / innerHeight; if (!this.root.offsetHeight) return; const up = innerWidth < innerHeight ? Math.min(1, Math.max(0, (.58 - free) / .2)) : 0; this.game.stage.homeView = up ? { dist: 8.6 + 1.7 * up, pitch: -.36 - .075 * up, moon: [1.55 + .2 * up, 2.95 - .75 * up] } : null; }
+  frame() { const free = this.root.offsetTop / innerHeight; if (!this.root.offsetHeight) return; const up = innerWidth < innerHeight ? Math.min(1, Math.max(0, (.58 - free) / .2)) : 0; const { stage } = this.game; stage.homeView = stage.home ? (up ? { yaw: .10, sway: .05, dist: 12.4, high: 2.9, pitch: -.265 } : { yaw: .16, sway: .05, dist: 11, high: 2.9 }) : up ? { dist: 8.6 + 1.7 * up, pitch: -.36 - .075 * up, moon: [1.55 + .2 * up, 2.95 - .75 * up] } : null; }
   fresh(door) { const j = this.game.journey; return door === "journal" ? Object.keys(j.medals).some(id => !j.seen[`medal:${id}`]) : door === "boathouse" ? j.rows.length > 0 && wares(j) : false; }
 }

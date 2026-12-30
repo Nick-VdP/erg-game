@@ -161,7 +161,7 @@ function harbour(B, s0) {
     const s = j * 58 + 24 + (side > 0 ? 25 : 0) + 6 * h2(j, side + 4); if (s < s0 || s >= s0 + CHUNK || halfWidth(s - 18) < 31 || halfWidth(s + 18) < 31 || h2(j, side * 3) < .12 || places(s - 52, s + 34).some(p => p.kind === "light" && p.side === side)) continue;
     seed(j * 53 + side); const g = centre(s + 1) - centre(s - 1); T.ship(B, [centre(s) + side * (17.5 + 5 * h2(j, side + 8)), 0, -(s - s0)], -Math.atan(g / 2) + (h2(j, side) < .5 ? 0 : Math.PI) + rr(-.08, .08), pick([C.wall[0], C.wall[3], C.wall[4], C.wall[7], C.brick[1], C.wall[1]]), h2(j, side + 2) < .5);
   }
-  for (let j = Math.ceil(s0 / 27); j * 27 < s0 + CHUNK; j++) { const s = j * 27, side = j % 2 ? 1 : -1; if (halfWidth(s) < 30) continue; seed(j); T.buoy(B, [centre(s) + side * 8.4, 0, -(s - s0)], side > 0 ? C.wall[0] : C.wall[3]); }
+  for (let j = Math.ceil(s0 / 27); j * 27 < s0 + CHUNK; j++) { const s = j * 27, side = j % 2 ? 1 : -1; if (halfWidth(s) < 30) continue; seed(j); T.buoy(B, [centre(s) + side * (side > 0 ? 11.4 : 8.4), 0, -(s - s0)], side > 0 ? C.wall[0] : C.wall[3]); }
 }
 
 // ---- the big things themselves

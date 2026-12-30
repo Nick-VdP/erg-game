@@ -28,8 +28,8 @@ const lens = s => { const t = clamp((s - EYE[0]) / (EYE[1] - EYE[0])); return Ma
 const bay = s => { const l = look(s), d = s - Math.round(s / (MARK_EVERY * U)) * MARK_EVERY * U - 40; return (l.gates + l.wall) * 17 * Math.exp(-((d / 52) ** 2)); };      // the canyons widen where a landmark hangs
 const halfWidth = s => blend(WIDE, s) + 3 * (noise(s / 60, 5) - .5) + 110 * lens(s) * look(s).eye + bay(s);
 export const BREACH = 250 * U;           // where you come up through the sea of clouds
-const height = s => s * .009 + 5 * Math.sin(s / 260 + 1) - 5 * Math.sin(1) - 44 * (1 - smooth(70, BREACH + 60, s));
-export const floorAt = s => (s < 2000 ? s * .009 : height(s)) - blend(OVER, s);
+const climb = s => s * .009 + 5 * Math.sin(s / 260 + 1) - 5 * Math.sin(1), height = s => climb(s) - 44 * (1 - smooth(70, BREACH + 60, s));
+export const floorAt = s => climb(s) - blend(OVER, s);
 const gap = (x, s) => { const d = Math.hypot((x - centre(s)) / 30, (s - 265) / 235); return smooth(1.42, 1.02, d + .28 * (noise(x / 13, s / 13) - .5)); };      // the hole you rise through
 
 const tear = (x, s) => { const whole = blend(WHOLE, s); let v = whole > .99 ? 1 : (noise(x / 74 + 9, s / 74) * .62 + noise(x / 27, s / 27 + 5) * .38 - (1 - whole) * .86) * 9; if (s < 700) v = Math.min(v, (1 - gap(x, s)) * 9 - .2); if (s > LOOKOUT[0] - 260 && s < LOOKOUT[1] + 200) v = Math.min(v, (window(x, s) - .5) * 6); if (s > EDGE - 40) v = Math.min(v, (EDGE - s + 40 * noise(x / 30, 4)) / 14); return v; };
@@ -58,7 +58,7 @@ const slots = (s0, step, key, fn) => { for (let j = Math.ceil(s0 / step); j * st
 const facing = side => n => n[2] > -.28 || -side * .82 * n[0] + .57 * n[2] > -.28;
 function walls(B, s0, weight, tall) {      // both sides of a canyon: a row beside you, and a higher one behind it
   for (const side of [-1, 1]) {
-    slots(s0, 25, 20 + side, (s, j, r) => { const w = weight(s); if (w < .12) return; const R = lerp(12, 18, r(1)), x = centre(s) + side * (halfWidth(s) + R + 7 * r(2)), y = floorAt(s) - 8, h = (blend(OVER, s) + lerp(6, tall * .8, r(3) ** 1.3)) * lerp(.4, 1, w); T.column(B, [x, y, -(s - s0)], h + 8, R, { shape: r(4) < .5 ? "tower" : r(4) < .7 ? "heap" : r(4) < .85 ? "pillar" : "fist", lean: [-side * 6 * r(6), 0], big: lerp(.47, .64, r(7)), seen: facing(side) }); });
+    slots(s0, 25, 20 + side, (s, j, r) => { const w = weight(s); if (w < .12) return; const R = lerp(12, 18, r(1)), x = centre(s) + side * (halfWidth(s) + R + 7 * r(2)), y = floorAt(s) - 8, h = (blend(OVER, s) + lerp(6, tall * .8, r(3) ** 1.3)) * lerp(.4, 1, w); T.column(B, [x, y, -(s - s0)], h + 8, R, { shape: r(4) < .5 ? "tower" : r(4) < .7 ? "heap" : r(4) < .85 ? "pillar" : "fist", lean: [-side * 6 * r(6), 0], big: lerp(.47, .64, r(7)), small: .6, seen: facing(side) }); });
     slots(s0, 46, 24 + side, (s, j, r) => { const w = weight(s); if (w < .12) return; const R = lerp(24, 32, r(1)), x = centre(s) + side * (halfWidth(s) + 32 + R + 12 * r(2)), y = floorAt(s) - 8, h = (blend(OVER, s) + lerp(tall * .7, tall * 1.7, r(3))) * lerp(.4, 1, w); T.column(B, [x, y, -(s - s0)], h, R, { shape: r(4) < .7 ? "tower" : "heap", big: .66, small: .3, seen: facing(side) }); });
   }
 }
@@ -97,12 +97,16 @@ function hall(B, s0) {
   for (const side of [-1, 1]) for (const [row, step, off, h0, h1, R0, R1] of [[0, 30, 0, 34, 62, 15, 22], [1, 46, 34, 70, 110, 24, 32], [2, 70, 78, 130, 190, 34, 46]]) slots(s0, step, 40 + row * 3 + side, (s, j, r) => { if (look(s).eye < .5) return; const R = lerp(R0, R1, r(1)); T.column(B, [centre(s) + side * (halfWidth(s) + off + R), floorAt(s) - 10, -(s - s0)], lerp(h0, h1, r(2)), R, { shape: r(3) < .6 ? "tower" : "heap", lean: [side * R * .9, 0], big: row ? .68 : .6, small: row ? .2 : .7, seen: facing(side) }); });
 }
 /** Pillars that hold up the roof of the hollow. */
-function pillars(B, s0) { for (const side of [-1, 1]) slots(s0, 92, 50 + side, (s, j, r) => { if (look(s).hollow < .6) return; const R = lerp(9, 14, r(1)), y = floorAt(s) - 8; T.column(B, [centre(s) + side * lerp(32, 62, r(2)), y, -(s - s0)], roofAt(s) - y + 6, R, { shape: "pillar", big: .5, seen: facing(side) }); }); }
-/** On the anvil: smooth domes that broke through, and frost. */
+function pillars(B, s0) { for (const side of [-1, 1]) slots(s0, 92, 50 + side, (s, j, r) => { if (look(s).hollow < .6) return; const R = lerp(9, 14, r(1)), y = floorAt(s) - 8; T.column(B, [centre(s) + side * lerp(32, 62, r(2)), y, -(s - s0)], roofAt(s) - y + 6, R, { shape: "pillar", big: .74, small: .35, seen: facing(side) }); }); }
+/** On the anvil, one after the other: smooth domes that broke through from below, a forest of frost, and waves of cloud that break without ever falling. */
+const FROST = [13230 * U, 13800 * U], WAVES = [14080 * U, 14580 * U], during = ([s0, s1], s) => smooth(s0 - 30, s0 + 50, s) * smooth(s1 + 30, s1 - 50, s);
 function summit(B, s0) {
-  slots(s0, 52, 60, (s, j, r) => { if (look(s).top < .6 || s > EDGE - 30) return; const side = r(1) < .5 ? -1 : 1, R = lerp(14, 34, r(2)), x = centre(s) + side * (R + lerp(20, 130, r(3))); const n = [[x, floorAt(s) - R * .25, -(s - s0), R, .8, 2]]; for (let i = 0; i < 5; i++) n.push([x + R * lerp(-.9, .9, r(4 + i)), floorAt(s) - R * .1, -(s - s0) + R * lerp(-.9, .9, r(10 + i)), R * lerp(.3, .5, r(16 + i)), .8, 2]); T.balls(B, n, { foot: floorAt(s) - 6, top: floorAt(s) + R * .7 }); });
-  slots(s0, 7, 61, (s, j, r) => { if (look(s).top < .7 || r(1) > .62 || s > EDGE - 10) return; const side = r(2) < .5 ? -1 : 1, u = lerp(7, 60, r(3) ** 1.5), x = centre(s) + side * u; for (let i = 0; i < 2 + 3 * r(4); i++) T.frost(B, [x + i * 1.7, seaAt(x, s) - .4, -(s - s0) + 2 * r(5 + i)], lerp(2, 7, r(8 + i)) * (u < 14 ? .7 : 1)); });
+  slots(s0, 52, 60, (s, j, r) => { if (look(s).top < .6 || s > EDGE - 30 || during(FROST, s) + during(WAVES, s) > .5) return; const side = r(1) < .5 ? -1 : 1, R = lerp(14, 34, r(2)), x = centre(s) + side * (R + lerp(20, 130, r(3))); const n = [[x, floorAt(s) - R * .25, -(s - s0), R, .8, 2]]; for (let i = 0; i < 5; i++) n.push([x + R * lerp(-.9, .9, r(4 + i)), floorAt(s) - R * .1, -(s - s0) + R * lerp(-.9, .9, r(10 + i)), R * lerp(.3, .5, r(16 + i)), .8, 2]); T.balls(B, n, { foot: floorAt(s) - 6, top: floorAt(s) + R * .7 }); });
+  slots(s0, 7, 61, (s, j, r) => { const wood = during(FROST, s); if (look(s).top < .7 || r(1) > .55 + .45 * wood || s > EDGE - 10) return; for (const side of wood > .5 ? [-1, 1] : [r(2) < .5 ? -1 : 1]) { const u = lerp(7 + 3 * wood, 60, r(3 + side) ** (1.5 + .6 * wood)), x = centre(s) + side * u; for (let i = 0; i < 2 + 3 * r(4); i++) T.frost(B, [x + i * 1.9 * side, seaAt(x, s) - .4, -(s - s0) + 2 * r(5 + i)], lerp(2, 7, r(8 + i)) * (u < 14 && wood < .5 ? .7 : 1) * (1 + 1.5 * wood)); } });
+  for (const side of [-1, 1]) slots(s0, 62, 62 + side, (s, j, r) => { if (during(WAVES, s) < .5) return; const tall = lerp(17, 28, r(1)), q = s + 15 * side; T.wave(B, [centre(q) + side * (.80 * tall + 10 + 7 * r(2)), floorAt(s) - 1.5, -(q - s0)], tall, side, lerp(40, 58, r(5))); if (r(3) < .75) T.wave(B, [centre(s) + side * (76 + 24 * r(4)), floorAt(s) - 2, -(s - s0)], tall * 1.6, side, 74); });
 }
+/** Somebody keeps a light on in the hollow of the storm: lines of lamps from pillar to pillar. */
+const garlands = (B, s0) => slots(s0, 58, 70, (s, j, r) => { if (look(s).hollow < .7) return; const y = height(s) + lerp(23, 33, r(1)), z = -(s - s0); T.lamps(B, [centre(s) - lerp(36, 56, r(2)), y + 9 * r(3), z + 14 * (r(4) - .5)], [centre(s) + lerp(36, 56, r(5)), y + 9 * r(6), z + 14 * (r(7) - .5)], lerp(4, 8, r(8)), 17); });
 /** The weather keepers live on pillars of cloud. [metre, side, how far off, how high beside you] */
 export const HUTS = [[1520, 1, 27, -3], [1610, -1, 33, 3], [1660, 1, 46, 8], [1745, 1, 25, -5], [1800, -1, 30, 0], [1885, -1, 44, 9], [1930, 1, 29, 2], [2010, -1, 27, -4], [6440, -1, 27, -2], [6525, 1, 31, 4], [6600, -1, 42, 8], [6660, 1, 26, -4], [6745, -1, 28, 1], [6830, 1, 40, 7], [6880, -1, 26, -3], [6950, 1, 30, 2], [13960, 1, 21, -5.5]].map(([m, side, off, up], i) => ({ i, s: m * U, side, off, up }));
 export const hutAt = h => ({ x: centre(h.s) + h.side * h.off, y: height(h.s) + h.up });
@@ -113,18 +117,18 @@ function village(B, s0) {
 function scenery({ B, s0 }) {
   B.jit = .04; const l = look(s0 + CHUNK / 2), m = (s0 + CHUNK / 2) / U; T.dye(mix3([1, 1, 1], [.56, .50, .78], clamp(l.wall + l.hollow * .8 + (m > 6300 && m < 8200 ? .35 : 0)) * (m > 10800 ? .55 : 1)));
   T.sheet(B, centre, s0, CHUNK, sea, [[44, 12, 4], [116, 6, 8], [300, 3, 15]]); carpet(B, s0); if (s0 < 700) well(B, s0);
-  heads(B, s0); mountains(B, s0); village(B, s0); arches(B, s0); if (l.rain) rainclouds(B, s0); if (l.wall + l.hollow) roof(B, s0); if (l.eye) hall(B, s0); if (l.hollow) pillars(B, s0); if (l.top) summit(B, s0);
+  heads(B, s0); mountains(B, s0); village(B, s0); arches(B, s0); if (l.rain) rainclouds(B, s0); if (l.wall + l.hollow) roof(B, s0); if (l.eye) hall(B, s0); if (l.hollow) { pillars(B, s0); garlands(B, s0); } if (l.top) summit(B, s0);
   walls(B, s0, s => { const l = look(s); return l.gates + l.wall + .9 * l.hollow; }, 46);
 }
 
 // ---- the light, by the metre. belly: the colour under the clouds. Everything else as in render.js
 const KEYS = [
-  [0, { sky: [[.30, .28, .44], [.24, .26, .46], [.14, .19, .42], [.07, .11, .31]], sun: [-.60, .14, -.78], sunCol: [.75, .55, .70], glow: [.5, .25, .22], amb: .95, haze: .9, lamp: 2.2, stars: .5, belly: [.12, .14, .32] }],
-  [110, { sky: [[.48, .36, .50], [.36, .33, .52], [.20, .25, .50], [.09, .14, .38]], sun: [-.62, .15, -.77], sunCol: [1.6, .90, .75], glow: [.8, .4, .3], amb: .9, haze: .8, lamp: 1.7, stars: .3, belly: [.18, .17, .40] }],
+  [0, { sky: [[.17, .18, .34], [.19, .21, .41], [.14, .19, .42], [.07, .11, .31]], sun: [-.60, .14, -.78], sunCol: [.75, .55, .70], glow: [.5, .25, .22], amb: .95, haze: .9, lamp: 2.2, stars: .5, belly: [.12, .14, .32] }],
+  [110, { sky: [[.36, .27, .42], [.33, .29, .49], [.20, .25, .50], [.09, .14, .38]], sun: [-.62, .15, -.77], sunCol: [1.6, .90, .75], glow: [.8, .4, .3], amb: .9, haze: .8, lamp: 1.7, stars: .3, belly: [.18, .17, .40] }],
   [200, { sky: [[1.0, .56, .36], [.90, .52, .52], [.40, .42, .70], [.14, .22, .54]], sun: [-.62, .18, -.76], sunCol: [3.8, 1.85, .95], glow: [1, .45, .22], amb: .85, haze: .65, lamp: 1.2, stars: .1, belly: [.30, .24, .56] }],
   [460, { sky: [[1.0, .64, .42], [.84, .60, .60], [.36, .46, .74], [.11, .22, .56]], sun: [-.90, .30, -.22], sunCol: [4.0, 2.15, 1.05], glow: [.9, .45, .22], amb: .85, haze: .6, lamp: 1, belly: [.27, .27, .60] }],
-  [900, { sky: [[1.0, .72, .48], [.80, .68, .70], [.32, .50, .78], [.08, .22, .58]], sun: [.88, .36, -.24], sunCol: [3.9, 2.4, 1.2], glow: [.9, .5, .25], amb: .85, haze: .55, lamp: .9, belly: [.26, .31, .66] }],
-  [2000, { sky: [[.94, .78, .60], [.62, .74, .86], [.22, .50, .84], [.05, .22, .62]], sun: [-.84, .46, -.08], sunCol: [3.7, 2.55, 1.45], glow: [.7, .5, .3], amb: .85, haze: .55, lamp: .7, belly: [.22, .36, .76] }],
+  [900, { sky: [[1.0, .72, .48], [.80, .68, .70], [.32, .50, .78], [.08, .22, .58]], sun: [.88, .36, -.24], sunCol: [3.5, 2.05, 1.0], glow: [.9, .5, .25], amb: .80, haze: .55, lamp: .9, belly: [.26, .31, .66] }],
+  [2000, { sky: [[.94, .78, .60], [.62, .74, .86], [.22, .50, .84], [.05, .22, .62]], sun: [-.84, .46, -.08], sunCol: [3.3, 2.2, 1.2], glow: [.7, .5, .3], amb: .80, haze: .55, lamp: .7, belly: [.22, .36, .76] }],
   [2600, { sky: [[.90, .74, .62], [.52, .66, .82], [.18, .42, .74], [.05, .18, .52]], sun: [-.60, .34, .30], sunCol: [3.2, 2.1, 1.2], glow: [.6, .4, .2], amb: .9, haze: .7, lamp: .8, belly: [.20, .30, .62] }],
   [2900, { sky: [[.80, .70, .62], [.40, .56, .70], [.13, .34, .56], [.04, .14, .38]], sun: [.42, .36, .78], sunCol: [3.4, 2.2, 1.2], glow: [.3, .2, .1], amb: .82, haze: .75, lamp: 1, belly: [.13, .22, .46] }],
   [3500, { sky: [[1.0, .62, .32], [.92, .60, .44], [.44, .42, .62], [.12, .18, .48]], sun: [.72, .28, -.62], sunCol: [3.7, 1.95, .85], glow: [1, .45, .15], amb: .9, haze: .6, lamp: 1, belly: [.36, .22, .52] }],
@@ -136,7 +140,7 @@ const KEYS = [
   [7100, { sky: [[.285, .112, .248], [.203, .101, .296], [.11, .08, .28], [.04, .04, .17]], sun: [.7, .3, -.62], sunCol: [1.25, .55, .95], glow: [.5, .14, .3], amb: 0.90, haze: 0.77, lamp: 3.0, belly: [.16, .07, .26] }],
   [7850, { sky: [[.298, .322, .174], [.109, .203, .218], [.05, .13, .20], [.03, .06, .12]], sun: [-.6, .22, .55], sunCol: [1.5, 1.45, .70], glow: [.2, .25, .05], amb: 0.86, haze: 0.85, lamp: 2.8, belly: [.06, .12, .17] }],
   [8300, { sky: [[.124, .081, .198], [.094, .062, .211], [.06, .05, .20], [.03, .03, .13]], sun: [.3, .7, -.5], sunCol: [.42, .36, .72], glow: [.2, .1, .2], amb: 0.90, haze: 1.02, lamp: 3.6, belly: [.085, .05, .19] }],
-  [9000, { sky: [[.074, .105, .223], [.062, .086, .234], [.05, .06, .21], [.03, .03, .13]], sun: [-.4, .7, -.4], sunCol: [.34, .42, .74], glow: [.1, .12, .2], amb: 0.99, haze: 0.68, lamp: 3.8, belly: [.06, .07, .21] }],
+  [9000, { sky: [[.045, .125, .20], [.045, .095, .20], [.035, .065, .19], [.02, .03, .12]], sun: [-.4, .7, -.4], sunCol: [.26, .46, .66], glow: [.05, .14, .18], amb: .99, haze: .62, lamp: 3.8, belly: [.025, .085, .18] }],
   [9600, { sky: [[.136, .093, .161], [.094, .070, .172], [.05, .05, .16], [.02, .02, .10]], sun: [.4, .6, -.6], sunCol: [.42, .38, .60], glow: [.35, .2, .05], amb: 0.82, haze: 1.10, lamp: 3.6, belly: [.07, .05, .15] }],
   [9905, { sky: [[.60, .38, .24], [.28, .20, .28], [.10, .10, .22], [.03, .04, .14]], sun: [-.5, .5, -.7], sunCol: [1.4, .95, .60], glow: [.8, .5, .15], amb: 1, haze: 1.2, lamp: 3, belly: [.12, .09, .20] }],
   [9995, { sky: [[1.0, .62, .26], [.92, .64, .44], [.32, .48, .70], [.03, .19, .56]], sun: [-.86, .44, -.12], sunCol: [4.4, 2.45, .82], glow: [1, .55, .15], amb: .78, haze: .42, lamp: .9, belly: [.30, .24, .56] }],
@@ -206,9 +210,9 @@ const storm = defineWorld({
   ],
   beats: [
     { at: 6, say: "There. You did not fall." }, { at: 96, say: "Pull to steer. She does the rest." }, { at: 296, say: "So this is what she looks at all night." }, 
-    { at: 1512, say: "Weather keepers. They leave a lamp on. Nobody knows who for." }, { at: 2352, say: "Don't stare. They think you are the strange one." }, { at: 2720, say: "Long way down. You have been to the bottom of that." }, { at: 3905, say: "Everything the wind ever took. It has to go somewhere." },
-    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? She is not going round it." }, { at: 6452, say: "Somebody still home. In this." }, { at: 9030, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
-    { at: 10035, say: "Hear that? Nothing." }, { at: 10528, say: "Down there. Every light you left on." }, { at: 10660, say: "One of those is my kitchen." }, { at: 11835, say: "And that one. From the city. It got here first." },
+    { at: 1512, say: "Weather keepers. They leave a lamp on. Nobody knows who for." }, { at: 2394, say: "Don't stare. They think you are the strange one." }, { at: 2720, say: "Long way down. You have been to the bottom of that." }, { at: 3905, say: "Everything the wind ever took. It has to go somewhere." },
+    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? She is not going round it." }, { at: 5806, do: "strike" }, { at: 6158, do: "strike" }, { at: 6452, say: "Somebody still home. In this." }, { at: 7455, do: "strike" }, { at: 8262, do: "strike" }, { at: 8598, do: "strike" }, { at: 9030, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
+    { at: 9425, do: "strike" }, { at: 9790, do: "strike" }, { at: 10035, say: "Hear that? Nothing." }, { at: 10528, say: "Down there. Every light you left on." }, { at: 10660, say: "One of those is my kitchen." }, { at: 11835, say: "And that one. From the city. It got here first." },
     { at: 12710, say: "The top of the storm. I was never up here." }, { at: 14020, say: "Highest house there is. Nobody home. The lamp is on." }, { at: 14500, say: "I could not lift her any more. Now look at the two of you." },
   ],
   after: { crossing: "dark", say: "There. Not a sound." },

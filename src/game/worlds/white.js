@@ -116,7 +116,7 @@ const PLACES = {
 function scenery(t) {
   const { s0, s1 } = t;
   for (let i = 0; i < PLAN.length - 1; i++) { const a = Math.max(s0, PLAN[i].s), b = Math.min(s1, PLAN[i + 1].s, EDGE - 40); if (a < b) PLACES[PLAN[i].kind](t, a, b); }
-  if (EDGE - 5 >= s0 && EDGE - 5 < s1) { seed(77); for (let i = -30; i <= 30; i++) { const x = i * 5 + rr(-1.5, 1.5); if (Math.abs(x) < 11) continue; const h = rr(2.5, 6) * (1 + .5 * smooth(60, 14, Math.abs(x))); I.slab(t.B, [centre(EDGE) + x, waterY(EDGE - 5) - .4, -(EDGE - 5 - s0) + rr(-2, 2)], h * rr(.6, .9), h, rr(.4, .9), rr(1.2, 1.5), Math.PI + rr(-.5, .5), .9, false); } }      // broken teeth along the rim
+  if (EDGE - 5 >= s0 && EDGE - 5 < s1) { seed(77); for (let i = -30; i <= 30; i++) { const x = i * 5 + rr(-1.5, 1.5); if (Math.abs(x) < 11) continue; const h = rr(4, 8.5) * (1 + .5 * smooth(60, 14, Math.abs(x))); I.slab(t.B, [centre(EDGE) + x, waterY(EDGE - 5) - .4, -(EDGE - 5 - s0) + rr(-2, 2)], h * rr(.6, .9), h, rr(.4, .9), rr(1.2, 1.5), Math.PI + rr(-.5, .5), .9, false); } }      // broken teeth along the rim
   return boatsIn(s0, s1).map(b => ({ x: centre(b.s) + b.side * b.d, s: b.s, r: 9 }));
 }
 
@@ -162,7 +162,7 @@ const asks = [
   [1555, "bolt", "hold", 5, "5 equal pulls", "At last", "That lightning never landed. Pull steady, and it may."],
   [2432, "beam", "even", 6, "6 even strokes", "Round it goes", "That lamp stopped mid-turn. Give it a beat."],
   [3440, "north", "soft", 5, "5 long glides", "All yours", "The sky moves when you do. Try a slow one."],
-  [WHALE / U, "whale", "rest", 6, "Rest. Look down.", "It came to see", "Stop a moment. There is somebody under you."],
+  [WHALE / U, "whale", "rest", 8, "Rest. Look down.", "It came to see", "Stop a moment. There is somebody under you."],
   [4590, "falls", "hold", 5, "5 equal pulls", "It runs"],
   [5270, "flowers", "soft", 4, "4 long glides", "They noticed", "Go by slowly. They have never been looked at."],
   [6350, "wall", "strong", 5, "5 strong pulls", "Open", "The ice has shut the way. You may knock."],
