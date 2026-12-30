@@ -6,7 +6,9 @@ What has been decided so far, and what is still a proposal.
 
 - Played live while rowing, and as much of a game as possible, with power-ups.
 - Many worlds and maps, big ones. Never rowing in circles.
+- **The story drives the worlds, not the other way round.** A world exists because the story needs that place.
 - **Worlds differ in how you travel.** In some you fly, such as space. In others you don't.
+- Made for one player and one phone (Snapdragon 8 Elite, 12 GB). No simpler version for weaker phones.
 - It has to look pretty. The art style is chosen from eight examples before anything visual is built.
 - Web app, no native app. Phone first, TV perhaps later.
 - Menus in portrait. Start goes full screen and landscape, for the phone's mount.
@@ -19,6 +21,8 @@ Both independent brainstorms arrived at these:
 - Power-ups are earned by rowing well and never need a tap. Boosts multiply score, never metres.
 - Every world has its own rule, so it feels different to row and not only to look at.
 
+These worlds came before the story, so they are examples only. The story decides which ones exist:
+
 | World | How you travel | Its own rule |
 |---|---|---|
 | River | On the water | Steady power keeps you in the fast current |
@@ -28,7 +32,7 @@ Both independent brainstorms arrived at these:
 | Ice | Between the floes | Cross in as few, long strokes as you can |
 | Space | Flying | Pull harder to climb; between pulls you drift, so long recoveries carry you far |
 
-The first version is the river alone, to find out whether the game is fun. Space comes second, because it is the most different.
+The first version is the story's first world alone, to find out whether the game is fun.
 
 ## What the PM5 allows
 
