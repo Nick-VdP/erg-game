@@ -1,0 +1,188 @@
+// Light, water and picture-making. One flat shader for everything solid, live shadows at two distances,
+// a true reflection of the world in the water, and a soft glow around whatever shines.
+import {
+  BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, DynamicDrawUsage, GLSL3, HalfFloatType, InstancedBufferAttribute, InstancedMesh, LessEqualCompare, LinearFilter, LinearSRGBColorSpace,
+  Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RawShaderMaterial, Scene, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer,
+} from "../../lib/three.module.min.js";
+import { lerp, mix3, norm } from "./maths.js";
+
+// ---- the light of the day. sky: four colours from the horizon up; sun: direction and colour.
+const MOODS = {
+  dawn: { sky: [[.95, .60, .44], [.86, .66, .58], [.46, .60, .68], [.16, .32, .54]], sun: [-.80, .30, -.42], sunCol: [2.9, 1.80, 1.12], glow: [.95, .50, .28], amb: .92, haze: 1.5 },
+  gold: { sky: [[.92, .56, .33], [.84, .68, .46], [.45, .66, .64], [.10, .36, .54]], sun: [-.86, .50, .10], sunCol: [2.75, 1.92, 1.05], glow: [.9, .48, .18], amb: .84, haze: 1.0 },
+  day: { sky: [[.74, .82, .80], [.56, .76, .86], [.24, .54, .80], [.06, .28, .62]], sun: [-.55, .74, .32], sunCol: [2.35, 2.0, 1.48], glow: [.6, .5, .3], amb: .86, haze: .8 },
+  rose: { sky: [[1.0, .46, .36], [.86, .44, .50], [.42, .34, .58], [.12, .15, .40]], sun: [.84, .26, -.44], sunCol: [3.0, 1.45, .92], glow: [1.0, .36, .22], amb: .95, haze: 1.2 },
+};
+const DAY = ["dawn", "gold", "day", "gold", "rose"], STRETCH = 1500;   // world units each light lasts
+/** The light at a place on the journey, blended from one to the next. */
+export function mood(s) {
+  const f = Math.max(0, s) / STRETCH, i = Math.floor(f), t = Math.max(0, (f - i - .55) / .45), k = t * t * (3 - 2 * t), a = MOODS[DAY[i % 5]], b = MOODS[DAY[(i + 1) % 5]];
+  return { sky: a.sky.map((c, j) => mix3(c, b.sky[j], k)), sun: norm(mix3(a.sun, b.sun, k)), sunCol: mix3(a.sunCol, b.sunCol, k), glow: mix3(a.glow, b.glow, k), amb: lerp(a.amb, b.amb, k), haze: lerp(a.haze, b.haze, k) };
+}
+
+const COMMON = `precision highp float; precision highp sampler2DShadow;
+uniform vec3 uSun,uSunCol,uGlow,uSky[4],uCam; uniform float uAmb,uHaze,uTime; uniform mat4 mNear,mFar; uniform sampler2DShadow tNear,tFar; uniform vec4 uLamp; uniform vec3 uLampCol;
+vec3 sky(vec3 d){ float e=d.y; vec3 c=mix(uSky[0],uSky[1],smoothstep(-.01,.055,e)); c=mix(c,uSky[2],smoothstep(.045,.20,e)); c=mix(c,uSky[3],smoothstep(.17,.8,e));
+  vec3 s=normalize(vec3(uSun.x,uSun.y*.25,uSun.z)); float g=max(dot(normalize(d*vec3(1.,.55,1.)),s),0.); return c+uGlow*(.22*pow(g,5.)+.28*pow(g,22.)); }
+const vec2 PD[8]=vec2[8](vec2(-.33,-.94),vec2(.94,-.40),vec2(-.82,.38),vec2(.35,.88),vec2(-.10,.28),vec2(.42,-.12),vec2(-.48,-.30),vec2(.75,.45));
+float tap(sampler2DShadow t,vec3 c,float r,vec2 rot){ float s=0.; for(int i=0;i<8;i++){ vec2 o=PD[i]; o=vec2(o.x*rot.x-o.y*rot.y,o.x*rot.y+o.y*rot.x); s+=texture(t,vec3(c.xy+o*r,c.z)); } return s*.125; }
+float sunlit(vec3 p,vec3 n){ float a=6.283*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec2 rot=vec2(cos(a),sin(a));
+  vec3 c=(mNear*vec4(p+n*.045,1.)).xyz*.5+.5; vec2 e=abs(c.xy-.5); float m=max(e.x,e.y);
+  vec3 f=(mFar*vec4(p+n*.30,1.)).xyz*.5+.5; vec2 e2=abs(f.xy-.5); float far=max(e2.x,e2.y)<.495&&f.z<1.?tap(tFar,vec3(f.xy,f.z-.0012),.0011,rot):1.;
+  if(m>.495||c.z>1.) return far; return mix(tap(tNear,vec3(c.xy,c.z-.0007),.0016,rot),far,smoothstep(.42,.49,m)); }
+vec3 light(vec3 p,vec3 n,float ao){ float a=max(dot(n,uSun),0.); vec3 L=uSunCol*a*(a>0.?sunlit(p,n):0.);
+  vec3 up=(uSky[2]*.55+uSky[3]*.45)*vec3(.95,1.,1.12)*.98, side=(uSky[0]*.35+uSky[1]*.35+uSky[2]*.3)*.62; float h=n.y*.5+.5;
+  L+=mix(side*.75,up,h*h)*uAmb*ao; L+=vec3(.30,.27,.20)*(.55-.45*n.y)*ao*uAmb*(.35+.65*min(uSunCol.g*.42,1.));
+  vec3 q=uLamp.xyz-p; float d2=dot(q,q); L+=uLampCol*uLamp.w*max(dot(n,normalize(q))*.6+.4,0.)/(1.2+d2); return L; }
+vec3 haze(vec3 c,vec3 p,float keep){ vec3 v=p-uCam; float d=length(v); v/=d; float f=1.-exp(-pow(d*.00185*uHaze,1.18)); vec3 fc=sky(normalize(vec3(v.x,max(v.y,0.)*.55+.015,v.z)))*vec3(.93,.96,1.04); return mix(c,fc,f*(1.-keep)*.95); }
+`;
+// The ground rises gently with distance, so that far bends of the river stay in view.
+const BEND = `uniform vec3 uCam; uniform float uTime; uniform vec4 uWind; float bend(vec2 p){ float t=max(0.,length(p-uCam.xz)-28.); return .085*(sqrt(t*t+3600.)-60.); }
+vec3 sway(vec3 p,float w){ float g=sin(p.x*.35+uTime*1.3)*.6+sin(p.z*.2699806+uTime*2.1+p.x*.2)*.4; return p+vec3(.55,0.,.3)*w*(g*.8+uWind.x)*uWind.y; }`;
+const SOLID_IN = `in vec3 position; in vec3 nrm; in vec4 col,mat;`;
+const solidVS = ({ mirror = 0, inst = 0, far = 0 } = {}) => `${SOLID_IN} ${inst ? "in mat4 instanceMatrix; in vec4 tint;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${BEND}
+out vec3 vP; flat out vec3 vN; out vec3 vC; out vec3 vM; out float vA; ${inst ? "flat out vec4 vT;" : ""}
+void main(){ mat4 m=modelMatrix${inst ? "*instanceMatrix" : ""}; vec3 p=sway((m*vec4(position,1.)).xyz,mat.w); vP=p; vN=normalize(mat3(m)*nrm); vC=col.rgb*col.rgb; vA=col.a; vM=vec3(mat.x*8.,mat.y,mat.z); ${inst ? "vT=tint;" : ""}
+  vec3 q=p; ${mirror ? "q.y=-q.y;" : ""} ${far ? "" : "q.y+=bend(q.xz);"} gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
+const solidFS = ({ mirror = 0, inst = 0, far = 0 } = {}) => COMMON + `in vec3 vP; flat in vec3 vN; in vec3 vC; in vec3 vM; in float vA; ${inst ? "flat in vec4 vT;" : ""} out vec4 o;
+void main(){ ${mirror && !far ? "if(vP.y<-.02) discard;" : ""} vec3 n=normalize(vN), e=uCam; ${mirror ? "e.y=-e.y;" : ""} vec3 v=normalize(e-vP); if(dot(n,v)<0.) n=-n;
+  vec3 C=vC${inst ? "*vT.rgb" : ""}; vec3 c=C*${far ? "(uSunCol*max(dot(n,uSun),0.)+(uSky[2]*.5+uSky[1]*.3)*uAmb*(.6+.4*n.y))" : "light(vP,n,vA)"};
+  if(vM.y>0.){ vec3 r=reflect(-v,n); c+=sky(r)*vM.y*(.05+.5*pow(1.-max(dot(n,v),0.),4.)); c+=uSunCol*vM.y*.8*pow(max(dot(r,uSun),0.),40.); }
+  c+=C*vM.x${inst ? "*vT.a" : ""}; o=vec4(${far ? "mix(c,sky(normalize(vec3(vP.x-uCam.x,18.,vP.z-uCam.z))),.50+.12*uHaze)" : "haze(c,vP,vM.z)"},1.); }`;
+
+const waterVS = `in vec3 position; in vec2 dat; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${BEND} uniform float uCalm; out vec3 vP; out float vD; flat out float vR;
+float wave(vec2 p){ return sin(p.x*.62+p.y*0.4786020+uTime*1.1)+sin(-p.x*.41+p.y*0.8958448+uTime*1.5)*.8+sin(p.x*1.3+p.y*0.2822525-uTime*1.9)*.55+sin(p.x*.2+p.y*1.7057866+uTime*2.3)*.5; }   // the second numbers repeat every 512 units, so the world can be moved back by that much unseen
+void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; p.y+=wave(p.xz)*.026*uCalm; vP=p; vD=-dat.x; vR=dat.y; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+const RINGS = 14;
+const waterFS = COMMON + `in vec3 vP; in float vD; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${RINGS}]; uniform vec4 uRingCol[${RINGS}]; uniform vec4 uBoat; uniform vec4 uWake; uniform float uCalm,uGold;
+void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(70.,190.,dist)));
+  float r=vR, tw=.5+.5*sin(uTime*(.8+r)+r*40.); vec3 foam=vec3(0.); float bright=0.;
+  // rings where the oars were: how clean the stroke was decides how much they glow
+  for(int i=0;i<${RINGS};i++){ vec4 q=uRing[i]; if(q.w<=0.) continue; vec2 d=vP.xz-q.xy; float l=length(d), R=.5+q.z*1.15; if(l>R+1.5) continue; float a=q.w*exp(-q.z*.62);
+    float w1=smoothstep(.16+.05*q.z,.0,abs(l-R+.10*sin(atan(d.y,d.x)*7.+q.z))), w2=smoothstep(.10,.0,abs(l-R*.55)); float k=(w1+.6*w2)*a; foam+=mix(vec3(.80,.95,.90),uRingCol[i].rgb,uRingCol[i].a)*k; n.xz+=normalize(d+.001)*w1*a*.35; bright+=k*uRingCol[i].a; }
+  // the boat's wake: two lines spreading from the bow, and a churned line behind
+  vec2 b=vP.xz-uBoat.xy; float along=dot(b,uBoat.zw), across=dot(b,vec2(-uBoat.w,uBoat.z)); float back=5.6-along; if(back>0.&&back<34.){ float w=.25+back*.20, side=abs(abs(across)-w); float f=smoothstep(.30,.0,side)*exp(-back*.085)*uWake.x; f*=.55+.45*sin(back*2.4-uTime*5.+r*3.); foam+=mix(vec3(.75,.93,.90),uWake.yzw,uGold)*max(f,0.)*.8; bright+=max(f,0.)*uGold;
+    float hull=smoothstep(.95,.35,abs(across))*smoothstep(8.4,10.5,back)*exp(-(back-9.)*.12)*uWake.x; foam+=mix(vec3(.70,.90,.88),uWake.yzw,max(.3,uGold))*hull*(.28+.4*tw); bright+=hull*uGold; }
+  float d=vD, dd=d+(r-.5)*1.1; vec3 a=mix(vec3(.40,.70,.52),vec3(.075,.50,.47),smoothstep(.1,2.6,dd)); a=mix(a,vec3(.018,.255,.33),smoothstep(2.,7.5,dd)); a=mix(a,uSky[2]*vec3(.35,.6,.7),.18); a*=.86+.28*r;
+  vec3 L=light(vP,normalize(vec3(n.x*2.,1.,n.z*2.)),1.); vec3 body=a*(L*.36+.08);
+  float k=clamp(7./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.42,-abs(n.z)*.34-(r-.5)*.012*uCalm)*k; vec3 rf=texture(tRef,clamp(uv,.002,.998)).rgb;
+  float f=1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.), F=.05+.80*pow(f,3.2); vec3 c=mix(body,rf*vec3(.90,.98,.97),F);
+  c=mix(c,uSky[0]*vec3(1.05,1.2,1.35)*(.80+.36*r),smoothstep(80.,230.,dist)*.42);
+  vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp;
+  float fo=smoothstep(0.,.03,.17+.22*fract(r*7.3)*step(.4,r)+.05*sin(uTime*1.4+vP.z*.5)+dist*.0035-d); c=mix(c,vec3(.80,.95,.90)*(L*.30+.18),fo*.80);
+  c+=foam*(L*.28+.22)+foam*bright*.8; o=vec4(haze(c,vP,0.),1.); }`;
+const depthVS = inst => `in vec3 position; in vec4 mat; ${inst ? "in mat4 instanceMatrix;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${BEND} void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(sway((modelMatrix${inst ? "*instanceMatrix" : ""}*vec4(position,1.)).xyz,mat.w),1.); }`;
+
+export const geometry = p => {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(p.position, 3));
+  if (p.dat) g.setAttribute("dat", new BufferAttribute(p.dat, 2));
+  else { g.setAttribute("nrm", new BufferAttribute(p.nrm, 4, true)); g.setAttribute("col", new BufferAttribute(p.col, 4, true)); g.setAttribute("mat", new BufferAttribute(p.mat, 4, true)); }
+  return g;
+};
+
+export function makeRenderer(canvas) {
+  const gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", alpha: false });
+  gl.autoClear = false; gl.outputColorSpace = LinearSRGBColorSpace; gl.setPixelRatio(1); gl.info.autoReset = false;
+  const camera = new PerspectiveCamera(42, 2, .3, 2600); camera.rotation.order = "YXZ";
+  const M = () => ({ value: new Matrix4() });
+  const U = {
+    uSun: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Vector3() }, uGlow: { value: new Vector3() }, uSky: { value: [0, 1, 2, 3].map(() => new Vector3()) }, uCam: { value: new Vector3() }, uAmb: { value: 1 }, uHaze: { value: 1 }, uTime: { value: 0 },
+    mNear: M(), mFar: M(), tNear: { value: null }, tFar: { value: null }, uLamp: { value: new Vector4(0, 0, 0, 0) }, uLampCol: { value: new Vector3(1, .62, .16) }, uWind: { value: new Vector4(.3, 1, 0, 0) },
+    tRef: { value: null }, uRes: { value: new Vector2(1, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uRingCol: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uBoat: { value: new Vector4(0, 0, 0, -1) }, uWake: { value: new Vector4(0, .7, .9, .88) }, uCalm: { value: 1 }, uGold: { value: 0 },
+  };
+  const raw = (vertexShader, fragmentShader, o = {}) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms: U, side: DoubleSide, ...o });
+  const DEPTH_FS = "precision highp float; out vec4 o; void main(){ o=vec4(1.); }";
+  const mat = {
+    solid: raw(solidVS(), solidFS()), solidM: raw(solidVS({ mirror: 1 }), solidFS({ mirror: 1 })), inst: raw(solidVS({ inst: 1 }), solidFS({ inst: 1 })), instM: raw(solidVS({ inst: 1, mirror: 1 }), solidFS({ inst: 1, mirror: 1 })),
+    far: raw(solidVS({ far: 1 }), solidFS({ far: 1 })), farM: raw(solidVS({ far: 1, mirror: 1 }), solidFS({ far: 1, mirror: 1 })), water: raw(waterVS, waterFS), depth: raw(depthVS(0), DEPTH_FS), depthI: raw(depthVS(1), DEPTH_FS),
+  };
+  const MIRROR = new Map([[mat.solid, mat.solidM], [mat.inst, mat.instM], [mat.far, mat.farM]]), DEPTH = new Map([[mat.solid, mat.depth], [mat.inst, mat.depthI]]);
+  const world = new Scene(), water = new Scene();
+  world.matrixWorldAutoUpdate = true;
+
+  // ---- full-screen passes
+  const quad = new PlaneGeometry(2, 2), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const pass = (fs, uniforms, o = {}) => {
+    const m = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: "in vec3 position; out vec2 uv; void main(){ uv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, ...o }), s = new Scene(), q = new Mesh(quad, m);
+    q.frustumCulled = false; s.add(q);
+    return { u: m.uniforms, draw() { gl.render(s, flat); } };
+  };
+  const skyPass = pass(COMMON + `in vec2 uv; out vec4 o; uniform mat4 uInv; uniform float uFlip; void main(){ vec4 q=uInv*vec4(uv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w-uCam); if(uFlip>.5) d.y=abs(d.y)+.02; vec3 c=sky(d); vec3 s=normalize(uSun); float a=max(dot(d,s),0.); c+=uSunCol*(smoothstep(.99955,.99985,a)*2.+pow(a,400.)*.35)*step(0.,d.y)*(uFlip>.5?.12:1.); o=vec4(c,1.); }`, { ...U, uInv: M(), uFlip: { value: 0 } });
+  const H = "precision highp float; in vec2 uv; out vec4 o; ";
+  const blurU = { t: { value: null }, d: { value: new Vector2() }, th: { value: 0 } };
+  const blur = pass(H + `uniform sampler2D t; uniform vec2 d; uniform float th; void main(){ vec3 c=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float g=exp(-float(i*i)/13.); vec3 x=min(texture(t,uv+d*float(i)).rgb,vec3(12.)); if(th>0.){ float l=max(x.r,max(x.g,x.b)); x*=smoothstep(th,th*1.9,l); } c+=x*g; w+=g; } o=vec4(c/w,1.); }`, blurU);
+  const finalU = { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, uAspect: { value: 2 }, uBoost: { value: 0 }, uTime: U.uTime, uFade: { value: 1 }, uVig: { value: 1 } };
+  const final = pass(H + `uniform sampler2D t,b0,b1,b2; uniform float uAspect,uBoost,uTime,uFade,uVig; vec3 film(vec3 x){ x*=.86; return clamp((x*(2.35*x+.06))/(x*(2.18*x+.62)+.12),0.,1.); }
+    void main(){ vec2 q=uv-vec2(.5,.52); float rad=length(q*vec2(1.,.86)); vec3 c; if(uBoost>.01){ vec2 s=q*uBoost*.010*rad; c=vec3(texture(t,uv-s).r,texture(t,uv).g,texture(t,uv+s).b); } else c=texture(t,uv).rgb;
+      c+=texture(b0,uv).rgb*.22+texture(b1,uv).rgb*.30+texture(b2,uv).rgb*.34;
+      if(uBoost>.01){ float a=atan(q.y,q.x*uAspect)*22., i=floor(a), h=fract(sin(i*91.7)*437.5), l=smoothstep(.5,.0,abs(fract(a)-.5)*(3.+4.*h)); float run=fract(h*7.+uTime*(1.1+h)); c+=vec3(1.,.80,.45)*l*smoothstep(.30,.62,rad)*smoothstep(.0,.25,run)*smoothstep(1.,.5,run)*uBoost*.30*step(.45,h); }
+      c*=1.-.50*uVig*smoothstep(.32,.82,rad); c=film(c); float l=dot(c,vec3(.25,.65,.10)); c=mix(vec3(l),c,1.10); c=pow(max(c,0.),vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.22); c+=vec3(.012,.0,.02)*(1.-l);
+      float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5; o=vec4(c*uFade+n/255.,1.); }`, finalU);
+
+  // ---- surfaces to draw on
+  const target = (w, h, o = {}) => new WebGLRenderTarget(w, h, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, ...o });
+  const shadow = size => { const t = new WebGLRenderTarget(size, size); t.depthTexture = new DepthTexture(size, size, UnsignedIntType); t.depthTexture.compareFunction = LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = LinearFilter; return t; };
+  const near = shadow(2048), far = shadow(2048);
+  U.tNear.value = near.depthTexture; U.tFar.value = far.depthTexture;
+  const reflection = target(8, 8), frame = target(8, 8, { samples: 4 }), glow = [4, 8, 20].map(() => [target(8, 8, { depthBuffer: false }), target(8, 8, { depthBuffer: false })]);
+  U.tRef.value = reflection.texture; finalU.t.value = frame.texture; glow.forEach((g, i) => { finalU["b" + i].value = g[1].texture; });
+  let W = 0, Hh = 0;
+  function resize(w, h) {
+    if (w === W && h === Hh) return;
+    W = w; Hh = h;
+    gl.setSize(w, h, false);
+    frame.setSize(w, h); reflection.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    glow.forEach((g, i) => g.forEach(t => t.setSize(Math.ceil(w / [4, 8, 20][i]), Math.ceil(h / [4, 8, 20][i]))));
+    U.uRes.value.set(w, h); finalU.uAspect.value = w / h; camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+
+  const swapped = [];
+  function withMaterials(map, keep, draw) {      // draw the same world with other shaders, leaving out what does not take part
+    swapped.length = 0;
+    world.traverse(m => { if (!m.isMesh) return; const to = map.get(m.material), ok = to && keep(m); swapped.push([m, m.material, m.visible]); if (ok) m.material = to; else m.visible = false; });
+    draw();
+    for (const [m, was, vis] of swapped) { m.material = was; m.visible = vis; }
+  }
+  const light = new OrthographicCamera(), at = new Vector3(), dir = new Vector3();
+  function drawShadow(t, matrix, centre, radius, depth, reach) {
+    dir.copy(U.uSun.value);
+    light.left = light.bottom = -radius; light.right = light.top = radius; light.near = 1; light.far = depth * 2; light.updateProjectionMatrix();
+    light.up.set(0, 0, 1); light.position.copy(centre).addScaledVector(dir, depth); light.lookAt(centre); light.updateMatrixWorld();
+    // step in whole shadow pixels, or edges crawl while the boat moves
+    const px = radius * 2 / 2048, e = light.matrixWorld.elements, rx = at.set(e[0], e[1], e[2]).dot(centre), ry = at.set(e[4], e[5], e[6]).dot(centre);
+    const mx = Math.round(rx / px) * px - rx, my = Math.round(ry / px) * px - ry;
+    light.position.x += e[0] * mx + e[4] * my; light.position.y += e[1] * mx + e[5] * my; light.position.z += e[2] * mx + e[6] * my; light.updateMatrixWorld();
+    matrix.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse);
+    gl.setRenderTarget(t); gl.clear();
+    withMaterials(DEPTH, m => !m.userData.noShadow && (!m.userData.s || Math.abs(m.userData.s() - centre.z) < reach), () => gl.render(world, light));
+  }
+  let farAt = new Vector3(1e9, 0, 0), farSun = new Vector3(), farAge = 0;
+  const nearC = new Vector3(), farC = new Vector3();
+
+  function render(o) {
+    camera.updateMatrixWorld(); U.uCam.value.copy(camera.position);
+    gl.info.reset();
+    nearC.copy(o.focus); farC.copy(o.focus).addScaledVector(o.ahead, 78); farC.y = 6;
+    drawShadow(near, U.mNear.value, nearC, 24, 60, 60);
+    if (farAt.distanceTo(farC) > 7 || farSun.distanceTo(U.uSun.value) > .02 || ++farAge > 240) { farAge = 0; farAt.copy(farC); farSun.copy(U.uSun.value); drawShadow(far, U.mFar.value, farC, 128, 230, 170); }
+    skyPass.u.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
+    gl.setRenderTarget(reflection); gl.clear(); skyPass.u.uFlip.value = 1; skyPass.draw();
+    withMaterials(MIRROR, m => !m.userData.noMirror && (!m.userData.s || Math.abs(m.userData.s() - camera.position.z) < 270), () => gl.render(world, camera));
+    gl.setRenderTarget(frame); gl.clear(); skyPass.u.uFlip.value = 0; skyPass.draw();
+    gl.render(world, camera); gl.render(water, camera);
+    glow.forEach(([a, b], i) => {
+      const src = i ? glow[i - 1][1] : frame, w = a.width, h = a.height;
+      blurU.t.value = src.texture; blurU.th.value = i ? 0 : 1.25; blurU.d.value.set(1 / w, 0); gl.setRenderTarget(a); blur.draw();
+      blurU.t.value = a.texture; blurU.th.value = 0; blurU.d.value.set(0, 1 / h); gl.setRenderTarget(b); blur.draw();
+    });
+    gl.setRenderTarget(null); final.draw();
+  }
+  function setMood(m) { U.uSun.value.set(...m.sun); U.uSunCol.value.set(...m.sunCol); U.uGlow.value.set(...m.glow); m.sky.forEach((c, i) => U.uSky.value[i].set(...c)); U.uAmb.value = m.amb; U.uHaze.value = m.haze; }
+  function instances(geo, count) {
+    const m = new InstancedMesh(geo, mat.inst, count); m.frustumCulled = false; m.instanceMatrix.setUsage(DynamicDrawUsage);
+    geo.setAttribute("tint", new InstancedBufferAttribute(new Float32Array(count * 4).fill(1), 4)); return m;
+  }
+  gl.setClearColor(0x000000, 1);
+  return { gl, camera, U, mat, world, water, resize, render, setMood, instances, finalU, RINGS, size: () => [W, Hh] };
+}

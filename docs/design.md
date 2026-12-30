@@ -9,7 +9,7 @@ What has been decided so far, and what is still a proposal.
 - **The story drives the worlds, not the other way round.** A world exists because the story needs that place.
 - **Worlds differ in how you travel.** In some you fly, such as space. In others you don't.
 - Made for one player and one phone (Snapdragon 8 Elite, 12 GB). No simpler version for weaker phones.
-- It has to look pretty. The art style is chosen from eight examples before anything visual is built.
+- It has to look pretty. **Low-poly 3D**, chosen from eight examples.
 - Web app, no native app. Phone first, TV perhaps later.
 - Menus in portrait. Start goes full screen and landscape, for the phone's mount.
 

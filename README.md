@@ -2,18 +2,22 @@
 
 A game played by rowing: live data from a Concept2 PM5 monitor, over Bluetooth, in a phone browser held in landscape.
 
-So far this holds the technical base and a connection test page. The game itself waits for a concept and an art style.
+**Play:** https://nick-vdp.github.io/erg-game/ (Chrome on Android). The first stretch of river is playable: connect in portrait, tap Start, and row. `connection-test.html` still shows the bare numbers.
 
 | File | What it does |
 |---|---|
-| `src/bluetooth.js` | Connects to the PM5, reconnects by itself, falls back to one shared channel on phones that allow few |
-| `src/protocol.js` | Reads the PM5's packets |
-| `src/erg.js` | Turns packets into rower state and events (`drive`, `stroke`, `pause`, ...). The game listens to this only |
+| `src/bluetooth.js`, `src/protocol.js`, `src/erg.js` | The PM5: connection, packets, and rower state and events (`drive`, `stroke`, `pause`, ...) |
 | `src/sim.js` | A simulated rower that sends the same bytes as a PM5 |
 | `src/screen.js` | Full screen, landscape, screen kept on |
-| `index.html` | Connection test page, with "Save recording" to capture a real row |
+| `src/game/main.js` | Menu, row, and the journey that is kept on the phone |
+| `src/game/play.js` | The rules: clean strokes, boost, crystals, power-ups. No pictures or sound, so it is tested alone |
+| `src/game/river.js` | Where the river runs and what lies along it, for any distance. Never loops |
+| `src/game/chunk.js`, `models.js`, `maths.js` | Build the land in a background worker, 48 units at a time |
+| `src/game/world.js`, `boat.js` | What moves: boat, jointed rower, crystals, camera |
+| `src/game/render.js` | Light, shadows, reflections, water |
+| `src/game/sound.js`, `hud.js` | Live sound and music; the display |
 
-`npm test` runs the tests. `npm start` serves the page at http://localhost:8080.
+`npm test` runs the tests. `npm start` serves the game at http://localhost:8080. Add `?fps` to the address to see the frame rate, and `?q=0` to `?q=5` to fix the sharpness.
 
 ## Things to know
 
@@ -28,5 +32,7 @@ So far this holds the technical base and a connection test page. The game itself
 - Concept2's own specification could not be opened from the build environment. Layouts come from two open-source projects that agree.
 
 ## Sources
+
+Libraries, in `lib`: three.js and delaunator, with their licences beside them. The numerals' small lettering is Chakra Petch, under the SIL Open Font License.
 
 Packet layouts: [ergarcade/pm5-base](https://github.com/ergarcade/pm5-base) (MIT) and [pm5-force-logger](https://github.com/jonstraveladventures/pm5-force-logger) (MIT). Recorded frames in `test/fixtures`: [VirtualPM5](https://github.com/john-occasionally-blogs/VirtualPM5) (Apache-2.0, licence beside them; reduced to two of its characteristics).

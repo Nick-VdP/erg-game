@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rower connection test</title>
+<meta name="claude:search" content="A test page for an indoor rower with a Concept2 PM5 monitor. It connects over Bluetooth, or simulates a rower, and shows pace, watts and stroke rate in very large numbers on a dark teal landscape screen, that fills with orange at each pull. Also called an erg monitor or rowing dashboard.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root { color-scheme: dark; --ground: #0c2b33; --pull: #ff9d5c; --ink: #f4efe2; --soft: #a9c4c6; --line: #24505a; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--ground); color: var(--ink); font: 500 16px/1.4 system-ui, sans-serif; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { font: 600 17px/1 system-ui, sans-serif; min-height: 48px; padding: 0 22px; border-radius: 10px; border: 2px solid var(--pull);
+  background: var(--pull); color: #2a1206; }
+button.quiet { background: none; border-color: var(--line); color: var(--ink); }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* Portrait: connect, start, and see the last row. The buttons sit where a thumb reaches. */
+#start { min-height: 100%; max-width: 520px; margin: 0 auto; padding: 32px 24px 28px; display: flex; flex-direction: column; gap: 20px; }
+#start h1 { font-size: 34px; line-height: 1.05; }
+#start ol { padding-left: 22px; color: var(--soft); display: grid; gap: 8px; }
+#last { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 14px; justify-items: start; }
+#last p { font-size: 22px; line-height: 1.3; }
+#actions { margin-top: auto; display: grid; gap: 12px; }
+#actions button { min-height: 56px; }
+#go { min-height: 88px !important; font-size: 28px; }
+#message { min-height: 1.4em; font-size: 18px; }
+
+#row { position: fixed; inset: 0; container-type: size; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#row > * { position: relative; }
+/* The whole screen is the gauge: it fills as you pull and drains as you slide back. */
+#row > #bar { position: absolute; inset: 0; }
+#bar i { display: block; height: 100%; background: #b0481a; transform: scaleX(0); transform-origin: left; }
+header, footer { display: flex; align-items: center; gap: 10px; padding: 8px 20px; }
+#link { flex: 1; }
+#numbers { display: grid; grid-template-columns: 1.5fr 1fr 1fr; align-content: center; gap: 4px 24px; padding: 0 20px; }
+#numbers b { display: block; font-size: min(34cqh, 13cqw); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+#row button.quiet { background: var(--ground); }
+footer { flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
+@media (orientation: portrait) {
+  header { flex-wrap: wrap; } #link { flex-basis: 100%; }
+  #numbers { grid-template-columns: 1fr; gap: 20px; }
+  #numbers b { font-size: min(18cqh, 32cqw); }
+}
+</style>
+</head>
+<body>
+<main id="start">
+  <h1>Rower connection test</h1>
+  <ol id="steps">
+    <li>On the PM5, turn wireless on (More Options, Turn Wireless ON).</li>
+    <li>Close ErgData and anything else connected to it. It talks to one app at a time.</li>
+    <li>Tap Connect and choose your PM5 from the list.</li>
+  </ol>
+  <section id="last" hidden><p id="summary"></p><button id="save" class="quiet">Save recording</button></section>
+  <div id="actions">
+    <p id="message" role="status"></p>
+    <button id="connect">Connect to the rower</button>
+    <button id="simulate" class="quiet">Try it without rowing</button>
+    <button id="go" hidden>Start</button>
+    <button id="disconnect" class="quiet" hidden>Disconnect</button>
+  </div>
+</main>
+<main id="row" hidden>
+  <div id="bar"><i></i></div>
+  <header><span id="link" role="status"></span><button id="full">Full screen</button><button id="end" class="quiet">End</button></header>
+  <section id="numbers">
+    <div><b id="pace">-:--</b><span>pace per 500 m</span></div>
+    <div><b id="power">0</b><span>watts, last pull</span></div>
+    <div><b id="rate">0</b><span>strokes a minute</span></div>
+  </section>
+  <footer><span>The screen should fill with orange the moment you pull.</span><span id="detail"></span></footer>
+</main>
+<script type="module">
+// Raise ?v= when a file in src/ changes: browsers keep old copies for ten minutes, and a mix breaks the page.
+import { connect, supported } from "./src/bluetooth.js?v=3";
+import { Erg } from "./src/erg.js?v=3";
+import { SimErg } from "./src/sim.js?v=3";
+import { enterRowingScreen, leaveRowingScreen } from "./src/screen.js?v=3";
+
+const $ = id => document.getElementById(id), bar = document.querySelector("#bar i");
+const LINK = { connecting: "Connecting…", reconnecting: "Connection lost. Reconnecting, keep rowing…", lost: "The rower is out of reach. Connect again." };
+const framed = self !== top;   // shown inside another site, such as a Claude artifact
+let rower = null;              // what we are connected to: { name, start, stop, close }
+let rowing = false, erg, recording = [], arrivals = [], frame, pull, firstPull, lastPull;
+
+const clock = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+const pace = s => (s > 0 && s < 600 ? clock(s) : "-:--");
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function say(text) { $("message").textContent = $("link").textContent = text; }
+
+/** Show the buttons that make sense now: connect first, then start. */
+function setRower(next, text) {
+  rower = next;
+  for (const id of ["go", "disconnect"]) $(id).hidden = !rower;
+  for (const id of ["connect", "simulate", "steps"]) $(id).hidden = !!rower;
+  say(text);
+}
+
+function newRow() {
+  erg = new Erg();
+  recording = [];
+  firstPull = lastPull = null;
+  pull = { phase: "stopped", since: 0, length: 0.8 };
+  erg.addEventListener("drive", e => { pull.phase = "drive"; pull.since = performance.now(); firstPull ??= e.detail.t; });
+  erg.addEventListener("recovery", e => { pull.phase = "recovery"; pull.since = performance.now(); lastPull = e.detail.t; });
+  erg.addEventListener("stroke", e => { pull.length = e.detail.driveTime || pull.length; });
+}
+function onPacket(id, bytes, t) {
+  if (!rowing) return;         // connected, but still in the menu
+  recording.push(`${t.toFixed(3)} ${id.toString(16)} ${Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("")}`);
+  arrivals.push(performance.now());
+  erg.feed(id, bytes, t);
+}
+function draw() {
+  const s = erg.state, age = (performance.now() - pull.since) / 1000;
+  $("pace").textContent = s.rowing ? pace(s.pace) : "-:--";
+  $("power").textContent = s.power;
+  $("rate").textContent = s.rowing ? s.strokeRate : 0;
+  while (arrivals[0] < performance.now() - 2000) arrivals.shift();
+  $("detail").textContent = `${s.phase}, ${Math.round(arrivals.length / 2)} messages/s, ${Math.round(s.metres)} m, ${count(s.strokes, "stroke")}${s.heartRate ? `, heart rate ${s.heartRate}` : ""}`;
+  const fill = pull.phase === "drive" ? Math.min(1, 0.15 + age / pull.length) : pull.phase === "recovery" ? Math.max(0, 1 - age / 0.5) : 0;
+  bar.style.transform = `scaleX(${fill})`;
+  frame = requestAnimationFrame(draw);
+}
+function show(row) {
+  rowing = row;
+  $("start").hidden = row;
+  $("row").hidden = !row;
+  cancelAnimationFrame(frame);
+  if (row) draw();
+}
+
+$("connect").onclick = async () => {
+  if (!supported()) {
+    say("This browser can't use Bluetooth. Open this page in Chrome on Android (not inside another app), or in Chrome or Edge on a computer.");
+    return;
+  }
+  say("");
+  try {
+    const link = await connect({ onPacket, onState: s => {
+      if (s === "live" && rower) say(`Connected to ${rower.name}`);
+      else if (s === "lost") setRower(null, LINK.lost);
+      else if (LINK[s]) say(LINK[s]);
+    } });
+    setRower({ name: link.name, start() {}, stop() {}, close: () => link.close() }, `Connected to ${link.name}`);
+  } catch (e) {
+    say(e.name === "NotFoundError" ? `No rower chosen. ${e.message}`
+      : e.name === "SecurityError" ? `The site showing this page blocks Bluetooth. ${e.message}`
+      : `Could not connect. ${e.message}`);
+  }
+};
+$("simulate").onclick = () => {
+  let sim;
+  setRower({ name: "Simulated rower", start() { sim = new SimErg({ onPacket, watts: 165, rate: 24 }); sim.start(); }, stop: () => sim?.stop(), close() {} }, "Simulated rower ready");
+};
+$("disconnect").onclick = () => { rower.close(); setRower(null, "Disconnected"); };
+
+// Everything up to here happens in portrait. Start turns the page into the rowing screen.
+$("go").onclick = () => {
+  newRow();
+  show(true);
+  rower.start();
+  enterRowingScreen();
+};
+// Chrome only allows full screen straight after a tap.
+// Start is such a tap. If full screen was left or refused, the next tap on the rowing screen asks again.
+$("row").addEventListener("click", e => {
+  if (!document.fullscreenElement && e.target.id !== "end") enterRowingScreen();
+});
+document.addEventListener("fullscreenchange", () => { $("full").hidden = !!document.fullscreenElement; });
+$("end").onclick = () => {
+  rower?.stop();
+  show(false);
+  leaveRowingScreen();
+  const { metres, strokes } = erg.state;
+  $("last").hidden = strokes === 0;
+  $("summary").textContent = `Last row: ${Math.round(metres)} m, ${count(strokes, "stroke")}, ${clock(lastPull - firstPull)}`;
+};
+$("save").hidden = framed;       // a framed page may not start downloads
+$("save").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([recording.join("\n")], { type: "text/plain" }));
+  a.download = "rower-recording.txt";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+</script>
+</body>
+</html>
