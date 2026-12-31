@@ -35,6 +35,7 @@ TWINS = {a: b for b, *l in (w.split() for w in ("two too", "morning mourning", "
 def flat(t):
     t = re.sub(r"[a-z']+", lambda m: TWINS.get(m.group(), m.group()), t.lower())
     for a, b in SAME: t = t.replace(a, b)
+    for a, b in ((20, "twenty"), (30, "thirty"), (50, "fifty"), (10, "ten"), (40, "forty"), (19, "nineteen"), (600, "six hundred"), (211, "two hundred and eleven")): t = re.sub(rf"\b{a}\b", b, t)
     return t
 def wrong(text, x, sr):
     """Words that both recognizers, a large one and Whisper, did not hear as they are written; and what each heard."""

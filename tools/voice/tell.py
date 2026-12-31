@@ -80,6 +80,8 @@ def hiss(x, a, b):
     if m < 6: return None
     p = (y[:m*n].reshape(m, n)**2).mean(1)+1e-12; h = (high[:m*n].reshape(m, n)**2).mean(1); q = (h > .4*p) & (p < p.max()*.08) & (p > 1e-8); i = next((i for i in range(m-2) if q[i:i+3].all()), None); return None if i is None else a+max(0, i-1)*.01
 
+def still(x, a, b): y = x[int(a*SR):int(b*SR)]; return len(y) < 50 or np.sqrt((y**2).mean()) < np.sqrt((x**2).mean())*10**(-42/20)
+
 def told(text, how, more="", hurry=1):
     """One passage: (samples, [when each word begins], words). hurry: a little faster or slower as a whole, when a word went wrong."""
     text, bars = plain(text); 
@@ -134,7 +136,7 @@ def told(text, how, more="", hurry=1):
     y = mix.polish(y, SR, to=V["loud"], **V["eq"]); begin = [float(np.interp(at[w], grid, later))+.02 for w in talk]
     guess = begin[:]
     for i, t in enumerate(guess):         # after a silence the ear knows better than the model; but it may not take the next word for this one
-        o = dsp.onset(y, SR, t, min(.25, (t-guess[i-1])*.6) if i else .25, min(.2, (guess[i+1]-t)*.45) if i+1 < len(guess) else .2); begin[i] = t if o is None or (i and o <= begin[i-1]+.03) else min(o, t+.05)       # a soft f or h is nearly silence
+        o = dsp.onset(y, SR, t, min(.25, (t-guess[i-1])*.8) if i else .25, min(.2, (guess[i+1]-t)*.45) if i+1 < len(guess) else .2); begin[i] = t if o is None or (i and o <= begin[i-1]+.03) else o if o <= t+.05 or still(y, t, o-.02) else t+.05       # a soft f or h is nearly silence, but not quite
     return y, begin, [words[w] for w in talk], text
 
 def opus(x, rate=28):
