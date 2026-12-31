@@ -43,8 +43,21 @@ export const star = (x, y, r, c = "#fff6dc", glows = 0) => { if (glows) glow(x, 
 export const shade = (x, y, w, c = "#04161f", a = .22) => { if (!veil) pen([[x - w * .5, y - w * .06], [x + w * .2, y - w * .2], [x + w * 1.0, y + w * .02], [x + w * .5, y + w * .2], [x - w * .2, y + w * .16]], c, a); };
 /** A box seen from the corner: its front, its right side and its lid. */
 export function box(x, y, w, h, c, deep = w * .4) { pen([[x - w / 2, y], [x + w / 2, y], [x + w / 2, y - h], [x - w / 2, y - h]], lighter(c, .05)); pen([[x + w / 2, y], [x + w / 2 + deep, y - deep * .4], [x + w / 2 + deep, y - h - deep * .4], [x + w / 2, y - h]], lighter(c, -.24)); pen([[x - w / 2, y - h], [x + w / 2, y - h], [x + w / 2 + deep, y - h - deep * .4], [x - w / 2 + deep, y - h - deep * .4]], lighter(c, .22)); }
-/** Heaped clouds: puffs of facets, the far ones first. */
-export function cloud(x, y, s, c, n = 5, key = 1, belly = null) { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) * 2 - 1 : 0, o = (i * 2 + 1) % n, u = n > 1 ? o / (n - 1) * 2 - 1 : 0, r = s * (.34 + .24 * (1 - Math.abs(u)) + .12 * h2(i + key, 3)); disc(x + u * s * .78, y - r * .72 - s * .12 * h2(i, key), r, belly && t > .2 ? mix(c, belly, .35 * t) : c, 7, .86, { k: .3, seed: i + key }); } }
+/** A heaped cloud as this world's storm has them: lobes cut in facets over one flat, dark base. s: a little less than half its width. */
+export function cloud(x, y, s, c, n = 5, key = 1, belly = null) {
+  const dark = belly ?? lighter(c, -.34);
+  const lobe = (u, w, h, q) => {
+    const p = [[-1, 0], [-1.05, -.36], [-.78, -.70], [-.34, -.96], [.14, -1], [.58, -.80], [.95, -.42], [1, 0]].map(([a, b], i) => [x + (u + a * w * (.93 + .14 * h2(i, key + q))) * s, y + b * h * s * (.90 + .2 * h2(i + 3, key + q))]), m = [x + (u - .24 * w) * s, y - .54 * h * s], o = [x + (u + .36 * w) * s, y - .30 * h * s];
+    const face = (...t) => { const a = (t[0][0] + t[1][0] + t[2][0]) / 3, b = (t[0][1] + t[1][1] + t[2][1]) / 3, v = .52 - (a - x - u * s) / (w * s) * .26 - (b - y + .42 * h * s) / (h * s) * .78; pen(t, v > .5 ? lighter(c, (v - .5) * .7) : mix(dark, c, clamp(v * 1.7 + .12))); };
+    for (let i = 0; i < 7; i++) face(p[i], p[i + 1], i < 4 ? m : o); face(p[4], o, m); face(p[0], m, o); face(p[0], o, p[7]);
+  };
+  if (n > 3) { lobe(-.60, .50, .50, 5); lobe(.62, .52, .44, 9); } lobe(-.02, .70, .84, 1); if (n > 4) lobe(.34, .46, .40, 13);
+  const w = (n > 3 ? 1.12 : .72) * s; pen([[x - w, y - .4], [x + w, y - .4], [x + w * .74, y + s * .11], [x - w * .66, y + s * .13]], dark);
+}
+/** A column of cloud, folded like cloth: wide at its foot and under its top. */
+export function pillar(x, y, h, w, c, dark = lighter(c, -.34), folds = 5) {
+  const wide = t => w * (.62 + .5 * Math.abs(t - .52) ** 1.4 * 2), rows = 4; for (let j = 0; j < rows; j++) for (let i = 0; i < folds; i++) { const q = (a, t) => [x + (a / folds * 2 - 1) * wide(t) * .5 * 2, y - h * t], t0 = j / rows, t1 = (j + 1) / rows, v = 1 - (i + .5) / folds, k = (i % 2 ? .13 : -.05) + .07 * h2(i + x, j); pen([q(i, t0), q(i + 1, t0), q(i + 1, t1), q(i, t1)], lighter(mix(dark, c, clamp(v * 1.2)), k)); }
+}
 /** Falling water: strips that take turns in brightness. */
 export function falls(x, y, w, h, n = 5, spread = 3, c = "#dff6f7") { for (let i = 0; i < n; i++) { const a = x - w / 2 + i * w / n, b = a + w / n, e = q => (q - x) / w * spread * 2; pen([[a, y], [b, y], [b + e(b), y + h], [a + e(a), y + h]], lighter(c, i % 2 ? .5 : -.12 - .06 * (i % 3))); } }
 

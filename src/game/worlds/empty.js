@@ -170,7 +170,7 @@ const add3 = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
 
 // ---- the light. sky: from the level of the river up (and down); neb: the colours of the clouds painted on it; river: shallow, middle, deep
 const c3 = (...a) => a.map(h => hex(h));
-const L = (sky, neb, river, o) => ({ sky: c3(...sky), neb: c3(...neb), river: c3(...river), sun: [.80, .34, -.30], sunCol: [1.7, 1.05, .62], glow: [.05, .03, .04], amb: 1.15, haze: .34, lamp: 2.6, stars: 1, ...o, sunCol: (o.sunCol ?? [1.7, 1.05, .62]).map(v => v * .56) });
+const L = (sky, neb, river, o) => ({ sky: c3(...sky), neb: c3(...neb), river: c3(...river), sun: [.80, .34, -.30], glow: [.05, .03, .04], amb: 1.15, haze: .34, lamp: 2.6, stars: 1, ...o, sunCol: (o.sunCol ?? [1.7, 1.05, .62]).map(v => v * .56) });
 const LIGHTS = {
   dusk: L(["#2c3f7a", "#26306c", "#171f52", "#0b1034"], ["#c8587c", "#3a7fb8", "#e9a35c"], ["#ffd9a0", "#3d5fa8", "#141c4e"], { sunCol: [1.9, 1.0, .72] }),
   teal: L(["#1f6f82", "#185572", "#123258", "#0a1536"], ["#2fb8a4", "#c67f34", "#5a3f9c"], ["#d8f0b8", "#1f8a8c", "#0c3358"], { sunCol: [2.0, 1.20, .60] }),

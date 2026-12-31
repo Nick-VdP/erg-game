@@ -1,8 +1,8 @@
 // The Empty: the sky and its river, she who is as light as nothing now, and everything up there that wakes when she comes by.
-import { Group, InstancedBufferAttribute, InstancedMesh, AdditiveBlending, BufferAttribute, BufferGeometry, Mesh, Vector3 } from "../../../lib/three.module.min.js";
+import { Group, InstancedBufferAttribute, InstancedMesh, AdditiveBlending, BufferAttribute, BufferGeometry, Vector3 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import empty, { BANKS, BERTHS as berths, CALL, CHASE, DARK, FIGURES, HERD, LAKE, LENGTH, LITTLE, LOOK, RETURN, berthAt, figureAt, flows, kindAt, openTo, palAt } from "../worlds/empty.js";
+import empty, { BANKS, BERTHS as berths, DARK, FIGURES, HERD, LAKE, LITTLE, LOOK, berthAt, figureAt, flows, kindAt, openTo } from "../worlds/empty.js";
 import * as E from "../worlds/empty-models.js";
 import { makeSky } from "./empty-sky.js";
 import { makeFigures } from "./empty-figures.js";

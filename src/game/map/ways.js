@@ -91,7 +91,7 @@ export const END = {
   draw(p) {
     for (let i = 0; i < 130; i++) { const x = WIDE * h2(i, 31), y = (p.y1 - p.y0) * h2(i, 32), s = .8 + 3 * h2(i, 33) ** 4; if (Math.hypot(x - 200, y - 190) > 78) star(x, y, s, i % 5 ? "#ffffff" : "#ffe3a8", s > 2.4 ? .4 : 0); }
     glow(200, 190, 210, "#fff0c4", .75); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; star(200 + Math.cos(a) * 82, 190 + Math.sin(a) * 82, i % 2 ? 2 : 3.2, "#fff6dc", .3); } disc(200, 190, 66, "#fff3d6", 18, 1, { k: .2 }); for (const [a, b, r] of [[176, 172, 13], [222, 214, 16], [226, 164, 8], [184, 222, 9], [204, 188, 6]]) disc(a, b, r, "#e8d9b4", 8);
-    line([[200, 256], [206, 290], [196, 318], [202, 344]], "#e9d9bd", 1.4, .85); you(200, 372, 24, { oars: false }); limb([[186, 364], [188, 350]], [7, 8], "#5a5f8a"); disc(189, 345, 4.6, "#e2b090", 7); glow(170, 356, 16, GOLD, .9); disc(170, 356, 2.4, "#ffe7a0", 6);
+    line([[200, 256], [206, 290], [196, 318], [202, 344]], "#e9d9bd", 1.4, .85); you(200, 372, 24, { oars: false }); limb([[186, 364], [188, 350]], [7, 8], "#3a4668"); disc(189, 345, 4.6, "#e2b090", 7); pen([[184, 345], [185.4, 340], [190, 339.4], [193.4, 342.6], [188, 342.4], [186, 347]], "#eef0f4"); glow(170, 356, 16, GOLD, .9); disc(170, 356, 2.4, "#ffe7a0", 6);
   },
 };
 /** The sky over your own jetty: no moon in it, until the way is rowed to its end. */
@@ -107,6 +107,8 @@ export const HEAD = {
 };
 /** The bottom of the sea. Painted once over both pages, in their common measure: x from 0 to SPREAD. */
 export const FLOOR = {
+  /** Where the two pages become one: low rocks, instead of a straight line. */
+  rim() { for (let i = 0; i < 24; i++) { const x = i * 36 - 6 + 14 * h2(i, 41), w = 24 + 20 * h2(i, 42), h = 5 + 11 * h2(i, 43) ** 2, u = smooth(SPREAD * .44, SPREAD * .60, x); cut([[x - w, 9], [x - w * .5, -h * .5], [x - w * .1, -h], [x + w * .5, -h * .4], [x + w, 9], [x, 15]], mix(mix("#20305f", "#16203f", h2(i, 44)), mix("#5a2f42", "#3a1f34", h2(i, 45)), u), { on: [x - w * .1, 0], k: .26 }); } },
   ground(x, y, y0) { const u = smooth(SPREAD * .44, SPREAD * .60, x), n = noise(x * .03, y * .03), d = Math.hypot(x - SPREAD / 2, (y - y0 - 262) * 1.3), page = x > SPREAD / 2 ? 1 : 0, c = mix(mix(mix("#22305e", "#1a2448", n), mix("#5a3246", "#3a2440", n), u), "#8a7a80", .55 * smooth(210, 30, d)); return { c: mix(LANDS[4].ground(x - page * (WIDE + FOLD), y, 7000 + page * 1000, { page }).c, c, smooth(0, 90, y - y0 + 50 * (noise(x * .02, 3) - .5))), z: fbm(x * .02, y * .02) * 2.2 }; },
   draw() {
     const X = SPREAD / 2, bone = "#e6dfcc", back = "#8f8a94", spine = u => [X + u * 268, 172 - 34 * (1 - u * u) + (u > .5 ? (u - .5) * 60 : 0)]; glow(X, 262, 230, "#ffe7a8", .55, .8);

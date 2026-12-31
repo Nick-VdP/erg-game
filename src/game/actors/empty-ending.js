@@ -3,7 +3,7 @@
 import { Vector3 } from "../../../lib/three.module.min.js";
 import { clamp, lerp, seed, smooth } from "../maths.js";
 import { UNITS_PER_METRE } from "../course.js";
-import empty, { ASK, CALL, LENGTH, jetty } from "../worlds/empty.js";
+import empty, { ASK, CALL, jetty } from "../worlds/empty.js";
 import { PALS, elder, lantern } from "../worlds/empty-models.js";
 
 // Seconds after she has slipped free: she says goodbye to one, then to the other, goes up, fits; nothing moves; then her light.

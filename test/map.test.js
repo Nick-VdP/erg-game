@@ -15,8 +15,8 @@ test("two pages of the same height, without a gap", () => {
 test("the way goes down the first page, along the bottom, and up the second", () => {
   let last = null; WORLDS.forEach((w, k) => { for (let m = 0; m <= w.metres; m += 50) { const p = place(k, m); assert.ok(p.x >= 0 && p.x <= WIDE + 14 && p.y >= 0 && p.y <= TALL, `${w.id} ${m}`); if (last && p.page === last.page && p.y < SEABED && last.y < SEABED) assert.ok(p.page ? p.y <= last.y : p.y >= last.y, `${w.id} ${m}`); if (last) assert.ok(p.page >= last.page); last = p; } });
 });
-test("every world has four to nine pictures and every landmark its room", () => {
-  WORLDS.forEach((w, k) => { assert.ok(MOMENTS[k].length >= 4 && MOMENTS[k].length <= 9); for (const q of MOMENTS[k]) { assert.ok(q.at > 0 && q.at < w.metres && (q.from ?? 0) < q.at, q.name); assert.equal(typeof q.draw, "function"); } });
+test("every world has four to ten pictures and every landmark its room", () => {
+  WORLDS.forEach((w, k) => { assert.ok(MOMENTS[k].length >= 4 && MOMENTS[k].length <= 10); for (const q of MOMENTS[k]) { assert.ok(q.at > 0 && q.at < w.metres && (q.from ?? 0) < q.at, q.name); assert.equal(typeof q.draw, "function"); } });
   for (const q of marks.flat()) assert.ok(q.x > 8 && q.x < WIDE - 8 && q.fits > -50, `${WORLDS[q.k].id} ${q.i}`); for (const q of pictures.flat()) assert.ok(q.x > 0 && q.x < WIDE);
 });
 test("the words on the map are short", () => { for (const q of [...MOMENTS.flat(), ...WAYS, FOUND]) assert.ok(q.name.split(" ").length <= 6 && q.say.split(" ").length <= 16 && !/!/.test(q.name + q.say), q.say); });

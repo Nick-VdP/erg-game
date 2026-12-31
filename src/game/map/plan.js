@@ -49,17 +49,17 @@ export function place(k, m) {
 export const HALF = 66;                                   // half the width of a picture
 export const pictures = MOMENTS.map((all, k) => all.map((q, i) => { const p = place(k, q.at), side = q.side || 0; return { ...q, k, i, page: q.page ?? p.page, x: q.x ?? (side ? (side < 0 ? 4 + HALF : WIDE - 4 - HALF) : p.x), y: p.y + 34 + (q.dy ?? 0), tall: q.tall ?? 104 }; }));
 export const UNDER = [false, false, false, false, false, true, true, true];
-const inWay = (k, page, y, side) => pictures[k].find(q => q.page === page && q.side === side && y + (UNDER[k] ? 58 : 18) > q.y - q.tall + 4 && y - (UNDER[k] ? 38 : 28) < q.y + 4);
+const inWay = (k, page, y, side, under) => pictures[k].find(q => q.page === page && q.side === side && y + (under ? 58 : 18) > q.y - q.tall + 4 && y - (under ? 38 : 28) < q.y + 4);
 /**
  * The landmarks of each world: how far beside the way they stand, half of how wide they are, and whether their name is beside them or,
  * where there is more air, under them. In the harbours of the city the water is wide. words: how much room the name and the stars take.
  */
-const OFF = [33, 42, 34, 34, 34, 68, 66, 76], BROAD = [10, 17, 18, 11, 12, 23, 15, 29], HARBOUR = [6, 11], STARS = 88, LETTER = 10.8;
+const OFF = [33, 42, 34, 34, 34, 68, 66, 76], BROAD = [10, 17, 18, 11, 12, 23, 15, 29], HARBOUR = { 6: 94, 11: 80 }, STARS = 88, LETTER = 10.8;
 export const nameOf = (w, i) => (w.marks[i - 1] || w.markName(i)).replace(/^(\w{3,}) Boat$/, (all, a) => (a === "Empty" ? all : a));
 export const marks = WORLDS.map((w, k) => Array.from({ length: Math.floor(w.metres / 1000) }, (_, n) => {
-  const i = n + 1, { page, x, y } = place(k, i * 1000), under = UNDER[k], off = k === 3 && HARBOUR.includes(i) ? 72 : OFF[k], half = BROAD[k], words = Math.max(STARS, LETTER * Math.max(...nameOf(w, i).split(" ").map(t => t.length)));
+  const i = n + 1, { page, x, y } = place(k, i * 1000), quay = k === 3 && HARBOUR[i], under = UNDER[k] || quay > 90, off = quay || OFF[k], half = BROAD[k], words = Math.max(STARS, LETTER * Math.max(...nameOf(w, i).split(" ").map(t => t.length)));
   const by = under ? [0, 25, 55].map(d => courseX(k, Math.max(0, i * 1000 - d / KM[k] * 1000))) : [x], edge = s => (s < 0 ? Math.min(...by) : Math.max(...by));      // a name under a landmark reaches down to where the way may have turned
-  const room = s => { const q = inWay(k, page, y, s); return s < 0 ? edge(s) - (q ? q.x + HALF : 3) : (q ? q.x - HALF : WIDE - 3) - edge(s); }, need = off + (under ? words / 2 : half + 3 + words);
+  const room = s => { const q = inWay(k, page, y, s, under); return s < 0 ? edge(s) - (q ? q.x + HALF : 3) : (q ? q.x - HALF : WIDE - 3) - edge(s); }, need = off + (under ? words / 2 : half + 3 + words);
   let side = i % 2 ? 1 : -1; if (room(side) < need && room(-side) > room(side)) side = -side;
   return { k, i, page, y, under, half, words, x: edge(side) + side * Math.max(off - Math.max(0, need - room(side)), 26), side, fits: room(side) - need };
 }));

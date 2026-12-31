@@ -1,5 +1,5 @@
 // What stands on the Water Stair: limestone, gardens, old locks, and the falling water itself. Built from flat triangles.
-import { R, add, clamp, cross, hex, lerp, mix3, mul, norm, pick, rr, sub } from "../maths.js";
+import { R, add, clamp, hex, lerp, mix3, mul, norm, pick, rr, sub } from "../maths.js";
 import * as M from "../models.js";
 
 export const PAL = {

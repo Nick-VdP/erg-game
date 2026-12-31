@@ -3,7 +3,7 @@
 // somebody who has it read aloud.
 import { WORLDS, TOTAL, along } from "../worlds/index.js";
 import { MARK_EVERY } from "../course.js";
-import { cut, drawMoon, fullness, lighter, poly, ring, svg } from "../draw.js";
+import { drawMoon, fullness, lighter, poly, ring, rowing, svg } from "../draw.js";
 import { clock, far } from "../records.js";
 import { unpack } from "../log.js";
 import { FINDS, foundIn } from "../finds.js";
@@ -63,7 +63,7 @@ export default function map(game, arg, screens) {
     if (k < 7 ? passed(k + 1, 0) : all) { const way = PIECES.flat().find(p => (p.way || p.end) && p.k === k); box.append(picture("way", k, 0, WAYS[k].name, WAYS[k].from, pos(way.page, WIDE / 2 - 80, (way.y0 + way.y1) / 2 - 70) + size(160, 140))); }
   });
   // you, and what you have on your rope
-  const at = place(here.world, here.metres), moon = h("canvas", { width: 58, height: 58 }); box.append(h("div.here", { style: pos(at.page, at.x, at.y) }, h("i"), over ? null : moon, pic(svg(poly([[0, 44], [50, 30], [100, 44], [76, 66], [24, 66]], "#e9d9bd") + poly([[0, 44], [50, 52], [100, 44], [50, 34]], "#cf8443") + cut([[42, 16], [58, 16], [62, 46], [38, 46]], "#f0503a") + cut([[43, 3], [57, 3], [58, 16], [42, 16]], "#fff8ef"), { cls: "you", label: "You are here" }))));
+  const at = place(here.world, here.metres), moon = h("canvas", { width: 58, height: 58 }); box.append(h("div.here", { style: pos(at.page, at.x, at.y) }, h("i"), over ? null : moon, pic(svg(rowing(), { cls: "you", label: "You are here" }))));
 
   // ---- the strips, painted when they come near
   let stop = false, turned = null, left = [], body, unit = 1;

@@ -1,7 +1,7 @@
 // The Storm: the paint of the clouds, she who carries you, and everything that flies.
 import { AdditiveBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, NormalBlending, PlaneGeometry, Quaternion, Vector3, Vector4 } from "../../../lib/three.module.min.js";
-import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
-import { MARK_EVERY, UNITS_PER_METRE as M } from "../course.js";
+import { clamp, h2, lerp, seed, smooth } from "../maths.js";
+import { UNITS_PER_METRE as M } from "../course.js";
 import storm, * as W from "../worlds/storm.js";
 import { door } from "../worlds/storm-clouds.js";
 import * as T from "../worlds/storm-models.js";

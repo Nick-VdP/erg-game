@@ -7,11 +7,12 @@ import * as deep from "../worlds/deep.js";
 import * as white from "../worlds/white.js";
 import * as storm from "../worlds/storm.js";
 import * as empty from "../worlds/empty.js";
+import { WORLDS } from "../worlds/index.js";
 import { UNITS_PER_METRE as U } from "../course.js";
 import { clamp, fbm, h2, lerp, noise, smooth } from "../maths.js";
-import { at, box, cloud, cut, disc, falls, glow, lighter, limb, line, mix, pen, ring, shade, star } from "./brush.js";
+import { at, box, cloud, cut, disc, falls, glow, lighter, limb, line, mix, pen, pillar, ring, shade, star } from "./brush.js";
 import { GOLD, facade, fish } from "./pictures.js";
-import { WIDE, courseX, free, metresAt } from "./plan.js";
+import { WIDE, courseX, free, marks, metresAt } from "./plan.js";
 
 // ---- for all of them
 const pick = (a, r) => a[Math.min(a.length - 1, Math.floor(r * a.length))];
@@ -19,6 +20,12 @@ const pick = (a, r) => a[Math.min(a.length - 1, Math.floor(r * a.length))];
 const along = (list, m) => { let i = 0; while (i < list.length - 2 && list[i + 1][0] <= m) i++; const [a, p] = list[i], [b, q] = list[i + 1]; return mix(p, q, smooth(a, b, m)); };
 /** What a world says about itself at m metres; if it no longer says so, the plainest kind it has. */
 const asked = (f, other) => m => { try { return f(clamp(m, 1, 14999) * U) ?? other; } catch { return other; } };
+const airs = new Map(), byte = v => { v = clamp(v); return Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)).toString(16).padStart(2, "0"); };
+/** The air of world k at m metres, as colours for the brush, taken from the light of the world itself: { sky: [low, higher, high, top], belly, glow }. */
+function air(k, m) {
+  const q = Math.round(clamp(m, 0, 14990) / 30), id = k * 1000 + q, had = airs.get(id); if (had) return had; const l = WORLDS[k].light(Math.max(1, q * 30 * U)), hex = c => (c ? "#" + c.slice(0, 3).map(byte).join("") : null);
+  const o = { sky: l.sky.map(hex), belly: hex(l.belly), glow: (l.neb ?? []).map(hex) }; airs.set(id, o); return o;
+}
 /** The way as a ribbon of facets. w(m): half its width. */
 export function ribbon(p, y0, y1, w, colours, { alpha = 1, key = 1, x = (m, y) => courseX(p.k, m) } = {}) {
   const step = 19, a = Math.max(p.y0, y0 - step), b = Math.min(p.y1, y1 + step); let last = null;
@@ -103,7 +110,7 @@ const blossom = (s, c) => thing(s * .3, s, () => { limb([[0, 1], [s * .1, -s * .
 const pad = (s, c) => thing(s * .8, 6, () => { disc(0, 0, s * .7, "#3f7a62", 8, .4); if (c) { disc(1, -2.6, s * .26, c, 6); glow(1, -3, s * .9, c, .4); } });
 const woods = {
   fog: "#2a5a66",
-  ground(x, y, m) { const k = woodAt(m + (noise(x * .02, y * .03) - .5) * 380), d = Math.abs(x - courseX(2, m)); return { c: mix(MIST[k], "#0d2b38", clamp(.16 + d / 300 + (noise(x * .03, y * .03) - .5) * .5)), z: hill(x, y, 2) * .22 }; },
+  ground(x, y, m) { const k = woodAt(m + (noise(x * .02, y * .03) - .5) * 380), d = Math.abs(x - courseX(2, m)); return { c: mix(mix(MIST[k], air(2, m).sky[2], .42), "#0d2b38", clamp(.16 + d / 300 + (noise(x * .03, y * .03) - .5) * .5)), z: hill(x, y, 2) * .22 }; },
   way(p, y0, y1) { ribbon(p, y0, y1, () => 19, ["#ffffff", "#bfeee8", "#8fd0d8"], { alpha: .10 }); ribbon(p, y0, y1, () => 11, ["#ffffff", "#bfeee8"], { alpha: .10, key: 4 }); for (let j = Math.floor(y0 / 23); j * 23 < y1; j++) { const y = j * 23 + 9 * h2(j, 2); if (y < p.y0 || y > p.y1) continue; const m = metresAt(p, y), x = courseX(2, m) + (h2(j, 1) - .5) * 70; glow(x, y, 11, "#ffe7a0", .5); disc(x, y, 1.4, "#fff3c8", 4); } },
   things(p) {
     return scatter(p, 30, 21, 9, (x, y, r, m) => {
@@ -155,7 +162,7 @@ const coral = (s, c, k) => thing(s * .7, s, () => { if (k < .45) for (const [a, 
 const jelly = (s, c) => thing(s, s * 1.4, () => { glow(0, -s, s * 2, c, .6); for (let i = -2; i < 3; i++) line([[i * s * .3, -s * .8], [i * s * .36 + 1.4, -s * .2], [i * s * .3, s * .5]], c, .9, .7); cut([[-s, -s * .8], [-s * .7, -s * 1.4], [0, -s * 1.7], [s * .7, -s * 1.4], [s, -s * .8], [0, -s * .7]], c, { k: .36 }); });
 const deeps = {
   fog: "#0f2a4e",
-  ground(x, y, m, p) { const up = p.page === 1, k = deepAt(m + (noise(x * .02, y * .03) - .5) * 260), d = Math.abs(x - (p.floor ? 200 : courseX(4, m))); let c = mix(...(up ? AWAKE : FLOOR)[k], noise(x * .04, y * .04)); const n = noise(x * .06, y * .06); if (k === "meadow" && n > .60) c = up ? "#5fd0f0" : "#3f7ae0"; if (k === "vents" && Math.abs(n - .5) < .03) c = up ? "#ffa03a" : "#d06a2c"; if (k === "reef" && up && n > .6) c = "#e06ab0"; return { c: mix(c, "#081430", up ? .12 * smooth(12000, 8000, m) + d / 1400 : .12 + .42 * smooth(1700, 5400, m) + d / 1100), z: hill(x, y, 4) * .5 }; },
+  ground(x, y, m, p) { const up = p.page === 1, k = deepAt(m + (noise(x * .02, y * .03) - .5) * 260), d = Math.abs(x - (p.floor ? 200 : courseX(4, m))); let c = mix(mix(...(up ? AWAKE : FLOOR)[k], noise(x * .04, y * .04)), air(4, m).sky[1], up ? .16 : .30); const n = noise(x * .06, y * .06); if (k === "meadow" && n > .60) c = up ? "#5fd0f0" : "#3f7ae0"; if (k === "vents" && Math.abs(n - .5) < .03) c = up ? "#ffa03a" : "#d06a2c"; if (k === "reef" && up && n > .6) c = "#e06ab0"; return { c: mix(c, "#081430", up ? .12 * smooth(12000, 8000, m) + d / 1400 : .12 + .42 * smooth(1700, 5400, m) + d / 1100), z: hill(x, y, 4) * .5 }; },
   way(p, y0, y1) { if (p.page) { ribbon(p, y0, y1, () => 15, ["#fff3d6", "#ffe9b8", "#cfeaf4"], { alpha: .16 }); ribbon(p, y0, y1, () => 7, ["#fff3d6", "#ffe9b8"], { alpha: .22, key: 5 }); } else ribbon(p, y0, y1, () => 13, ["#8fc8f0", "#6fb0e0"], { alpha: .16 }); for (let j = Math.floor(y0 / 13); j * 13 < y1; j++) { const y = j * 13; if (y < p.y0 || y > p.y1) continue; const x = courseX(4, metresAt(p, y)) + (h2(j, 1) - .5) * 60, r = 1 + 2.4 * h2(j, 2) ** 2; line(ring(8, r, x, y).concat([[x, y - r]]), "#bfe8fa", .8, .6); } },
   things(p) {
     const up = p.page === 1; return scatter(p, 27, 19, 6, (x, y, r, m) => {
@@ -174,7 +181,20 @@ const deeps = {
 // ---- 6. The White: twilight and night until the truth is told, and then the sun
 const SNOW = [[0, "#b7a5cf"], [900, "#dbb6c6"], [1650, "#8f94ba"], [2350, "#a48ab6"], [2900, "#5f6a9e"], [3500, "#356a80"], [4200, "#3f8094"], [4700, "#8fcfe6"], [5200, "#deb6d0"], [5900, "#dcc6da"], [6350, "#9fb0d8"], [6800, "#62b2d2"], [7300, "#6f68a8"], [8200, "#4d6296"], [9100, "#34476f"], [10300, "#33456e"], [10700, "#6a5580"], [11050, "#d98f86"], [11600, "#efbf9c"], [12200, "#ecd2c0"], [12800, "#d6dbe4"], [13500, "#cbdfee"], [14200, "#e9cdc2"], [14900, "#f2b28e"], [15000, "#f2b28e"]];
 const whiteAt = asked(s => white.kindAt(s), "snow");
-const berg = (s, c = "#8fd0e8") => thing(s * .5, s, () => { shade(0, 1, s * .7, "#33466a", .25); cut([[-s * .5, 1], [-s * .42, -s * .55], [-s * .1, -s], [s * .24, -s * .8], [s * .5, -s * .3], [s * .54, 1]], c, { on: [-s * .06, -s * .5], k: .44 }); });
+const snow = "#f7f9ff", foot = s => shade(0, 1, s * .7, "#33466a", .25);
+/** Ice, never twice the same: a table, a peak, an arch, split slabs, a low wedge, or crumbs. r picks one. */
+function berg(s, c, r) {
+  if (r < .20) return thing(s * .62, s * .8, () => { foot(s); cut([[-s * .56, 2], [-s * .46, -s * .52], [s * .40, -s * .60], [s * .58, -s * .1], [s * .54, 2]], c, { on: [-s * .1, -s * .3], k: .4 }); pen([[-s * .46, -s * .52], [-s * .2, -s * .68], [s * .24, -s * .73], [s * .40, -s * .60], [s * .06, -s * .5]], snow); });
+  if (r < .44) return thing(s * .5, s, () => { foot(s); cut([[-s * .5, 1], [-s * .36, -s * .42], [-s * .06, -s], [s * .2, -s * .62], [s * .46, -s * .3], [s * .54, 1]], c, { on: [-s * .04, -s * .44], k: .44 }); pen([[-s * .06, -s], [-s * .22, -s * .66], [-s * .05, -s * .72], [s * .02, -s * .58], [s * .11, -s * .80]], snow); });
+  if (r < .56) return thing(s * .66, s * .72, () => { foot(s); limb([[-s * .5, 2], [-s * .44, -s * .36], [-s * .12, -s * .58], [s * .24, -s * .52], [s * .46, -s * .26], [s * .52, 2]], [s * .34, s * .26, s * .2, s * .2, s * .24, s * .3], c, .4); line([[-s * .46, -s * .46], [-s * .13, -s * .67], [s * .27, -s * .61]], snow, s * .08); });
+  if (r < .76) return thing(s * .6, s * .9, () => { foot(s); for (const [a, b, w, t] of [[-.26, .82, .3, .10], [.12, .60, .34, .22], [.40, .36, .28, .3]]) { cut([[(a - w / 2) * s, 2], [(a - w * .3 + t * .4) * s, -b * s], [(a + w * .36 + t) * s, -b * s * .84], [(a + w / 2) * s, 2]], c, { k: .5 }); line([[(a - w * .3 + t * .4) * s, -b * s], [(a + w * .36 + t) * s, -b * s * .84]], snow, 1.6); } });
+  if (r < .90) return thing(s * .8, s * .4, () => { foot(s); cut([[-s * .8, 2], [-s * .3, -s * .20], [s * .3, -s * .40], [s * .62, -s * .14], [s * .8, 2]], c, { on: [s * .1, -s * .1], k: .4 }); pen([[-s * .8, 2], [-s * .3, -s * .20], [s * .3, -s * .40], [-s * .1, -s * .08]], snow); });
+  return thing(s * .6, s * .2, () => { for (let i = 0; i < 4; i++) { const a = (i - 1.5) * s * .3, b = s * (.10 + .12 * h2(i, s)); cut([[a - b, 2 + i % 2 * 3], [a - b * .5, -b], [a + b * .8, -b * .7], [a + b, 3]], c, { k: .5 }); } });
+}
+/** A wave that froze as it broke. */
+const breaker = (s, c, flip) => thing(s * .8, s * 1.05, () => at(0, 0, s, () => { cut([[-.8, .12], [-.72, -.4], [-.34, -.86], [.24, -.98], [.68, -.74], [.36, -.70], [.10, -.46], [.16, .12]], c, { on: [-.3, -.4], k: .5 }); for (let i = 0; i < 4; i++) pen([[.14 + i * .15, -.76 + i * .02], [.24 + i * .15, -.75 + i * .02], [.19 + i * .15, -.46 + .10 * (i % 2)]], "#e8fbff"); limb([[-.66, -.52], [-.34, -.90], [.22, -1.02], [.66, -.78]], [.07, .15, .15, .06], snow, .1); line([[-.6, .02], [-.44, -.44], [-.12, -.72]], lighter(c, .5), .045); }, flip));
+/** Far away: mountains of snow in the colour of the light. */
+const ridge = (s, c) => thing(s * 1.1, s * .8, () => { cut([[-s * 1.1, 3], [-s * .62, -s * .34], [-s * .34, -s * .22], [s * .02, -s * .78], [s * .36, -s * .36], [s * .6, -s * .5], [s * 1.1, 3]], c, { on: [-s * .02, -s * .22], k: .36 }); });
 const whites = {
   fog: "#b9bcd8",
   ground(x, y, m) { const k = whiteAt(m), c = along(SNOW, m), n = noise(x * .04, y * .05), clear = smooth(9100, 9500, m) * smooth(10450, 10200, m) + smooth(3750, 3880, m) * smooth(4180, 4050, m); let o = mix(c, "#ffffff", .34 * n); if (k === "glass") o = mix(o, mix(c, "#12305a", .62), clamp(.25 + n * .9)); return { c: mix(o, "#152c54", clamp(clear) * .72), z: hill(x, y, 5) * (k === "waves" ? 1.1 : .6) }; },
@@ -183,57 +203,116 @@ const whites = {
   things(p) {
     return scatter(p, 28, 20, 12, (x, y, r, m) => {
       const k = whiteAt(m), q = r(3), s = 14 + r(4) * 14, quiet = m > 9150 && m < 10500, sky = m > 9000 && m < 10600 ? "#5f86b0" : "#8fd0e8"; if (quiet) return q < .5 ? thing(5, 6, () => { for (let i = 0; i < 4; i++) line([[i * 2.4 - 4, 1], [i * 2.4 - 3.4, -5]], "#dfe8f8", .9, .7); line([[-6, -1], [6, -3.4]], "#dfe8f8", .9, .7); }) : null;
-      if (k === "waves") return q < .4 ? thing(14, 24, () => { const c = "#6fc0de"; cut([[-14, 3], [-12, -9], [-4, -19], [7, -20], [14, -13], [6, -14], [1, -8], [3, 3]], c, { on: [-5, -8], k: .5 }); for (let i = 0; i < 4; i++) disc(-6 + i * 5.4, -20 + Math.abs(i - 1.5), 2.6, "#ffffff", 6); }) : null; if (k === "bergs") return q < .55 ? berg(s * 1.5) : null; if (k === "ridges") return q < .6 ? thing(12, 20, () => { for (const [a, b, w] of [[-7, 13, 7], [1, 18, 8], [8, 11, 7]]) cut([[a - w / 2, 3], [a - w * .2, -b], [a + w * .4, -b * .8], [a + w * .5, 3]], "#9fd4ea", { k: .46 }); }) : null;
+      const ice = mix(["#6fc0de", "#8fd0e8", "#a9d8ee", "#5aa8d0"][Math.floor(r(9) * 4)], along(SNOW, m), .18 + .2 * r(10)), clump = noise(x * .014 + 5, y * .018);      // they stand in groups, with open snow between
+      if (k === "waves") return q < .34 ? breaker(13 + 11 * r(4), ice, r(5) < .5) : q < .40 ? berg(s * .7, ice, .8 + .2 * r(6)) : null; if (k === "bergs") return q < .34 + .3 * clump ? berg(18 + 24 * r(4) ** 1.6, ice, r(6)) : null; if (k === "ridges") return q < .16 + .5 * clump ? thing(15, 24, () => { const n = 2 + Math.floor(3.4 * r(5)), e = r(6) < .5 ? -1 : 1; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 7, b = 7 + 17 * h2(i, x) ** 1.5, w = 5 + 6 * h2(i, y), t = e * (1 + 8 * h2(i, x + y)); cut([[a - w / 2, 3], [a - w * .3 + t, -b], [a + w * .3 + t, -b * (.7 + .3 * h2(i, y + 2))], [a + w * .6, 3]], mix(ice, "#ffffff", .25 * h2(i, 4)), { k: .46 }); } }) : null;
       if (k === "needles") return q < .66 ? thing(8, 28, () => { for (const [a, b, c] of [[-.4, 16, 0], [0, 25, 1], [.36, 18, 2], [.7, 11, 0]]) limb([[a * 5, 2], [a * 5 + Math.sin(a) * b * .6, -b]], [3.8, .4], ["#a8dcf0", "#cfe8fa", "#c0a8e4"][c], .24); }) : null; if (k === "flowers") return q < .66 ? thing(9, 18, () => { const c = pick(["#ff9fc0", "#c79bdc", "#8fd8e0"], r(5)); for (let i = -2; i < 3; i++) { const e = [Math.sin(i * .5) * 15, -Math.cos(i * .5) * 15]; limb([[0, 2], [e[0] * .5, e[1] * .6], e], [1.8, .8], c); for (const t of [.6, .85]) line([[e[0] * t - 2.6, e[1] * t - 1.6], [e[0] * t, e[1] * t + 1], [e[0] * t + 2.6, e[1] * t - 1.6]], lighter(c, .25), 1); } }) : null;
       if (k === "harbour") return q < .36 ? thing(10, 18, () => { const c = pick(["#c94f4a", "#e6b848", "#3f9aa0", "#efe0cc"], r(5)); box(-1, 2, 13, 10, c, 4); cut([[-9, -7], [6, -7], [9, -9], [2, -16], [-4, -16]], "#f6f8ff"); pen([[-5, -1], [-1, -1], [-1, -5], [-5, -5]], "#ffd98a"); glow(-3, -3, 9, GOLD, .7); }) : q < .5 ? thing(17, 32, () => { line([[-5, -4], [-8, -27]], "#4a3f4a", 1.8); line([[6, -4], [6, -24]], "#4a3f4a", 1.6); line([[-14, -19], [-1, -20]], "#e8ecfa", 2); cut([[-17, -9], [-11, -5], [10, -5], [17, -10], [12, 3], [-13, 3]], "#6a4a44", { k: .36 }); pen([[-17, -9], [-11, -6], [10, -6], [17, -10], [10, -8], [-11, -8]], "#ffffff"); }) : null;
       if (k === "yard") return q < .5 ? thing(12, 18, () => at(0, 0, 1, () => { const c = pick(["#a8503c", "#4a6a9a", "#c9a45a", "#5f8a7a", "#8a6a4a"], r(5)); cut([[-12, -7], [-6, -4], [6, -4], [12, -7], [8, 2], [-8, 2]], c, { k: .36 }); line([[-8, -2], [-9, -13]], "#5a4a42", 1.2); glow(-9, -14, 9, GOLD, .9); disc(-9, -14, 1.6, "#ffe7a0", 5); }, false, (r(6) - .5) * .7)) : null;
-      return q < .2 ? berg(s * 1.1, sky) : q < .3 ? thing(8, 6, () => { for (let i = 0; i < 3; i++) cut([[i * 6 - 9, 2], [i * 6 - 8, -3 - 3 * h2(i, x)], [i * 6 - 3, -3], [i * 6 - 3, 2]], sky, { k: .4 }); }) : null;
+      if (clump > .58) return q < .5 ? berg(12 + 20 * r(4) ** 2, mix(ice, sky, .5), r(6)) : null; return q < .05 ? ridge(20 + 12 * r(4), mix(along(SNOW, m), "#ffffff", .3)) : q < .10 ? berg(10 + 6 * r(4), ice, .7 + .3 * r(6)) : null;
     });
   },
 };
 
-// ---- 7. The Storm: clouds are the ground here
-const AIR = [[0, "#d8a4b4"], [500, "#e6b4a8"], [1500, "#d8bcd4"], [2300, "#c0c0e2"], [2900, "#8f9cc4"], [3500, "#e6a884"], [4200, "#d89cb4"], [4800, "#cf7676"], [5300, "#8a6470"], [5800, "#443a62"], [6500, "#304a68"], [7100, "#7c4284"], [7800, "#66805c"], [8300, "#44346a"], [9000, "#34406e"], [9600, "#4a3a5c"], [9900, "#a87a68"], [10050, "#f2dcb4"], [10700, "#eac69a"], [11000, "#a84e54"], [11600, "#6c76b8"], [12300, "#4470ac"], [12800, "#b2c6ec"], [13700, "#c6a8b8"], [14100, "#dc9468"], [14600, "#44528a"], [15000, "#182650"]];
-const stormAt = asked(s => storm.kindAt(s), "sea");
+// ---- 7. The Storm: clouds are the ground here, the walls and the halls. All its colours are its own light, by the metre
+const stormAt = asked(s => storm.kindAt(s), "sea"), LONG = [[13230, 13800], [14080, 14580]];           // on top of it: a wood of ice needles, and a field of feathers
+const lit = m => { const a = air(6, m); return [lighter(mix(a.sky[0], a.sky[1], .55), .12), a.belly ?? lighter(a.sky[1], -.3)]; };
+/** A wall of cloud along pts, [[x, foot, height], ...]: one piece of cloth in soft folds, light on its shoulders and dark at its foot. */
+function curtain(pts, c, dark, key) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [p, q] = [pts[i], pts[i + 1]], up = (o, t) => [o[0], o[1] - o[2] * t], face = q[2] - p[2], v = clamp(.46 + face * .05 + (i % 2 ? .13 : -.09) + .10 * (h2(i, key) - .5)), a = .50 + .12 * h2(i, key + 1), b = .50 + .12 * h2(i + 1, key + 1);
+    const low = mix(dark, c, v * .62), mid = mix(dark, c, clamp(v + .18)), high = lighter(c, .06 + .30 * v); pen([up(p, 0), up(q, 0), up(q, b), up(p, a)], low); pen([up(p, a), up(q, b), up(q, .84)], mid); pen([up(p, a), up(q, .84), up(p, .84)], lighter(mid, .07)); pen([up(p, .84), up(q, .84), up(q, 1), up(p, 1)], high);
+  }
+}
+const anvil = (s, c, dark) => thing(s * .8, s, () => { pillar(0, 3, s * .72, s * .26, c, dark, 4); cut([[-s * .84, -s * .66], [-s * .62, -s * .84], [s * .04, -s * .95], [s * .66, -s * .82], [s * .88, -s * .64]], lighter(c, .12), { on: [-s * .1, -s * .74], k: .22 }); pen([[-s * .84, -s * .66], [s * .88, -s * .64], [s * .3, -s * .54], [-s * .3, -s * .55]], dark); });
+const heap = (s, c, dark, key) => thing(s * 1.1, s * .9, () => cloud(0, 3, s, c, 5, key, dark));
+const plume = (s, c, e, key) => thing(s * .5, s, () => { const q = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [e * s * (.06 * t + .78 * t ** 2.4), -s * Math.sin(t * 2.0) * .98]; }); limb(q, [2, .5], c); q.slice(2).forEach(([a, b], i) => { for (const f of [0, .5]) { const l = s * (.13 + .15 * h2(i + f, key)); line([[a + f * 3 * e, b], [a + e * l * .3 + f * 3 * e, b + l]], lighter(c, i % 2 ? .25 : -.05), 1.3, .85); } }); });
 const storms = {
   fog: "#9a90b8",
-  ground(x, y, m) { const c = along(AIR, m), n = fbm(x * .02 + 4, y * .024); return { c: mix(mix(c, "#2c2c5a", .34), lighter(c, .3), clamp(n * 1.9 - .45)), z: n * 7 }; },
+  ground(x, y, m) {
+    const k = stormAt(m), [c, dark] = lit(m), n = fbm(x * .02 + 4, y * .024), roll = k === "sea" || k === "gates" || k === "rain" ? .16 * Math.sin((y + 22 * noise(x * .02, y * .01)) / 5.4) : 0; let o = mix(dark, c, clamp(n * 1.9 - .36 + roll));
+    if (k === "eye") o = lighter(o, Math.floor((Math.abs(x - courseX(6, m)) + 24 * noise(x * .02, y * .03)) / 19) % 2 ? .16 : -.06); if (k === "wall" || k === "hollow") o = mix(o, dark, .45); if (k === "rain") o = mix(o, "#33506c", .62 * smooth(.52, .60, noise(x * .026 + 3, y * .03)));
+    return { c: o, z: n * 7 };
+  },
   way(p, y0, y1) { ribbon(p, y0, y1, () => 13, ["#fff6e0", "#ffe9c0"], { alpha: .16 }); ribbon(p, y0, y1, () => 4.6, ["#fff6e0", "#ffe9b8", "#ffd98a"], { alpha: .7, key: 6 }); },
   things(p) {
-    const out = scatter(p, 40, 26, 4, (x, y, r, m) => { const k = stormAt(m), c = along(AIR, m), s = 26 + r(4) * 24, belly = mix(c, "#2c2c6a", .5), q = r(3);
-      if (k === "rain" && q < .55) return thing(s * .6, s, () => { for (let i = 0; i < 7; i++) line([[-s * .5 + i * s * .16, -s * .16], [-s * .56 + i * s * .16, s * .34 + 6 * h2(i, x)]], "#cfe0ff", 1, .55); cloud(0, -s * .2, s * .9, lighter(c, .1), 4, x, belly); }); if (k === "keepers" && q < .3) return thing(12, 40, () => { for (let i = 0; i < 3; i++) disc(i % 2 ? 3 : -3, 3 - i * 8, 10, lighter(c, .1), 7); cloud(0, -16, 18, lighter(c, .3), 4, x, belly); hut(12, "#d8875a", "#4a5a9a").draw.call(null); });
-      if (k === "wall" && q < .12) return thing(8, 30, () => { glow(0, -12, 24, "#e8e0ff", .7); pen([[2, -30], [-7, -10], [-1, -10], [-6, 6], [8, -15], [2, -15], [8, -30]], "#fffbe0"); }); if (k === "hollow" && q < .4) return thing(12, 60, () => { for (let i = 0; i < 6; i++) disc(i % 2 ? 3 : -3, 4 - i * 9, 11 - Math.abs(i - 2.5), lighter(c, .06), 7, .9); }); if (k === "top" && q < .5) return q < .3 ? thing(7, 16, () => { for (let i = -2; i < 3; i++) limb([[0, 2], [i * 2.6, -9 - 7 * h2(i, x)]], [1.7, .3], i % 2 ? "#eaf2ff" : "#bccdf4"); }) : thing(20, 14, () => disc(0, 2, 20, lighter(c, .34), 9, .5));
-      if (k === "eye") return q < .42 ? thing(s * .6, s * .8, () => cloud(0, 4, s * .8, "#fff2da", 5, x, "#d8a878")) : null; if (k === "lost" && q < .2) return thing(6, 14, () => { const o = pick(["#d8405a", "#ffc545", "#35b7b0", "#fff6e6"], r(5)); line([[0, -4], [2, 2], [0, 6]], "#f3ead8", .8); cut([[-5, -9], [0, -15], [5, -9], [0, -4]], o, { k: .4 }); });
-      const dense = { sea: .5, gates: .62, wall: .74, hollow: .4, lost: .3, top: .3, rain: .6, keepers: .5 }[k] ?? .5; return q < dense + .1 ? thing(s * .62, s * .9, () => cloud(0, 4, s, lighter(c, .14 + .16 * r(5)), 5, x, belly)) : null; }, 22);
-    for (let m = 14000; m < 15000; m += 26) { const y = p.y1 - m / 15000 * (p.y1 - p.y0), x = WIDE * h2(m, 1); out.push({ y, up: 4, down: 4, draw: () => star(x, y, 1 + 1.6 * h2(m, 2), "#ffffff") }); }
+    const out = scatter(p, 40, 25, 4, (x, y, r, m) => {
+      const k = stormAt(m), [c, dark] = lit(m), q = r(3), s = 15 + 15 * r(4), key = Math.round(x * 3 + y);
+      if (k === "gates" || k === "wall") return null; if (k === "sea") return q < .56 ? heap(s * 1.25, lighter(c, .08), dark, key) : q < .68 ? anvil(26 + 18 * r(5), c, dark) : null;
+      if (k === "keepers") return q < .24 ? thing(13, 44, () => { const l = [9, 14, 8, 12]; for (let i = 0; i < 4; i++) cut(ring(9, l[i], 0, 1 - i * 7.6, 0, .42), i % 2 ? c : lighter(c, .1), { on: [-3, -1 - i * 7.6], k: .34 }); at(0, -26, 1, hut(12, "#d8875a", "#3f8a86").draw); }) : q < .34 ? anvil(22 + 12 * r(5), c, dark) : q < .58 ? heap(s * .8, c, dark, key) : null;
+      if (k === "rain") return q < .5 ? thing(s, s * 1.6, () => { for (let i = 0; i < 6; i++) pen([[-s * .8 + i * s * .28, -s * .62], [-s * .66 + i * s * .28, -s * .62], [-s * .76 + i * s * .28, 5], [-s * .94 + i * s * .28, 5]], "#e4ecff", .16 + .1 * (i % 2)); cloud(0, -s * .62, s * .92, c, 5, key, mix(dark, "#2c2c5a", .25)); }) : null;
+      if (k === "hollow") return q < .62 ? thing(12, 70, () => { pillar(0, 6, 66, 13, mix(c, dark, .3), mix(dark, "#141a44", .35), 6); }) : null;
+      if (k === "lost") return q < .22 ? heap(s * .8, c, dark, key) : q < .40 ? thing(6, 14, () => { const o = pick(["#d8405a", "#ffc545", "#35b7b0", "#fff6e6", "#8d79d6"], r(5)); line([[0, -4], [2, 2], [0, 6]], "#f3ead8", .8); if (r(6) < .5) cut([[-5, -9], [0, -15], [5, -9], [0, -4]], o, { k: .4 }); else disc(0, -9, 5, o, 8, 1.1); }) : null; if (k === "eye") return q < .34 ? heap(s, lighter(c, .2), dark, key) : null;
+      if (m > LONG[0][0] && m < LONG[0][1]) return q < .74 ? thing(8, 30, () => { for (let i = 0; i < 5; i++) { const u = (i - 2) * 3.4, h = 12 + 18 * h2(i, key); limb([[u * .5, 3], [u + 3 * (h2(i, key + 1) - .5), -h]], [3.4, .3], i % 2 ? "#e6f0ff" : "#a9c0f0", .3); } }) : null; if (m > LONG[1][0] && m < LONG[1][1]) return q < .70 ? plume(22 + 16 * r(5), lighter(c, .5), r(6) < .5 ? -1 : 1, key) : null;
+      return q < .12 ? heap(s * .8, lighter(c, .3), dark, key) : q < .2 ? thing(7, 14, () => { for (let i = -2; i < 3; i++) limb([[0, 2], [i * 2.6, -7 - 6 * h2(i, key)]], [1.7, .3], "#eaf2ff"); }) : null;
+    }, 22);
+    // the canyons and the tunnels: walls of cloud on both sides, one behind the other
+    for (let j = Math.ceil((p.y0 + 10) / 21); j * 21 < p.y1 - 4; j++) {
+      const y = j * 21, m = metresAt(p, y), k = stormAt(m); if (k !== "gates" && k !== "wall") continue; const [c, dark] = lit(m), tunnel = k === "wall", mid = courseX(6, m), tint = tunnel ? mix(c, dark, .30) : lighter(c, .06);
+      for (const e of [-1, 1]) {
+        const close = (tunnel ? 32 : 45) + 7 * h2(j, e + 9); let run = []; const done = () => { if (run.length > 3) { const q = run.sort((a, b) => a[0] - b[0]); q[0][2] *= .55; q.at(-1)[2] *= .55; const key = j * 7 + e; out.push({ y, up: 62, down: 6, draw: () => curtain(q, tint, dark, key) }); } run = []; };
+        for (let i = 0; ; i++) { const x = mid + e * (close + i * 8); if (x < -8 || x > WIDE + 8) break; const far = Math.min(1, .5 + i * .16), h = far * ((tunnel ? 25 : 19) + 22 * noise(x * .027 + j * 5, e + j) + 4.5 * Math.abs(Math.sin(i * .9 + j))); if (i * 8 + close < 400 && !free(p, clamp(x, 5, WIDE - 5), y, 5, h, 10)) { done(); continue; } run.push([x, y + 3 * h2(i, j), h]); } done();
+      }
+    }
+    // arches over the way, and strings of lamps through the hall
+    let last = 1e9; for (const q of storm.ARCHES ?? []) { if (stormAt(q.s / U) !== "gates") continue; const m = q.s / U, y = p.y1 - m / 15000 * (p.y1 - p.y0), x = courseX(6, m); if (Math.abs(y - last) < 52 || marks[6].some(o => y > o.y - 44 && y - 44 < o.y + 60 && Math.abs(o.x - x) < 66)) continue; last = y; const [c, dark] = lit(m); out.push({ y: y + 9, up: 64, down: 12, draw: () => { const o = Array.from({ length: 9 }, (_, i) => { const t = Math.PI * i / 8; return [x - Math.cos(t) * 44, y + 6 - Math.sin(t) * 44]; }); limb(o, [22, 15, 12, 10, 9, 10, 12, 15, 22], lighter(mix(c, dark, .12), .08), .3); } }); }
+    for (let j = Math.ceil(p.y0 / 22); j * 22 < p.y1; j++) { const y = j * 22, m = metresAt(p, y); if (stormAt(m) !== "hollow" || stormAt(m + 160) !== "hollow") continue; const x = courseX(6, m), l = Array.from({ length: 11 }, (_, i) => [x - 80 + i * 16, y - 40 + 18 * Math.sin(Math.PI * i / 10)]); out.push({ y, up: 50, down: 0, draw: () => { line(l, "#c8b48a", .7, .8); for (const [a, b] of l) { glow(a, b + 2, 8, GOLD, .85); disc(a, b + 2, 1.6, "#fff0c0", 5); } } }); }
+    for (let m = 13700; m < 15000; m += 26) { const y = p.y1 - m / 15000 * (p.y1 - p.y0), x = WIDE * h2(m, 1); out.push({ y, up: 4, down: 4, draw: () => star(x, y, 1 + 1.6 * h2(m, 2), "#ffffff") }); }
     return out;
   },
 };
 
-// ---- 8. The Empty. [from metre, how the sky is, and the colour of what glows in it]
-const SKY = [[0, "#2f4380", "#c8587c"], [300, "#1f6f82", "#2fb8a4"], [820, "#2a55a0", "#5f8af0"], [1500, "#7a2f52", "#e8784a"], [2140, "#a04a78", "#ff9f8c"], [2740, "#2f5a86", "#e89a40"], [3440, "#1c3a72", "#3f7ac8"], [4030, "#5c4aa8", "#b46ae0"], [4660, "#33479c", "#e8b460"], [5450, "#1f6f82", "#2fb8a4"], [6070, "#5a8cc8", "#a8e0ff"], [6790, "#b0683c", "#ffc05c"], [7390, "#2f8a7c", "#7ee8a0"], [7970, "#a04a78", "#ff9f8c"], [8450, "#b0683c", "#ffc05c"], [9210, "#5c4aa8", "#b46ae0"], [9660, "#b0683c", "#ffc05c"], [10570, "#7a2f52", "#e8784a"], [11070, "#4a5088", "#c8b8e8"], [12070, "#2f4380", "#c8587c"], [12900, "#1c3a72", "#2f6ab0"], [13260, "#0a1022", "#141c38"], [14340, "#0c1228", "#1a2450"], [14800, "#1a2450", "#3a4a90"], [15000, "#1a2450", "#3a4a90"]];
-const skyAt = m => { let i = 0; while (i < SKY.length - 2 && SKY[i + 1][0] <= m) i++; const t = smooth(SKY[i + 1][0] - 150, SKY[i + 1][0], m); return [mix(SKY[i][1], SKY[i + 1][1], t), mix(SKY[i][2], SKY[i + 1][2], t)]; };
-const emptyAt = asked(s => empty.kindAt(s), "open"), WET = { shallows: 1, isles: 1, brink: 1, ledge: 1, viaduct: 1, under: 1, meadow: 1, cliffs: 1, trees: 1, harbour: 1, lake: 1, reach: 1, moons: 1, banks: 1 };
-const wet = m => { let v = 0; for (const d of [-90, -30, 30, 90]) v += WET[emptyAt(m + d)] ? .25 : 0; return v; };
+// ---- 8. The Empty: near the river its banks of dust, and behind them the sky, all in the colours the world itself has there
+const emptyAt = asked(s => empty.kindAt(s), "open"), WET = { shallows: 1, isles: 1.4, brink: 1, ledge: 1, viaduct: .9, under: 1, meadow: 1, cliffs: 1, trees: 1, harbour: 1.3, lake: 1, reach: 1, moons: 1, banks: 1 };
+/** Where the river has no bank on one side and runs over the edge: -1 left, 1 right. */
+const EDGE = { brink: 1, ledge: -1 };
+const wet = m => { let v = 0; for (const d of [-90, -30, 30, 90]) v += (WET[emptyAt(m + d)] ?? 0) * .25; return v; };
+/** What the banks are made of there; null if the world no longer says so, and then the sky will do. */
+const paletteAt = m => { try { return empty.palAt(Math.max(1, m * U)); } catch { return null; } };
+const dusts = new Map(), dust = m => { const q = Math.round(clamp(m, 1, 14990) / 30), had = dusts.get(q); if (had) return had; const l = paletteAt(q * 30); const a = air(7, m), hex = (c, other) => (Array.isArray(c) ? "#" + (Array.isArray(c[0]) ? c[0] : c).slice(0, 3).map(byte).join("") : other), o = { sand: hex(l?.sand, a.glow[0]), mid: hex(l?.mid, a.sky[0]), light: hex(l?.light, "#ffffff"), deep: hex(l?.deep, a.sky[2]) }; dusts.set(q, o); return o; };
+const bonsai = (s, c, trunk) => thing(s * .5, s * 1.3, () => { limb([[0, 2], [s * .12, -s * .36], [-s * .04, -s * .74]], [s * .15, s * .07], trunk, .2); for (const [a, b, w, t] of [[-.32, -.80, .36, -.08], [.34, -.72, .34, -.16], [.02, -1.02, .38, .08]]) cut([[(a - w) * s, b * s + 2], [(a - w * .6) * s, (b - .20) * s], [(a + w * .1) * s, (b - .27) * s], [(a + w * .75) * s, (b - .16) * s], [(a + w) * s, b * s + 2], [a * s, (b + .07) * s]], lighter(c, t), { k: .34 }); star(-s * .2, -s * .9, 1.4); star(s * .3, -s * .84, 1.2); });
+const crag = (s, c, rim) => thing(s * .5, s * 1.9, () => { let w = s * .5; for (let i = 0; i < 4; i++) { const y0 = 3 - i * s * .42, n = w * .88; cut([[-w, y0], [-w * .94, y0 - s * .42], [n, y0 - s * .42], [w, y0]], c, { k: .36 }); line([[-w * .94, y0 - s * .42], [n, y0 - s * .42]], rim, 1.2, .9); w = n; } });
 const empties = {
   fog: "#2a2f5e",
-  ground(x, y, m) { const [a, b] = skyAt(m), k = emptyAt(m), n = fbm(x * .013 + 3, y * .015), d = Math.abs(x - courseX(7, m)), bank = WET[k] && k !== "lake" ? smooth(74, 26, d) * .55 : 0; return { c: mix(mix(a, "#080b22", clamp(.62 - n * .8)), b, clamp(n * 1.5 - .74 + bank + (h2(x, y) - .5) * .22)), z: n * 2.4 }; },
+  ground(x, y, m) {
+    const a = air(7, m), k = emptyAt(m), n = fbm(x * .013 + 3, y * .015), off = x - courseX(7, m), d = Math.abs(off), u = dust(m), v = h2(x, y), bare = !WET[k] || k === "lake" || k === "viaduct" || EDGE[k] === Math.sign(off);
+    const sky = mix(mix(a.sky[0], a.sky[2], clamp(.72 - n * .9)), a.glow[0] ?? a.sky[1], clamp(n * 1.5 - .84 + (v - .5) * .24)); if (bare) return { c: sky, z: n * 2.4 };
+    return { c: mix(mix(u.sand, mix(u.mid, u.deep, .25 + .5 * noise(x * .05, y * .05)), smooth(24, 46, d)), sky, smooth(52, 112, d + 30 * (noise(x * .03, y * .03) - .5))), z: n * 2.4 };
+  },
   way(p, y0, y1) {
-    ribbon(p, y0, y1, m => 24 * wet(m) + 2, ["#ffe9b8", "#fff3d6", "#ffd98a"], { alpha: .55 }); ribbon(p, y0, y1, m => 19 * wet(m), ["#141c4e", "#1c2a66", "#0f1a44"], { key: 3 });
+    ribbon(p, y0, y1, m => 24 * wet(m) + 2, ["#ffe9b8", "#fff3d6", "#ffd98a"], { alpha: .55 });
+    // arches under the river where it goes over nothing, on the side that is turned to you; and where it has no bank, it falls
+    for (let j = Math.floor(y0 / 25) - 3; j * 25 < y1 + 5; j++) {
+      const y = j * 25, m = metresAt(p, y); if (y < p.y0 + 4 || y + 25 > p.y1 - 4 || emptyAt(m) !== "viaduct") continue; const n = metresAt(p, y + 25), [x, z] = [courseX(7, m), courseX(7, n)], e = z > x ? -1 : 1, u = dust(m), w = (24 * wet(m) + 3) * Math.min(1.6, Math.hypot(1, (z - x) / 25));
+      const on = (t, d) => [lerp(x, z, t) + e * w, y + 25 * t + d]; pen([on(0, -4), on(1, -4), on(1, 40), on(0, 40)], lighter(u.mid, e < 0 ? .12 : -.10)); pen([on(.16, 40), on(.16, 20), on(.32, 10), on(.5, 6), on(.68, 10), on(.84, 20), on(.84, 40)], "#0c1f3a"); line([on(0, 1), on(1, 1)], u.light, 2.4);
+    }
+    for (let j = Math.floor(y0 / 17) - 1; j * 17 < y1 + 30; j++) {
+      const y = j * 17; if (y < p.y0 + 4 || y > p.y1 - 4) continue; const m = metresAt(p, y), k = emptyAt(m), u = dust(m), x = courseX(7, m), w = 24 * wet(m);
+      if (EDGE[k]) { const e = EDGE[k]; for (let i = 0; i < 4; i++) { const a = x + e * (w - 3 + i * 5.6), l = 20 + 26 * h2(j, i); pen([[a, y - 8 + i * 5], [a + e * 5.4, y - 6 + i * 6], [a + e * 6.4, y + l + i * 5], [a + e * 1.6, y + l + i * 5]], i % 2 ? lighter(u.light, .55) : lighter(u.sand, .22), .9 - i * .15); } }
+    }
+    ribbon(p, y0, y1, m => 19 * wet(m), ["#141c4e", "#1c2a66", "#0f1a44"], { key: 3 });
     for (let j = Math.floor(y0 / 4); j * 4 < y1; j++) { const y = j * 4; if (y < p.y0 || y > p.y1) continue; const m = metresAt(p, y), w = wet(m), dark = m > 13250; if (dark && h2(j, 5) < .8) continue; const x = courseX(7, m) + (h2(j, 1) - .5) * (w > .4 ? 36 : 14); star(x, y, .7 + 1.7 * h2(j, 2) ** 3, h2(j, 3) < .7 ? "#ffffff" : "#ffe3a8"); }
   },
   things(p) {
     const out = scatter(p, 30, 22, 14, (x, y, r, m) => {
-      const [a, b] = skyAt(m), k = emptyAt(m), q = r(3), s = 14 + r(4) * 14, c = mix(a, b, .45);
-      if (k === "cliffs") return q < .62 ? thing(s * .5, s * 1.9, () => { let w = s * .5; for (let i = 0; i < 4; i++) { const y0 = 3 - i * s * .42, n = w * .88; cut([[-w, y0], [-w * .94, y0 - s * .42], [n, y0 - s * .42], [w, y0]], mix("#c8402e", c, .3), { k: .36 }); line([[-w * .94, y0 - s * .42], [n, y0 - s * .42]], "#ffc890", 1.2, .9); w = n; } }) : null;
-      if (k === "trees") return q < .6 ? thing(s * .5, s * 1.4, () => { limb([[0, 2], [s * .08, -s * .4], [0, -s * .8]], [s * .14, s * .08], mix(a, "#2a1030", .6)); disc(-s * .3, -s * .84, s * .34, b, 7, .8); disc(s * .3, -s * .9, s * .32, lighter(b, -.14), 7, .8); disc(0, -s * 1.08, s * .36, lighter(b, .08), 7, .8); star(-s * .2, -s * .9, 1.4); star(s * .3, -s, 1.2); }) : null;
-      if (k === "shallows" || k === "banks" || k === "meadow" || k === "reach") return q < (k === "meadow" ? .42 : .34) ? thing(8, 26, () => { for (let i = -2; i < 3; i++) { const h = ((k === "meadow" ? 10 : 17) + 7 * h2(i, x)) * (1 - Math.abs(i) * .15), t = i * 2.6 + 5 * (h2(i, y) - .5); limb([[i * .9, 2], [i * 1.5 + t * .3, -h * .55], [i * 1.6 + t, -h]], [1.9, .5], lighter(b, i * .07 + .06)); if (h2(i, y + 3) < .4) star(i * 1.6 + t, -h - 1.4, 2); } }) : null;
-      if (k === "moons") return q < .5 ? thing(9, 16, () => { const t = clamp((m - 11060) / 1000), R = 5 + 4 * r(5), o = ring(16, R, 0, -R, -90); glow(0, -R, R * 2.2, "#fff0c4", .4); disc(0, -R, R, mix(a, "#ffffff", .1), 10); pen([...o.slice(8), o[0], ...o.slice(9).reverse().map(([u, v]) => [u * (1 - t * 2), v])], "#fff3d6"); }) : null; if (k === "harbour") return q < .4 ? thing(12, 12, () => { for (let i = 0; i < 4; i++) box(i * 6 - 10, 0, 5, 1.6, "#e9d0b0", 1.6); for (const u of [-10, 8]) line([[u, 2], [u, -6]], "#e9d0b0", 1.5); }) : null;
-      if (k === "rings") return q < .22 ? thing(10, 22, () => { const c = "#dff0ff"; line(ring(14, 9, 0, -10).concat([[0, -19]]), c, 2.2, .85); glow(0, -10, 14, c, .3); }) : null; if (k === "dark" || k === "gap") return null;
-      return q < .3 ? thing(s, s * .8, () => { disc(-s * .4, -s * .2, s * .5, c, 8, .78); disc(s * .4, -s * .16, s * .46, lighter(c, -.1), 8, .78); disc(0, -s * .34, s * .56, lighter(c, .08), 8, .8); }) : null;
+      const a = air(7, m), u = dust(m), k = emptyAt(m), q = r(3), s = 14 + r(4) * 14, c = mix(u.mid, a.glow[0] ?? u.sand, .3), side = Math.sign(x - courseX(7, m)), far = Math.abs(x - courseX(7, m)) > 92, trunk = mix(u.deep, "#1a1030", .4);
+      if (EDGE[k] === side) return q < .16 && far ? heapOf(s, c) : null; if (k === "brink") return q < .5 ? crag(s, mix(u.mid, "#c8402e", .62), "#ffc890") : null; if (k === "ledge" || k === "cliffs") return q < .62 ? crag(s, k === "ledge" ? mix(u.mid, "#c8406a", .4) : u.mid, u.light) : null;
+      if (k === "trees") return q < .6 ? bonsai(s * 1.1, a.glow[0] ?? u.sand, trunk) : null; if (k === "isles") return q < .26 ? bonsai(s * 1.1, r(6) < .4 ? a.glow[1] ?? u.light : u.mid, trunk) : q < .44 ? heapOf(s * .8, u.mid) : null; if (k === "under") return q < .34 ? bonsai(s, r(6) < .4 ? "#2f8a86" : u.mid, trunk) : q < .46 ? heapOf(s * .8, c) : null;
+      if (k === "shallows" || k === "banks" || k === "meadow" || k === "reach") return q < (k === "meadow" ? .42 : .30) ? thing(8, 26, () => { for (let i = -2; i < 3; i++) { const h = ((k === "meadow" ? 10 : 17) + 7 * h2(i, x)) * (1 - Math.abs(i) * .15), t = i * 2.6 + 5 * (h2(i, y) - .5); limb([[i * .9, 2], [i * 1.5 + t * .3, -h * .55], [i * 1.6 + t, -h]], [1.9, .5], lighter(mix(u.sand, u.light, .4), i * .07 + .02)); if (h2(i, y + 3) < .4) star(i * 1.6 + t, -h - 1.4, 2); } }) : q < .40 && k !== "meadow" ? bonsai(s * .8, k === "reach" ? "#5a3f98" : u.mid, trunk) : q < .5 && far ? heapOf(s, c) : null;
+      if (k === "moons") return q < .5 ? thing(9, 16, () => { const t = clamp((m - 11060) / 1000), R = 5 + 4 * r(5), o = ring(16, R, 0, -R, -90); glow(0, -R, R * 2.2, "#fff0c4", .4); disc(0, -R, R, mix(a.sky[0], "#ffffff", .1), 10); pen([...o.slice(8), o[0], ...o.slice(9).reverse().map(([b, v]) => [b * (1 - t * 2), v])], "#fff3d6"); }) : null; if (k === "harbour") return q < .4 ? thing(12, 12, () => { for (let i = 0; i < 4; i++) box(i * 6 - 10, 0, 5, 1.6, "#e9d0b0", 1.6); for (const b of [-10, 8]) line([[b, 2], [b, -6]], "#e9d0b0", 1.5); }) : null;
+      if (k === "rings") return q < .22 ? thing(10, 22, () => { line(ring(14, 9, 0, -10).concat([[0, -19]]), "#dff0ff", 2.2, .85); glow(0, -10, 14, "#dff0ff", .3); }) : null; if (k === "dark" || k === "gap") return null; return q < .28 ? heapOf(s, c) : null;
     }, 32);
-    const span = p.y1 - p.y0, n = Math.round(span * .42); for (let i = 0; i < n; i++) { const y = p.y0 + span * h2(i, 21), x = WIDE * h2(i, 22), m = metresAt(p, y), s = .7 + h2(i, 23) ** 5 * 3.6; if (m > 13250 && h2(i, 24) < (m > 14350 ? .5 : .96)) continue; out.push({ y, up: 14, down: 14, draw: () => star(x, y, s, i % 5 ? "#ffffff" : "#ffe3a8", s > 2.6 ? .4 : 0) }); }
+    const Y = m => p.y1 - m / 15000 * (p.y1 - p.y0), span = p.y1 - p.y0, n = Math.round(span * .42); for (let i = 0; i < n; i++) { const y = p.y0 + span * h2(i, 21), x = WIDE * h2(i, 22), m = metresAt(p, y), s = .7 + h2(i, 23) ** 5 * 3.6; if (m > 13250 && h2(i, 24) < (m > 14350 ? .5 : .96)) continue; out.push({ y, up: 14, down: 14, draw: () => star(x, y, s, i % 5 ? "#ffffff" : "#ffe3a8", s > 2.6 ? .4 : 0) }); }
+    for (let m = 60; m < 13000; m += 125) {
+      const k = emptyAt(m), y = Y(m), x = courseX(7, m), u = dust(m), j = Math.round(m / 125);
+      // islands in the river, each with a tree; and lamps along the arches
+      if (k === "isles" && emptyAt(m + 125) === "isles") { const e = j % 2 ? 1 : -1, tree = bonsai(17, j % 3 ? air(7, m).glow[1] ?? u.light : u.sand, mix(u.deep, "#1a1030", .4)); out.push({ y, up: 26, down: 10, draw: () => at(x + e * 13, y, 1, () => { cut(ring(9, 11, 0, 0, 0, .56), u.sand, { k: .2 }); cut(ring(8, 7, -1, -1, 0, .5), u.mid, { k: .2 }); if (j % 2) tree.draw(); }) }); }
+      if (k === "viaduct") for (const e of [-1, 1]) out.push({ y, up: 22, down: 4, draw: () => { const a = x + e * 25; line([[a, y], [a, y - 11]], u.light, 1.6); star(a, y - 14, 3.4, "#ffffff", .5); } });
+    }
+    // a second river, over your head
+    for (let m = 1; m < 13000; m += 40) if (emptyAt(m) === "under" && emptyAt(m - 40) !== "under") { const y = Y(m + 300), u = dust(m + 300); out.push({ y: y + 40, up: 130, down: 30, draw: () => { let last = null; for (let i = 0; i <= 22; i++) { const x = i * WIDE / 22, v = y + 34 - i * 4.4 + 9 * Math.sin(i * .5), q = [[x, v - 15 - 3 * h2(i, 1)], [x + 4, v], [x, v + 14 + 3 * h2(i, 2)]]; if (last) for (const b of [0, 1]) { pen([last[b], last[b + 1], q[b + 1]], mix(u.light, "#8fb8f0", h2(i, b)), .82); pen([last[b], q[b + 1], q[b]], mix("#ffffff", u.mid, .25 + .5 * h2(i, b + 4)), .82); } if (i % 3 === 1) line([[x, v + 18], [x, v + 28 + 12 * h2(i, 3)]], "#ffffff", 1, .5); last = q; } for (let i = 0; i < 26; i++) star(WIDE * h2(i, 7), y + 34 - WIDE * h2(i, 7) / WIDE * 97 + 22 * (h2(i, 8) - .5), 1.5, "#ffffff"); } }); }
     return out;
   },
 };
+/** Coloured dust, heaped up big enough to have weather. */
+function heapOf(s, c) { return thing(s, s * .8, () => { disc(-s * .4, -s * .2, s * .5, c, 8, .78); disc(s * .4, -s * .16, s * .46, lighter(c, -.1), 8, .78); disc(0, -s * .34, s * .56, lighter(c, .08), 8, .8); }); }
 export const LANDS = [river, stairs, woods, cities, deeps, whites, storms, empties];

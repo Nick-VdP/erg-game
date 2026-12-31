@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } f
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
 import { Flock } from "../flock.js";
-import river, { CABLE, WEIR, barges, chimneys, lamps, lightAt, locks, look, mills, moths, pastures, rings } from "../worlds/river.js";
+import river, { CABLE, WEIR, barges, chimneys, lamps, lightAt, locks, look, mills, pastures, rings } from "../worlds/river.js";
 import * as M from "../models.js";
 import * as L from "../worlds/river-models.js";
 import { bow, swift } from "../worlds/stair-models.js";

@@ -89,7 +89,7 @@ Timbres are pure functions, worked out in a worker: instruments in `sound/make.j
 The map (`screens/map.js`) is an open book of two pages, painted in strips by the files in `src/game/map/`. It asks every world for its order of stretches (`kindAt`, `look`, `pools` or `STRETCHES`), its landmark names and its name, so those are always right. Four things have to be kept in step by hand when a world changes:
 
 - `map/moments.js`: the big moments, each a picture with a name and a line of at most 16 words, at the rowed metre where it happens. `from` is where a row to see it again begins: before the call that belongs to it.
-- `map/lands.js`: the colours of the ground along the way, and what stands there for every kind of stretch.
+- `map/lands.js`: the ground along the way, and what stands there for every kind of stretch. A new kind needs a line there. The air of the wood, the deep, the storm and the empty comes from the world's own `light`, the rest is written down.
 - `map/marks.js`: what a landmark looks like, about 34 units high.
 - `map/ways.js`: the passage to the next world.
 

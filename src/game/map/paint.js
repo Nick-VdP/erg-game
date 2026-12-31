@@ -50,6 +50,7 @@ export function paint(canvas, page, n, scale, top, { h, rowed, stars, over }) {
     if (p.m1 !== undefined) LANDS[p.k].way(p, y0 - 20, y1 + 20); else artOf(p).water(p, y0 - 20, y1 + 20);
   }
   if (y1 > SEABED) { g.save(); g.beginPath(); g.rect(-FOLD, SEABED, WIDE + 3 * FOLD, TALL); g.clip(); if (page) g.translate(-(WIDE + FOLD), 0); field(SEABED, TALL, SPREAD, (x, y) => FLOOR.ground(x, y, SEABED), STEP, 5); const all = !h || h.k > 4 || h.metres > 7500; if (all) at(0, SEABED, 1, () => FLOOR.draw()); g.restore(); }
+  if (y1 > SEABED - 20 && y0 < SEABED + 20 && hidden(SEABED) < 1) at(page ? -(WIDE + FOLD) : 0, SEABED, 1, () => FLOOR.rim());
   dots(page, y0, y1, rowed);
   // everything that stands, from the back to the front: what is strewn about, the landmarks and the big pictures together
   const list = [];

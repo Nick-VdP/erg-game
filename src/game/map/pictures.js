@@ -4,12 +4,15 @@ import { at, box, cut, disc, falls, glow, lighter, limb, line, mix, pen, ring, s
 
 // ---- who comes back in many of them
 export const NIGHT = "#0d2233", GOLD = "#ffd27a";
-/** Your boat, from the side. s: half its length. */
-export function you(x, y, s, { oars = true, turn = 0 } = {}) {
+/** Your boat, from the side: long and slender, white with a red stripe, its wooden edge rising to both ends. s: half its length. wings: up in the air the oars have feathers. */
+export function you(x, y, s, { oars = true, wings = false, turn = 0 } = {}) {
   at(x, y, s / 50, () => {
-    if (oars) for (const e of [-1, 1]) { limb([[e * 8, -20], [e * 58, -4]], 3, "#e9d9bd"); pen([[e * 52, -9], [e * 70, -3], [e * 68, 4], [e * 53, -1]], "#f0503a"); }
-    limb([[-3, -14], [2, -40]], [13, 15], "#f0503a"); disc(4, -50, 9, "#e2a883", 7); pen([[-6, -52], [4, -62], [14, -53]], "#fff8ef"); limb([[2, -34], [16, -20]], 6, "#e2a883");
-    pen([[-50, -16], [0, -5], [50, -16], [24, 6], [-24, 6]], "#cf6f36"); pen([[-50, -16], [0, -5], [0, 6], [-24, 6]], "#e58a4a"); pen([[-50, -16], [0, -22], [50, -16], [0, -5]], "#e9d9bd");
+    if (wings) for (const e of [-1, 1]) { for (let i = 0; i < 9; i++) { const a = 18 + i * 7.4, b = -17.5 + i * 1.3, l = 15 + i * 2; pen([[e * a, b], [e * (a + 8), b + .8], [e * (a + 12), b + l], [e * (a + 7), b + l + 1]], i % 2 ? "#ffffff" : "#d4dbea"); } limb([[e * 8, -19], [e * 44, -14.5], [e * 86, -5]], [3, 1.6], "#e7a657"); }
+    else if (oars) for (const e of [-1, 1]) { limb([[e * 8, -20], [e * 58, -4]], 2.8, "#e7a657"); pen([[e * 52, -9.5], [e * 60, -7], [e * 58, 2], [e * 52, -.5]], "#f0503a"); pen([[e * 60, -7], [e * 70, -3], [e * 68, 5], [e * 58, 2]], "#fff8ef"); }
+    pen([[-12, -11], [7, -11], [5, -21], [-9, -21]], "#26406b"); limb([[-3, -18], [2, -40]], [14, 16], "#f0503a"); pen([[-8, -31], [8, -33.5], [8.6, -29], [-7.4, -26.5]], "#fff8ef"); limb([[2, -34], [16, -20]], 5.6, "#e2a077"); disc(4, -50, 9, "#e2a077", 7); pen([[-6, -51], [-4, -57], [0, -52], [-3, -44]], "#4a2b22"); pen([[-6, -52], [-3, -60], [5, -62.5], [12, -58], [13, -53]], "#fff8ef"); pen([[3, -53.4], [13, -54], [20, -50.6], [5, -50.6]], "#f0503a");
+    // the hull: white below, a stripe, the wood of the deck, and a dark place to sit in
+    pen([[-50, -15.6], [-30, -8.4], [0, -5.6], [-4, 5.4], [-25, 4.6], [-42, -4]], "#fff4e2"); pen([[50, -15.6], [30, -8.4], [0, -5.6], [-4, 5.4], [25, 4.6], [42, -4]], "#e6d8c4"); pen([[-42, -4], [-4, .6], [42, -4], [25, 4.6], [-4, 5.4], [-25, 4.6]], "#cdbfae");
+    pen([[-52.5, -21], [-31, -13.6], [0, -10.8], [0, -5.6], [-30, -8.4], [-50, -15.6]], "#f0503a"); pen([[52.5, -21], [31, -13.6], [0, -10.8], [0, -5.6], [30, -8.4], [50, -15.6]], "#cf3f30"); pen([[-52.5, -21], [0, -15.6], [52.5, -21], [31, -13.6], [0, -10.8], [-31, -13.6]], "#d98f4c"); pen([[-17, -15.6], [16, -15.6], [11, -11.6], [-12, -11.6]], "#8a4e2c");
   }, false, turn);
 }
 /** She, by herself. full: how much of her is lit. */

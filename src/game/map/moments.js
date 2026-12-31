@@ -48,7 +48,8 @@ export const MOMENTS = [
     m(8760, 1, Q.reef, "The reef awake", "It was never grey down here. Only dark.", { from: 8500 }),
     m(9640, -1, Q.lit, "The lamplit ships", "They remembered. All of them.", { from: 9180, dy: -10 }),
     m(11600, 1, Q.calf, "The song", "They only sing when she is in the water.", { from: 11400 }),
-    m(13650, -1, Q.horns, "Under the ice", "Tusks, spots, and good manners."),
+    m(13470, 1, Q.horns, "Under the ice", "Tusks, spots, and good manners."),
+    m(14186, -1, Q.sleeper, "The sleeper in the ice", "Waiting for summer. He took one look, and went on waiting.", { from: 14020 }),
   ], [
     m(350, 1, Q.stopped, "The birds that stopped", "She came by, and they remembered what they were doing.", { from: 150, dy: -20 }),
     m(1640, -1, Q.bolt, "The bolt", "It had been on its way down for years.", { from: 1430, dy: -13 }),
@@ -67,7 +68,8 @@ export const MOMENTS = [
     m(9060, -1, Q.adrift, "The lighthouse adrift", "It slipped its rope. It happens.", { from: 8850 }),
     m(10380, 1, Q.given, "What the moths brought", "All that way behind her light, to give it back.", { from: 10150, dy: -34 }),
     m(11840, -1, Q.paper, "The small light, again", "It got here first.", { from: 11550 }),
-    m(14010, 1, Q.highest, "The highest house", "Nobody home. The lamp is on.", { from: 13800 }),
+    m(12905, 1, Q.anchor, "The anchor", "So that is why the storm never moved.", { from: 12740 }),
+    m(14010, -1, Q.highest, "The highest house", "Nobody home. The lamp is on.", { from: 13800 }),
   ], [
     m(2960, 1, Q.comets, "The comet harbour", "Tied up for the season. The knots were not much good.", { from: 2750 }),
     m(3710, -1, Q.look, "Everywhere you have been", "It is not that big. It took a while, though.", { from: 3500 }),

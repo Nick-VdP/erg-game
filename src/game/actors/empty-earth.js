@@ -1,6 +1,6 @@
 // The earth from above: a round plate of land with the whole journey on it, small enough to hold. It lies dark below the sky
 // from the first metre on, and at the end the tide runs over it, back to where you began.
-import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from "../../../lib/three.module.min.js";
+import { Group, Matrix4, Mesh, Quaternion, Vector3 } from "../../../lib/three.module.min.js";
 import { R, add, clamp, h2, hex, lerp, mix3, noise, pick, rr, seed, smooth } from "../maths.js";
 import * as M from "../models.js";
 const { PAL } = M;

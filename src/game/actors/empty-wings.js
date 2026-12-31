@@ -1,7 +1,7 @@
 // The feathers the oars grew in the storm. They stay on through the sky, and come off one by one on the way home: every
 // stroke leaves one lying on the water.
 import { Matrix4, Vector3 } from "../../../lib/three.module.min.js";
-import { clamp, seed } from "../maths.js";
+import { seed } from "../maths.js";
 import { feather } from "../worlds/storm-models.js";
 
 const N = 9;                         // on each oar
