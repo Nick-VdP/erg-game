@@ -58,13 +58,13 @@ export function frost(B, at, h) {
 const FAR = [0, 0, .45];
 /** Towers of cloud all round the horizon, about 700 units away. */
 export function banks(B) {
-  for (let i = 0; i < 26; i++) { const a = -2.2 + 4.4 * (i + rr(-.3, .3)) / 26, d = rr(620, 860), k = random() < .25, R = rr(34, 74) * (k ? .7 : 1), h = R * (k ? rr(2, 3.4) : rr(.9, 2.2)); mass(B, [Math.sin(a) * d, -26, -Math.cos(a) * d], h, R, { body: k ? "anvil" : pick(["heap", "tower", "heap"]), cell: R * .24, m: FAR, seen: n => -Math.sin(a) * n[0] + Math.cos(a) * n[2] > -.2 }); }
+  for (let i = 0; i < 26; i++) { const a = -2.2 + 4.4 * (i + rr(-.3, .3)) / 26, d = rr(620, 860), k = random() < .25, R = rr(34, 74) * (k ? .7 : 1), h = R * (k ? rr(2, 3.4) : rr(.9, 2.2)); mass(B, [Math.sin(a) * d, -26, -Math.cos(a) * d], h, R, { body: k ? "anvil" : pick(["heap", "tower", "heap"]), cell: R * .17, m: FAR, seen: n => -Math.sin(a) * n[0] + Math.cos(a) * n[2] > -.2 }); }
 }
 /** The storm itself, as you see it for kilometres before you are in it. Its foot is at the origin, it is 250 units high. */
 export function giant(B) {
   const dark = () => mix3([.50, .47, .62], [.62, .58, .70], random()), seen = n => n[2] > -.25;
-  mass(B, [0, -20, 0], 236, 92, { body: "anvil", cell: 11, big: 46, puff: 17, col: dark, m: FAR, seen });
-  for (const [x, h, r] of [[-150, 88, 58], [140, 104, 62], [-235, 54, 50], [240, 62, 52]]) mass(B, [x, -20, rr(-10, 40)], h, r, { body: "heap", cell: 9, big: 30, col: dark, m: FAR, seen });
+  mass(B, [0, -20, 0], 236, 92, { body: "anvil", cell: 9, big: 56, puff: 24, col: dark, m: FAR, seen });
+  for (const [x, h, r] of [[-150, 88, 58], [140, 104, 62], [-235, 54, 50], [240, 62, 52]]) mass(B, [x, -20, rr(-10, 40)], h, r, { body: "heap", cell: 8, big: 40, puff: 17, col: dark, m: FAR, seen });
 }
 /** One flash of lightning: a crooked line down from the origin, 1 unit long, with branches. */
 export function bolt(B) {

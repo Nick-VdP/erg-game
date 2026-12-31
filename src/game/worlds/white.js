@@ -200,7 +200,7 @@ const white = defineWorld({
   beats: [
     // what is said about a boat, or before a rest, comes ahead of the call and never asks anybody to stop
     { at: 294, say: "Everything here stays as it was left." }, { at: 344, say: "Until she comes by." }, { at: 974, say: "A good boat. Somebody got out and never came back." }, { at: 2210, say: "They went home for supper. It is still on the table." },
-    { at: 2974, say: "See the rope? Cut, not broken. The rest of it went on." }, { at: 3908, say: "There is somebody under you." }, { at: 4974, say: "A ferry. The same water, back and forth, every day. Imagine." },
+    { at: 2980, say: "See the rope? Cut, not broken. The rest of it went on." }, { at: 3908, say: "There is somebody under you." }, { at: 4974, say: "A ferry. The same water, back and forth, every day. Imagine." },
     { at: 6976, say: "That one is made of grass. It towed her too." }, { at: 8458, say: "Rowers sit facing backwards. It has its uses." }, { at: 8976, say: "I never found out what that is. It has a rope." },
     { at: 9140, say: "I will be quiet for a while." }, { at: HERE / U - 20, do: "truth" },
     { at: 10190, say: "I should have asked you. You would have said no." }, { at: 10330, say: "You can be angry. I would be." }, { at: 10560, say: "I looked for someone strong. Then I looked for someone who keeps coming back." },

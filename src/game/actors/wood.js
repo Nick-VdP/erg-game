@@ -165,7 +165,7 @@ export default function (stage) {
       const z = stage.z(p.s); t.body.position.set(p.x, 0, z); t.f.position.set(p.x, 0, z);
       // early enough to see it fill, high as it is
       let want = d < (p.i === 15 ? 12 : p.i === 1 ? 46 : 108) ? 1 : 0; if (p.i === 1) want = Math.max(want, t.given || 0); if (p.i === 15) want = Math.max(want, city);
-      if (want > t.on) { if (t.on === 0) { stage.event("lit", p.i); carry(p.i === 1 ? 0 : 12, p.x - p.side * 3, 19, p.s, 7); } t.on = Math.min(want, t.on + dt * .24); petals(t, t.on); }
+      if (want > t.on) { if (t.on === 0) { stage.event("lit", p.i); stage.sound?.play?.("bloom", 1, p.i); carry(p.i === 1 ? 0 : 12, p.x - p.side * 3, 19, p.s, 7); } t.on = Math.min(want, t.on + dt * .24); petals(t, t.on); }
       if (t.on < 1) halos.add(p.x - p.side * 2, 27, z, 2.6 + .4 * Math.sin(stage.time * 1.4), [.75, .9, 1], .42 * (1 - t.on));      // one bud at the top that never went out: something to steer by
       if (t.on > 0) { halos.add(p.x - p.side * 4, 21, z, 21, t.c, .16 * t.on); if (Math.random() < dt * 5 * t.on && d < 90) stage.drop(p.x - p.side * 4 + (Math.random() - .5) * 18, 12 + Math.random() * 10, z + (Math.random() - .5) * 14, (Math.random() - .5), -.3, (Math.random() - .5), .07, t.c, 6, 2.5, .22); }
       if (p.i === 1) first1 = t;
@@ -178,8 +178,8 @@ export default function (stage) {
     ahead: 300, make: () => { seed(12); const m = stage.mesh(W.bell); m.userData.a = 0; return m; },
     tick(m, p, d, dt) { const c = churchAt(p.s); m.userData.a *= Math.exp(-dt * .5); m.position.set(c.x, 2.0, stage.z(p.s)); m.rotation.z = Math.sin(stage.time * 3.1) * m.userData.a; belfry = d > -30 ? { m, c } : belfry; if (m.userData.a > .06) halos.add(c.x, .9, stage.z(p.s), 5, GOLD, m.userData.a * .8); },
   });
-  let belfry = null;
-  function toll() { if (!belfry) return; const { m, c } = belfry; m.userData.a = .55; for (let i = 0; i < 3; i++) rings.add(c.x, c.s, 78 - i * 12, 4.2, GOLD, .9 - i * .25, i * .32); stage.event("rang"); }
+  let belfry = null, tolls = 0;
+  function toll() { if (!belfry) return; const { m, c } = belfry; m.userData.a = .55; for (let i = 0; i < 3; i++) rings.add(c.x, c.s, 78 - i * 12, 4.2, GOLD, .9 - i * .25, i * .32); stage.event("rang"); stage.sound?.play?.("underbell", 1, tolls++); }
 
   // ---- the big one. For a long time only a shape between the trees, and then not frightening at all.
   let big = null; const mind = { x: 0, s: -1e6, yaw: 0, down: 0, nod: 0, lit: 0, step: 0, scene: null };
@@ -207,7 +207,7 @@ export default function (stage) {
     if (scene !== mind.scene) { mind.scene = scene; if (scene) { if (!big) build(); [mind.x, mind.s] = scene.start; const n = scene.now(s); mind.yaw = n[2]; mind.lit = n[4]; mind.down = n[3]; } else if (big) unbuild(); }
     if (!scene) return;
     const [x, at, yaw, down, lit, pace, lift = 0] = scene.now(s), dx = x - mind.x, ds = at - mind.s, l = Math.hypot(dx, ds), go = Math.min(l, pace * dt), t = stage.time;
-    if (l > .01) { mind.x += dx / l * go; mind.s += ds / l * go; } mind.step += go * .42; const moving = clamp(go / dt / 5);
+    if (l > .01) { mind.x += dx / l * go; mind.s += ds / l * go; } mind.step += go * .42; const moving = clamp(go / dt / 5), foot = Math.floor(mind.step / 1.5708); if (foot !== mind.foot) { mind.foot = foot; if (moving > .3) stage.sound?.play?.("stag", clamp(1.15 - Math.hypot(mind.x - stage.pos.x, mind.s - s) / 110, .25), foot); }
     const face = l > 1.5 && moving > .3 ? Math.atan2(dx, -ds) : yaw; mind.yaw += near(face - mind.yaw) * Math.min(1, dt * 1.4); mind.down += (down - mind.down) * Math.min(1, dt * .9); mind.lit += (lit - mind.lit) * Math.min(1, dt * .7); mind.nod += (lift - mind.nod) * Math.min(1, dt);
     const { g, neck, head, legs, eyes: e, lights } = big, z = stage.z(mind.s), sunk = mind.nod > .9 ? smooth(.5, 1.25, mind.down) * 3.6 : 0; g.position.set(mind.x, -1.6 - sunk + Math.sin(mind.step * 2) * .16 * moving + Math.sin(t * .7) * .06, z); g.rotation.y = mind.yaw;
     neck.rotation.x = mind.down * 1.7 + Math.sin(t * .5) * .03 + Math.sin(mind.step) * .05 * moving; neck.rotation.y = clamp(near(Math.atan2(stage.pos.x - mind.x, stage.pos.z - z) - mind.yaw), -.7, .7) * (1 - clamp(mind.down)) * .8;
@@ -219,7 +219,7 @@ export default function (stage) {
   // the fallen giant, which it lifts out of your way
   stage.along((s0, s1) => (LIFT >= s0 && LIFT < s1 ? [{ s: LIFT }] : []), {
     ahead: 400, make: () => { seed(45); return stage.mesh(W.fallen); },
-    tick(m, p, d, dt) { const want = Math.max(smooth(.38, 1, Math.max(done("lift"), lifted)), smooth(62, 24, d)) * (d < -22 ? .45 : 1); raise += (want - raise) * Math.min(1, dt * .9); m.position.set(c0(LIFT) - 15, .2, stage.z(LIFT)); m.rotation.z = lerp(.045, .47, raise); if (raise > .05 && raise < .9 && Math.random() < dt * 50) { const x = c0(LIFT) - 13 + Math.random() * 34; stage.drop(x, 1.5 + (x - c0(LIFT) + 15) * Math.sin(m.rotation.z), stage.z(LIFT), 0, -1, 0, .05 + Math.random() * .07, [.8, .95, 1], 1.4, .6, 9); } },
+    tick(m, p, d, dt) { const want = Math.max(smooth(.38, 1, Math.max(done("lift"), lifted)), smooth(62, 24, d)) * (d < -22 ? .45 : 1); if (want > .4 && raise < .04 && d > 0) stage.sound?.play?.("creak", 1); raise += (want - raise) * Math.min(1, dt * .9); m.position.set(c0(LIFT) - 15, .2, stage.z(LIFT)); m.rotation.z = lerp(.045, .47, raise); if (raise > .05 && raise < .9 && Math.random() < dt * 50) { const x = c0(LIFT) - 13 + Math.random() * 34; stage.drop(x, 1.5 + (x - c0(LIFT) + 15) * Math.sin(m.rotation.z), stage.z(LIFT), 0, -1, 0, .05 + Math.random() * .07, [.8, .95, 1], 1.4, .6, 9); } },
   });
 
   // ---- creepers across the channel, drawn aside by strong pulls
@@ -234,7 +234,7 @@ export default function (stage) {
   stage.along((s0, s1) => (HOLLOW >= s0 && HOLLOW < s1 ? [{ s: HOLLOW }] : []), {
     ahead: 330, behind: 130, make: () => Array.from({ length: 8 }, (_, b) => { seed(60 + b); return stage.mesh(B => W.veins(B, wood.centre, HOLLOW, HOLLOW_HALF, b), { shadow: false }); }), drop: t => t.forEach(m => stage.remove(m)),
     tick(t, p, d, dt) {      // everyone gets to see it; an even rhythm sees it sooner
-      const want = Math.max(done("hollow") * 8, 8.2 * smooth(48, -14, d)); if (want > tree) { const was = Math.floor(tree); tree = Math.min(want, tree + dt * 2.6); if (Math.floor(tree) > was) flash = 1; }
+      const want = Math.max(done("hollow") * 8, 8.2 * smooth(48, -14, d)); if (want > tree) { const was = Math.floor(tree); tree = Math.min(want, tree + dt * 2.6); if (Math.floor(tree) > was) { flash = 1; stage.sound?.play?.(was < 7 ? "bloom" : "warmth", .9, was); } }
       t.forEach((m, b) => { m.visible = tree > b; m.position.z = stage.z(HOLLOW); }); const x = c0(HOLLOW), z = stage.z(HOLLOW);
       for (let b = 0; b < 8; b++) if (tree > b) halos.add(x, 3 + b * 5, z, 17, GOLD, .10 * Math.min(1, tree - b));
     },
@@ -294,6 +294,7 @@ export default function (stage) {
       if (name === "graded") { if (!asked || !["even", "soft", "hold", "strong"].includes(asked.type)) send(d.clean ? .7 + Math.min(d.streak, 12) * .05 : .28); else if (ring > 40) send(.35); if (asked?.kind === "lanterns" || woken || asked?.kind === "flies") flash = 1; }
       if (name === "challengeStep") {
         flash = 1; send(.9 + .5 * d.got / d.n); const p = stage.pos;
+        stage.sound?.play?.(...({ wake: ["bloom", .7, d.got], moths: ["moths", .8], roots: ["bloom", .6, d.got], nave: ["bloom", .6, d.got], bloom: ["bloom", .8, d.got], lotus: ["bloom", .8, d.got], caps: ["spores", .8, d.got], spores: ["spores", 1, d.got], lift: ["creak", .9], vines: ["rustle", 1], drink: ["fish", .7], dark: ["drip", 1, d.got], walk: ["drip", .8, d.got], flies: ["bloom", .4, d.got], lanterns: ["lantern", 1, d.got], bell: ["drip", 0] }[d.kind] ?? ["drip", .5]));
         if (d.kind === "wake") { wakes = d.got / d.n; stage.burst(stage.moon.pos, GOLD, 10 + d.got * 4, 1.4); }
         else if (d.kind === "moths" && first1) { first1.given = d.got / d.n; const m = markAt(1); carry(10, m.x - m.side * 3, 18, m.s, 6); }
         else if (d.kind === "bell") toll();
@@ -308,6 +309,7 @@ export default function (stage) {
       if (name === "challengeDone" || name === "challengeOver") {
         const won = name === "challengeDone";
         if (won) { send(1.6); flash = 1; }
+        if (won) stage.sound?.play?.(...({ drink: ["snort", 1], flies: ["shimmer", .9], lanterns: ["farcheer", 1], wake: ["warmth", 1], lift: ["warmth", .8], bloom: ["shimmer", .8], lotus: ["shimmer", .9], nave: ["warmth", .9], roots: ["warmth", .7], moths: ["moths", 1], dark: ["warmth", .8], bell: ["warmth", .7] }[d.kind] ?? ["drip", .5]));
         if (d.kind === "wake") wakes = 1; else if (d.kind === "moths") { if (first1) first1.given = 1; if (won) carry(14, markAt(1).x, 20, markAt(1).s, 8); } else if (d.kind === "lift") lifted = won ? 1 : d.got / d.n; else if (d.kind === "vines") parted = won ? 1 : d.got / d.n; else if (d.kind === "drink") drank = 1; else if (d.kind === "walk") walked = won ? 1 : d.got / d.n; else if (d.kind === "lanterns") woken = won ? 1 : d.got / d.n;
         else if (d.kind === "flies" && won) shape = { t: 0 }; else if (d.kind === "bell" && won) toll(); else if ((d.kind === "bloom" || d.kind === "lotus") && won) dust(80, [C.rose, C.cream, C.violet], 15);
       }

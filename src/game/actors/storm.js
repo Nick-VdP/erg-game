@@ -305,17 +305,17 @@ export default function (stage) {
   /** Shreds of cloud that fly apart around the boat. */
   const burst = (n, force = 1) => { for (let i = 0; i < n; i++) { const w = Math.random() * 6.283, r = 3 + Math.random() * 7; stage.drop(stage.pos.x + Math.cos(w) * r, stage.pos.y + 2 + Math.sin(w) * r * .7, stage.pos.z - 10 - Math.random() * 26, Math.cos(w) * 9 * force, Math.sin(w) * 7 * force, 3, .10 + Math.random() * .22, [.8, .78, .92], 1.3, .15, 0); } };
   const answers = {      // what every step of a challenge does
-    birds: (q, n) => { plumes = Math.max(plumes, n / q.n); sound("birds", .8, n); for (const s of [-1, 1]) stage.burst(stage.boat.blade(s, a), [1, .97, .9], 5, 1.4); },
-    farewell: (q, n) => sound("birds", .7, n), lift: (q, n) => sound("lift", .5 + .1 * n, n), arches: (q, n) => sound("bell", .5, n), mills: (q, n) => { wind = Math.min(1.4, wind + .35); lamps = n / q.n; sound("sails", .7, n); },
+    birds: (q, n) => { plumes = Math.max(plumes, n / q.n); sound("cranes", .8, n); for (const s of [-1, 1]) stage.burst(stage.boat.blade(s, a), [1, .97, .9], 5, 1.4); },
+    farewell: (q, n) => sound("cranes", .7, n), lift: (q, n) => sound("lift", .5 + .1 * n, n), arches: (q, n) => sound("handbell", .9, n), mills: (q, n) => { wind = Math.min(1.4, wind + .35); lamps = n / q.n; sound("sails", .7, n); },
     gliders: (q, n) => { greet = 1; greetWho = n % 6; sound("whale", .6, n); }, bow: (q, n) => { closing = n / q.n; sound("shimmer", .7, n); }, piano: (q, n) => { note = 1; sound("piano", .9, n); }, toys: (q, n) => { puffed = 1; sound("toys", .7, n); },
-    door: () => { shake = 1; burst(26, 1.2); strike(46 + Math.random() * 30, (Math.random() - .5) * 26, 6, 1, { reach: 32, line: 0 }); }, last: (q, n) => sound("lift", .6 + .1 * n, n), lighthouse: (q, n) => sound("bell", .6, n), moths: (q, n) => deliver(n - 1), sprites: () => rise(1.15),
+    door: () => { shake = 1; burst(26, 1.2); strike(46 + Math.random() * 30, (Math.random() - .5) * 26, 6, 1, { reach: 32, line: 0 }); }, last: (q, n) => sound("lift", .6 + .1 * n, n), lighthouse: (q, n) => sound("handbell", 1, n), moths: (q, n) => deliver(n - 1), sprites: () => rise(1.15),
     stars: (q, n) => { steps = n; sound("thunder", [.34, .16, .06][n - 1]); sound("lift", .9, n * 3); },
   };
   return {
     tick(dt, o) {
       Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 1, 9, .36, 0); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
       larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
-      stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
+      stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); stage.sound?.near?.("rain", .8 * here.rain); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
     },
     event(name, q) {
       if (name === "graded") hope = q.slow ? Math.min(.75, hope + .3) : q.patient ? hope : -.7;
@@ -324,6 +324,6 @@ export default function (stage) {
       else if (name === "challengeOver") { if (q.kind === "bow") closing = Math.max(closing, .5); if (q.kind === "birds") plumes = 1; }
       else if (name === "beat" && q.do === "strike") { const side = h2(q.at, 1) < .5 ? -1 : 1, s = stage.s + 105; strike(105, side * (storm.halfWidth(s) + 3), 14, 1.25, { reach: 46, line: 62 }); shake = Math.max(shake, .5); }
     },
-    dispose() { lines.forEach(r => r.dispose()); mine.forEach(m => stage.remove(m)); stage.moon.grow = 1; U.uBolt.value.forEach(q => q.set(0, 0, 0, 0)); stage.sound?.near?.("wind", 0); stage.sound?.hum?.(0); },
+    dispose() { lines.forEach(r => r.dispose()); mine.forEach(m => stage.remove(m)); stage.moon.grow = 1; U.uBolt.value.forEach(q => q.set(0, 0, 0, 0)); stage.sound?.near?.("wind", 0); stage.sound?.near?.("rain", 0); stage.sound?.hum?.(0); },
   };
 }

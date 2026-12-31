@@ -118,7 +118,7 @@ export default function (stage) {
       const small = poolAt(e.s - 1).small, power = asked?.fall === e.i ? asked.got / asked.n : small ? carry * .85 : 0;
       leap = { f: e, power: Math.max(power, stage.pulling ? .16 : 0), high: 1 };
       if (asked && stage.play?.challenge === asked) asked.left = 0;       // too late now: the edge is here
-      if (leap.power > .5) { swingSide = poolAt(e.s + 1).open || (e.i % 2 ? 1 : -1); belled = e.bell ? 1 : 0; moon.pull(); }
+      if (leap.power > .5) { swingSide = poolAt(e.s + 1).open || (e.i % 2 ? 1 : -1); belled = e.bell ? 1 : 0; moon.pull(); stage.sound?.play?.("leap", leap.power); }
     }
     before = s; landed += dt;
     let lift = 0, slope = null;
@@ -139,7 +139,7 @@ export default function (stage) {
     landed = 0; hit = power; const { pos } = stage, n = Math.round(24 + 120 * power);
     for (let i = 0; i < n; i++) { const k = Math.random() * 6.283, v = (1.5 + 6.5 * Math.random()) * (.5 + .6 * power); stage.drop(pos.x + Math.cos(k) * 1.4, pos.y + .1, pos.z + Math.sin(k) * 3.4, Math.cos(k) * v, (3 + Math.random() * 8.5) * (.45 + .6 * power), Math.sin(k) * v, .05 + Math.random() * .16, [.92, 1, 1], 2.4, .1); }
     if (power > .5) stage.burst(pos, [1, .8, .4], 40, 5);
-    at.s = stage.s; at.x = pos.x; at.y = stair.waterY(stage.s); stage.sound?.play?.("splash", .4 + .6 * power);
+    at.s = stage.s; at.x = pos.x; at.y = stair.waterY(stage.s); stage.sound?.play?.("splash", .4 + .6 * power); if (power > .5 && leap?.f.i && h2(leap.f.i, 71) < .5) stage.sound?.play?.("goats", .9);
   }
   function sprays(f) {
     // the ring of water that stands up round the boat when it lands
@@ -166,7 +166,7 @@ export default function (stage) {
     tick(q, f, d, dt) {
       const D = Math.max(d, 1), near = D < 330 ? D : 330 + 170 * (1 - Math.exp(-(D - 330) / 800)), size = D < 330 ? 1 : Math.pow(near / D, .42), k = D < 330 ? 1 : smooth(520, 330, D), s = stage.s + (d < 1 ? d : near);
       const x = lerp(stair.centre(s) + 3, f.x, k), y = lerp(stair.waterY(stage.s) - 18 - R.U.uRise.value * (Math.hypot(near - 28, 60) - 60), f.top, k), z = stage.z(s);
-      if (d < 3 && q.t > 8 && d > -6) { q.swing = 1; q.t = 0; for (let i = 0; i < 9; i++) birds.push({ t: 0, x: f.x + (h2(i, f.i) - .5) * 9, y: f.top + 30 + i % 3, s: f.s, a: h2(i, f.i + 1) * 6.283, v: 4 + 4 * h2(i, 7) }); }
+      if (d < 3 && q.t > 8 && d > -6) { q.swing = 1; q.t = 0; stage.sound?.play?.("gatebell", 1, f.bell); stage.sound?.play?.("birds", .7); for (let i = 0; i < 9; i++) birds.push({ t: 0, x: f.x + (h2(i, f.i) - .5) * 9, y: f.top + 30 + i % 3, s: f.s, a: h2(i, f.i + 1) * 6.283, v: 4 + 4 * h2(i, 7) }); }
       q.t += dt; q.swing *= Math.exp(-dt * .28); if (asked?.fall === f.i && d > 0) q.swing = Math.max(q.swing, .75 * asked.got / asked.n); const a = q.swing * .62 * Math.sin(stage.time * 3.1);
       q.g.position.set(x, y, z); q.g.scale.setScalar(size); q.b.position.set(x, y + q.hang * size, z); q.b.scale.setScalar(size); q.b.rotation.x = a; q.g.userData.noShadow = q.b.userData.noShadow = D > 200;
       halos.add(x, y + (q.hang - 3) * size, z, 6 * size, [1, .72, .32], .16 + .25 * q.swing);
@@ -196,7 +196,7 @@ export default function (stage) {
   }
   let high = 0;
   // herons in the shallows of the wide pools: they get up when you are near
-  stage.along((s0, s1) => islesIn(s0, s1).filter(o => o.id % 2 === 0), { ahead: 220, behind: 10, make: () => ({ gone: false }), tick(q, o, d) { if (q.gone || d > 210) return; if (d < 46) { q.gone = true; for (let i = 0; i < 5; i++) birds.push({ t: -.12 * i, low: true, x: o.x - o.side * o.r * .7, y: stair.waterY(o.s) + .8, s: o.s + i - 2, a: o.side > 0 ? .4 + i * .15 : Math.PI - .4 - i * .15, v: 3 + i * .7 }); return; } for (let i = 0; i < 5; i++) egrets.add(o.x - o.side * o.r * (.72 + .06 * (i % 2)), stair.waterY(o.s) + .9, stage.z(o.s + (i - 2) * 1.7), o.side * (1.2 + .5 * i), .9, { flap: .12, pitch: .9 }); } });
+  stage.along((s0, s1) => islesIn(s0, s1).filter(o => o.id % 2 === 0), { ahead: 220, behind: 10, make: () => ({ gone: false }), tick(q, o, d) { if (q.gone || d > 210) return; if (d < 46) { q.gone = true; stage.sound?.play?.("birds", .45); for (let i = 0; i < 5; i++) birds.push({ t: -.12 * i, low: true, x: o.x - o.side * o.r * .7, y: stair.waterY(o.s) + .8, s: o.s + i - 2, a: o.side > 0 ? .4 + i * .15 : Math.PI - .4 - i * .15, v: 3 + i * .7 }); return; } for (let i = 0; i < 5; i++) egrets.add(o.x - o.side * o.r * (.72 + .06 * (i % 2)), stair.waterY(o.s) + .9, stage.z(o.s + (i - 2) * 1.7), o.side * (1.2 + .5 * i), .9, { flap: .12, pitch: .9 }); } });
 
   // ---- the lotus pools: flowers that open for whoever goes slowly
   let blossom = null, blown = 0;
@@ -213,7 +213,7 @@ export default function (stage) {
   // ---- the waterwheels: they stand still until she comes
   stage.along((s0, s1) => fallsIn(s0, s1).filter(f => pools[f.i].kind === "K" && pools[f.i + 1].kind === "K" && f.i % 2 === 0).map(f => ({ ...f, id: f.i })), {
     ahead: 220, make: f => { seed(90 + f.i); const m = stage.mesh(B => S.wheel(B, 4.4)); m.userData.v = 0; return m; },
-    tick(m, f, d, dt) { const side = pools[f.i].open || 1; m.userData.v += ((d < 60 ? 1 : 0) - m.userData.v) * Math.min(1, dt * .5); m.rotation.x -= m.userData.v * dt * 1.1; m.position.set(f.x + side * (f.half + 1.6), f.top - 1.6, stage.z(f.s + 3.4)); if (d < 70 && d > -20) spray.well(m.position.x, f.top - f.drop + .4, m.position.z, 2.4 * m.userData.v, 1.6, 3, 1, .09); },
+    tick(m, f, d, dt) { const side = pools[f.i].open || 1; if (d < 60 && !m.userData.woke) { m.userData.woke = true; if (d > 20) stage.sound?.play?.("creak", .7); } m.userData.v += ((d < 60 ? 1 : 0) - m.userData.v) * Math.min(1, dt * .5); m.rotation.x -= m.userData.v * dt * 1.1; m.position.set(f.x + side * (f.half + 1.6), f.top - 1.6, stage.z(f.s + 3.4)); if (d < 70 && d > -20) spray.well(m.position.x, f.top - f.drop + .4, m.position.z, 2.4 * m.userData.v, 1.6, 3, 1, .09); },
   });
 
   // ---- the posts where boats were hauled up. She lingers there, and the old grooves catch her light.
@@ -235,9 +235,9 @@ export default function (stage) {
   }
 
   // ---- the last and highest step: every hard pull brings the night up from below
-  let night = 0, last = null; seed(77); const bank = stage.mesh(S.nightfall, { mat: far, shadow: false, mirror: false });
+  let night = 0, last = null, fallen = false; seed(77); const bank = stage.mesh(S.nightfall, { mat: far, shadow: false, mirror: false });
   function dusk(dt) {
-    const q = stage.s - LIP, want = q > -260 ? Math.max(last ? .94 * Math.sin(last.got / last.n * 1.571) : 0, .6 * smooth(-150, 0, q), smooth(-14, 22, q)) : 0; night += (want - night) * Math.min(1, dt * 1.1); R.U.uNight.value = night;
+    const q = stage.s - LIP, want = q > -260 ? Math.max(last ? .94 * Math.sin(last.got / last.n * 1.571) : 0, .6 * smooth(-150, 0, q), smooth(-14, 22, q)) : 0; night += (want - night) * Math.min(1, dt * 1.1); R.U.uNight.value = night; if (q > -4 && q < 30 && !fallen) { fallen = true; stage.sound?.play?.("leap", 1); stage.sound?.play?.("dark", 1); }
     bank.visible = q > -520; if (bank.visible) bank.position.set(falls.at(-1).x, falls.at(-1).top - lerp(150, 58, smooth(0, .55, night)), stage.z(LIP));
     if (night > .001) { const out = smooth(6, 34, q); moon.dim = out; moon.lampOn = 1 - out; } else moon.dim = .3 * shyness;
   }
@@ -281,6 +281,8 @@ export default function (stage) {
     event(name, d) {
       if (name === "challenge") { if (d.kind === "leap") asked = d; else if (d.kind === "mirror") looking = d; else if (d.kind === "curtain") { parted = d; open = 0; } else if (d.kind === "lotus") { blossom = d; blown = 0; } else if (d.kind === "night") asked = last = d; }
       if (name === "challengeStep" && d === asked) R.U.uEcho.value = 230;
+      if (name === "challengeStep") { const ring = d.kind === "leap" && falls[d.fall].bell; if (ring) stage.sound?.play?.("gatebell", .2 + .06 * d.got, ring); stage.sound?.play?.(...({ leap: ["fountain", .5 + .1 * d.got], night: ["dusk", 1, d.got], mirror: ["bloom", .5, d.got], curtain: ["fountain", .6], lotus: ["bloom", .9, d.got] }[d.kind] ?? ["drip", .5])); }
+      if (name === "challengeDone" && ["mirror", "curtain", "lotus"].includes(d.kind)) stage.sound?.play?.("warmth", .9);
       if ((name === "challengeDone" || name === "challengeOver") && d.kind === "mirror") { looking = null; stays = name === "challengeDone" ? 4 : 0; }
     },
     dispose() { for (const m of [...valley, crown, bank]) stage.remove(m); for (const q of flocks) q.dispose(); for (const q of [mist, spray]) q.dispose(); rainbow.removeFromParent(); bowGeo.dispose(); rainbow.material.dispose(); image.removeFromParent(); for (const m of [falling, fallingM, far, image.material]) m.dispose(); moon.dim = 0; moon.lampOn = 1; },

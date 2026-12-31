@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { Sound } from "../src/game/sound.js";
 import { Voice, best, lasts, suits } from "../src/game/voice.js";
-import { KIT, hertz } from "../src/game/sound/make.js";
-import { EFFECTS, EXTRA, NAMES, NEEDS, effect, oarsOf } from "../src/game/sound/effects.js";
+import { KIT, LOOPS, VOICED, hertz } from "../src/game/sound/make.js";
+import { EFFECTS, HEARD, NAMES, NEEDS, effect, kitsOf, oarsOf } from "../src/game/sound/effects.js";
 import { LINES, SCALES, SCORES, THEME, allowed, lineNote, pitch, pool } from "../src/game/sound/scores.js";
 import { MODES, Settings } from "../src/game/sound/settings.js";
+import { Kept } from "../src/game/sound/kept.js";
 import { Order, Songs } from "../src/game/sound/songs.js";
 import { Pulse } from "../src/game/sound/pulse.js";
 import { WORLDS } from "../src/game/worlds/index.js";
@@ -69,25 +71,39 @@ test("scores: the line never rubs against the chord, and moves in small steps", 
 test("effects: every name the game asks for is there, other guesses find it, unknown names do nothing", () => {
   for (const n of ["drive", "recovery", "uneven", "crystal", "big", "ready", "pull", "boost", "challenge", "step", "done", "mark", "world", "rope", "moths", "waterfall", "crowd", "thunder", "crack", "whale"]) assert.ok(NAMES.includes(n), n);
   assert.equal(effect("landmark"), EFFECTS.mark); assert.equal(effect("trombone"), null); assert.equal(effect("__proto__"), null); assert.equal(effect("constructor"), null); assert.equal(effect(undefined), null);
-  for (const list of [NEEDS, ...Object.values(EXTRA)]) for (const n of list) assert.ok(KIT[n], n);
+  for (const n of [...NEEDS, ...kitsOf(NAMES), ...kitsOf(NAMES, false)]) assert.ok(KIT[n], n);
+});
+/** The names a file of actors gives to the sound: sound("name"), near("name"), play("name"), of two after a "?", and in tables like { bell: ["name", .5] }. */
+function asked(text) {
+  const names = new Set(), add = part => { for (const [, n] of part.matchAll(/"([a-z]+)"/gi)) names.add(n); };
+  for (const line of text.split("\n")) {
+    for (const [, first] of line.matchAll(/(?:\b(?:sound|near)|\.play|\.near)(?:\?\.)?\(([^,()]*)/g)) if (/^\s*"/.test(first)) add(first); else if (first.includes("?")) add(first.slice(first.indexOf("?")));
+    if (/(?:sound|play)(?:\?\.)?\(\.\.\.\(/.test(line)) for (const [, n] of line.matchAll(/\["([a-z]+)", [\d.]/g)) names.add(n);
+    if (/wakes = \[/.test(line)) for (const [, n] of line.matchAll(/, "([a-z]+)", [\d.]+\]/g)) names.add(n);
+  }
+  return names;
+}
+test("effects: every sound that the actors of a world call for exists, and the world has it ready", () => {
+  const files = { river: ["river", "home"], empty: ["empty", "empty-ending", "empty-sky", "empty-figures", "empty-earth"] }; let all = 0;
+  for (const w of WORLDS) for (const file of files[w.id] ?? [w.id]) for (const n of asked(readFileSync(new URL(`../src/game/actors/${file}.js`, import.meta.url), "utf8"))) { all++; assert.ok(effect(n), `${file}.js asks for "${n}"`); assert.ok(HEARD[w.id].includes(n) || n === "crystal", `"${n}" is not in HEARD.${w.id}`); }
+  assert.ok(all > 60, `${all}`);
 });
 test("effects: over the player's own music nothing has a pitch", () => {
-  const pitched = new Set(["whale", "groan"]), asked = [], fake = { oars: "water", tone: (...a) => assert.fail(`a note: ${a}`), hit: n => { assert.ok(KIT[n]?.free, n); assert.ok(!pitched.has(n), n); asked.push(n); } };
-  for (const oars of ["water", "ice", "air", "under"]) { fake.oars = oars; for (const [name, e] of Object.entries(EFFECTS)) { if (e.stays) { assert.ok(KIT[e.stays]?.free && e.own < e.level, name); continue; } (e.own || e.full)(fake, 1, 1); } }
+  const pitched = VOICED, asked = [], fake = { oars: "water", still() {}, tone: (...a) => assert.fail(`a note: ${a}`), rung: (...a) => assert.fail(`a note: ${a}`), toll: (...a) => assert.fail(`a bell: ${a}`), tune: (...a) => assert.fail(`a tune: ${a}`), hit: n => { assert.ok(KIT[n]?.free, n); assert.ok(!pitched.has(n), n); asked.push(n); } };
+  for (const oars of ["water", "ice", "air", "under"]) { fake.oars = oars; for (const [name, e] of Object.entries(EFFECTS)) { if (e.stays) { assert.ok(KIT[e.stays]?.free && e.own < e.level, name); continue; } for (let i = 0; i < 5; i++) (e.own || e.full)(fake, i % 2 ? .3 : 1, i); } }
   assert.ok(asked.length > 20);
 });
 test("effects: with the game's music every note asks for an instrument that exists", () => {
-  const fake = { oars: "water", tone: (on, which, low, level) => { assert.ok(KIT[on] && !KIT[on].free, on); assert.ok(level > 0 && level < .4); }, hit: (n, level) => { assert.ok(KIT[n], n); assert.ok(level > 0 && level < 1); } };
-  for (const e of Object.values(EFFECTS)) e.full?.(fake, 1, 2);
+  const fake = { oars: "water", still() {}, tone: (on, which, low, level) => { assert.ok(KIT[on] && !KIT[on].free, on); assert.ok(level > 0 && level < .4); }, toll: (on, which, low, level) => { assert.ok(KIT[on] && !KIT[on].free, on); assert.ok(level > 0 && level < .4); }, tune: on => assert.ok(KIT[on] && !KIT[on].free, on), rung: on => assert.ok(KIT[on] && !KIT[on].free, on), hit: (n, level) => { assert.ok(KIT[n]?.free, n); assert.ok(level > 0 && level < 1, n); } };
+  for (const e of Object.values(EFFECTS)) for (let i = 0; i < 9; i++) e.full?.(fake, i % 2 ? .3 : 1, i);
 });
 
 // ---- instruments
 const RATE = 16000;
 test("instruments: every sound is finite, no louder than it should be, and starts and ends at nothing", () => {
-  const loops = new Set(["strings", "open", "dark", "reeds", "ice", "wide", "water", "brook", "canal", "below", "air", "gale", "falls", "crowd"]);
-  for (const [name, kit] of Object.entries(KIT)) for (const d of kit.make(RATE, kit.at[Math.floor(kit.at.length / 2)])) {
+    for (const [name, kit] of Object.entries(KIT)) for (const d of kit.make(RATE, kit.at[Math.floor(kit.at.length / 2)])) {
     let top = 0; for (const v of d) { if (!Number.isFinite(v)) assert.fail(`${name} is broken`); top = Math.max(top, Math.abs(v)); } assert.ok(top > .2 && top < 1.6, `${name}: ${top}`);
-    if (loops.has(name)) { let usual = 0; for (let i = 1; i < d.length; i++) usual = Math.max(usual, Math.abs(d[i] - d[i - 1])); assert.ok(Math.abs(d[0] - d.at(-1)) <= usual, `${name} clicks where it begins again`); } else assert.ok(Math.abs(d[0]) < .01 && Math.abs(d.at(-1)) < .002, `${name}: ${d[0]} to ${d.at(-1)}`);
+    if (LOOPS.has(name)) { let usual = 0; for (let i = 1; i < d.length; i++) usual = Math.max(usual, Math.abs(d[i] - d[i - 1])); assert.ok(Math.abs(d[0] - d.at(-1)) <= usual, `${name} clicks where it begins again`); } else assert.ok(Math.abs(d[0]) < .01 && Math.abs(d.at(-1)) < .002, `${name}: ${d[0]} to ${d.at(-1)}`);
   }
 });
 test("instruments: plucked and struck notes are in tune", () => {
@@ -96,7 +112,7 @@ test("instruments: plucked and struck notes are in tune", () => {
 });
 
 // ---- the player's own songs
-function phone() { const made = [], forgotten = []; const songs = new Songs(new Settings(store()), { make: () => { const on = {}; return { on, src: "", currentTime: 0, ended: false, addEventListener: (n, f) => { on[n] = f; }, removeAttribute() {}, play() { this.running = true; return Promise.resolve(); }, pause() { this.running = false; on.pause?.(); } }; }, address: f => { made.push(f.name); return `song:${f.name}`; }, forget: u => forgotten.push(u), random: () => .5 }); return { songs, made, forgotten }; }
+function phone(more = {}) { const made = [], forgotten = []; const songs = new Songs(new Settings(store()), { ...more, make: () => { const on = {}; return { on, src: "", currentTime: 0, ended: false, addEventListener: (n, f) => { on[n] = f; }, removeAttribute() {}, play() { this.running = true; return Promise.resolve(); }, pause() { this.running = false; on.pause?.(); } }; }, address: f => { made.push(f.name); return `song:${f.name}`; }, forget: u => forgotten.push(u), random: () => .5 }); return { songs, made, forgotten }; }
 const files = (...names) => names.map(name => ({ name, type: name.endsWith(".txt") ? "text/plain" : "audio/mpeg" }));
 test("songs: play one after another and begin again, and other files are left out", () => {
   const { songs, made, forgotten } = phone(); assert.equal(songs.add(files("notes.txt")), 0); songs.play(); assert.equal(songs.element, null, "no media element without a song");
@@ -111,6 +127,24 @@ test("songs: shuffled, every song comes once before any comes again, and never t
   for (let round = 0; round < 40; round++) { const seen = new Set(); for (let i = 0; i < 7; i++) { const s = o.step(1); assert.notEqual(s, last); last = s; seen.add(s); } assert.equal(seen.size, 7); }
   o.deal(7, true, 4); assert.equal(o.song, 4); o.deal(7, false, 4); assert.equal(o.song, 4); assert.equal(o.step(1), 5);
 });
+/** A phone that remembers. full: how many songs it has room for. */
+function memory(full = Infinity) { let next = 1; const names = [], songs = new Map(), later = f => new Promise((ok, no) => setTimeout(() => { try { ok(f()); } catch (e) { no(e); } })); return { names, songs, list: () => later(() => [...names]), add: f => later(() => { if (names.length >= full) throw new Error("QuotaExceededError"); const id = next++; names.push({ id, name: f.name, type: f.type, size: f.size }); songs.set(id, f); return id; }), song: id => later(() => songs.get(id)), remove: id => later(() => { songs.delete(id); names.splice(names.findIndex(s => s.id === id), 1); }), clear: () => later(() => { names.length = 0; songs.clear(); }) }; }
+const settle = () => new Promise(r => setTimeout(r, 60)), sized = (...names) => files(...names).map((f, i) => ({ ...f, size: 1000 + i }));
+test("songs: they are there again the next time, play from the phone, and can be taken away one by one or all at once", async () => {
+  const kept = memory(), first = phone({ kept }).songs; first.add(sized("One.mp3", "Two.mp3", "Three.mp3")); await first.writing; assert.equal(kept.names.length, 3); assert.equal(first.note, "");
+  const { songs, made } = phone({ kept }); assert.equal(songs.count, 0); await songs.found; assert.deepEqual(songs.list, ["One", "Two", "Three"]); assert.equal(songs.element, null, "remembering songs makes no media element"); assert.equal(songs.size, 3003);
+  songs.play(); assert.ok(songs.playing); await settle(); assert.deepEqual(made, ["One.mp3"]); assert.ok(songs.element.running); songs.next(); songs.next(); await settle(); assert.deepEqual(made, ["One.mp3", "Three.mp3"], "only the last one asked for is opened");
+  assert.equal(songs.add(sized("One.mp3")), 1); assert.equal(songs.count, 3, "the same song is not there twice"); songs.remove(0); await settle(); assert.deepEqual(songs.list, ["Two", "Three"]); assert.equal(songs.current, "Three"); assert.equal(kept.names.length, 2); songs.remove(1); await settle(); assert.equal(songs.current, "Two"); songs.clear(); await settle(); assert.equal(kept.songs.size, 0); assert.equal(songs.playing, false);
+});
+test("songs: a phone without room, or without a memory, only forgets: they play all the same, and it says so", async () => {
+  const { songs } = phone({ kept: memory(1) }); songs.add(sized("A.mp3", "B.mp3", "C.mp3")); songs.play(); await songs.writing; assert.equal(songs.count, 3); assert.ok(songs.playing); assert.match(songs.note, /^2 songs could not be kept/); songs.next(); assert.equal(songs.current, "B"); assert.ok(songs.element.running); songs.remove(2); assert.match(songs.note, /^One song/);
+  const broken = { list: () => Promise.reject(new Error("no")), add: () => Promise.reject(new Error("no")), clear: () => Promise.reject(new Error("no")) }, other = phone({ kept: broken }).songs; await other.found; other.add(sized("A.mp3")); other.play(); await settle(); assert.ok(other.element.running); other.clear(); await settle();
+  const none = new Kept(null); await assert.rejects(none.list());
+});
+test("songs: a song that has vanished from the phone is skipped", async () => { const kept = memory(), before = phone({ kept }).songs; before.add(sized("A.mp3", "B.mp3")); await before.writing; kept.songs.delete(1); const { songs } = phone({ kept }); await songs.found; songs.play(); await settle(); await settle(); assert.equal(songs.current, "B"); assert.ok(songs.element.running); });
+test("songs: switched off they stay on the phone and leave the sound to Spotify", async () => {
+  const kept = memory(), { songs } = phone({ kept }); songs.add(sized("A.mp3")); songs.on = false; songs.play(); await settle(); assert.equal(songs.element, null, "no media element, so nothing stops Spotify"); assert.equal(songs.count, 1); songs.on = true; songs.play(); assert.ok(songs.element.running); songs.on = false; assert.equal(songs.element.running, false);
+});
 test("pulse: finds the beats of a song, and stays quiet in silence", () => {
   const p = new Pulse(), bins = new Uint8Array(512); let beats = 0, was = 0;
   for (let i = 0; i < 1800; i++) { const t = i / 60, k = t % .5; for (let j = 0; j < 512; j++) bins[j] = j < 4 ? 70 + 150 * Math.exp(-k * 9) : 90 * Math.exp(-j / 90); p.hear(bins, 46.9, 1 / 60); if (p.beat === 1 && was < 1) beats++; was = p.beat; assert.ok(p.beat >= 0 && p.beat <= 1 && p.energy >= 0 && p.energy <= 1); }
@@ -119,19 +153,36 @@ test("pulse: finds the beats of a song, and stays quiet in silence", () => {
 
 // ---- the voice
 class Said { constructor(text) { this.text = text; } }
-function mouth() { const m = { spoken: [], speaking: false, cancelled: 0, voices: [{ name: "English United States", lang: "en_US" }, { name: "Google UK English Female", lang: "en-GB" }, { name: "Google UK English Male", lang: "en-GB" }, { name: "Deutsch", lang: "de-DE" }], getVoices() { return this.voices; }, speak(u) { this.speaking = true; this.spoken.push(u); }, cancel() { this.speaking = false; this.cancelled++; } }; globalThis.SpeechSynthesisUtterance = Said; return m; }
-test("voice: picks an old British man if there is one, English in any case, and does without if there is none", () => {
-  assert.equal(best(mouth().voices).name, "Google UK English Male"); assert.equal(best([{ name: "Deutsch", lang: "de-DE" }, { name: "English United States", lang: "en_US" }]).lang, "en_US"); assert.equal(best([{ name: "Deutsch", lang: "de-DE" }]), null); assert.equal(best([]), null); assert.ok(suits({ lang: "fr-FR" }) < 0); assert.ok(suits({ name: "x", lang: "en_GB" }) > suits({ name: "x", lang: "en_US" }));
+function mouth(voices) { const m = { spoken: [], speaking: false, cancelled: 0, voices: voices ?? [{ name: "English United States", lang: "en_US" }, { name: "English United Kingdom", lang: "en_GB" }, { name: "Google UK English Male", lang: "en-GB", localService: false }, { name: "Deutsch", lang: "de-DE" }], getVoices() { return this.voices; }, speak(u) { this.speaking = true; this.spoken.push(u); }, cancel() { this.speaking = false; this.cancelled++; }, end() { this.speaking = false; this.spoken.at(-1).onend(); } }; globalThis.SpeechSynthesisUtterance = Said; return m; }
+const told = (m, sound = { speaks: true, volume: 1, duck() {} }) => { const v = new Voice(sound, m), shown = []; v.show = t => shown.push(t); return { v, shown }; }, run = (v, from, to) => { for (let t = from; t < to; t += .1) v.tick(t); };
+test("voice: picks what lives on the phone, British before American, English in any case, and does without if there is none", () => {
+  assert.equal(best(mouth().voices).name, "English United Kingdom"); assert.equal(best([{ name: "Deutsch", lang: "de-DE" }, { name: "English United States", lang: "en_US" }]).lang, "en_US"); assert.equal(best([{ name: "Deutsch", lang: "de-DE" }]), null); assert.equal(best([]), null); assert.ok(suits({ lang: "fr-FR" }) < 0); assert.ok(suits({ name: "x", lang: "en_GB" }) > suits({ name: "x", lang: "en_US" }));
+  assert.ok(suits({ name: "Microsoft Ryan (Natural)", lang: "en-GB" }) > suits({ name: "Microsoft Hazel", lang: "en-GB" })); assert.ok(suits({ name: "Google UK English Male", lang: "en-GB", localService: false }) > 0, "better than nothing");
 });
+test("voice: old and calm: a little slower and lower than the phone would say it", () => { const m = mouth(), { v } = told(m); v.say("One."); v.tick(0); assert.equal(m.spoken[0].rate, .9); assert.equal(m.spoken[0].pitch, .8); assert.equal(m.spoken[0].lang, "en-GB"); });
 test("voice: lines wait for each other, are always shown, and the music makes room while one is spoken", () => {
-  const m = mouth(), ducks = [], sound = { speaks: true, volume: 1, duck: on => ducks.push(on) }, v = new Voice(sound, m), shown = []; v.show = t => shown.push(t);
-  v.say("One."); v.say("Two."); v.tick(0); assert.deepEqual(shown, ["One."]); for (let t = 0; t < 7; t += .1) v.tick(t); assert.equal(m.spoken.length, 1, "still talking"); m.speaking = false; m.spoken[0].onend(); v.tick(7.1); assert.deepEqual(shown, ["One.", "Two."]); assert.deepEqual(ducks, [true, false, true]); assert.equal(m.spoken[1].voice.name, "Google UK English Male");
-  for (let t = 7; t < 40; t += .1) v.tick(t); assert.equal(v.talking, null, "a phone that never says it is done does not block the rest"); assert.equal(ducks.at(-1), false);
+  const m = mouth(), ducks = [], { v, shown } = told(m, { speaks: true, volume: 1, duck: on => ducks.push(on) });
+  v.say("One."); v.say("Two."); v.tick(0); assert.deepEqual(shown, ["One."]); m.spoken[0].onstart(); run(v, 0, 5); assert.equal(m.spoken.length, 1, "still talking"); m.end(); v.tick(7.1); assert.deepEqual(shown, ["One.", "Two."]); assert.deepEqual(ducks, [true, false, true]);
+  m.spoken[1].onstart(); run(v, 7.1, 40); assert.equal(v.talking, null, "a phone that never says it is done does not block the rest"); assert.equal(ducks.at(-1), false);
 });
+test("voice: a slow first start loses nothing: the words stay until they have been said", () => {
+  const m = mouth([]), { v, shown } = told(m); v.say("There she is."); v.tick(0); run(v, 0, 6); assert.equal(m.spoken.length, 1); m.spoken[0].onstart(); assert.deepEqual(shown, ["There she is.", "There she is."]); v.say("Next."); run(v, 6, 8); assert.equal(shown.length, 2); m.end(); run(v, 8, 11); assert.equal(shown.at(-1), "Next.");
+});
+test("voice: one that does not begin, or breaks off, is asked once more; if it fails again only the text goes on, for a while", () => {
+  const m = mouth(), { v, shown } = told(m); v.heard = true; v.say("One."); v.tick(0); m.speaking = false; m.spoken[0].onerror({ error: "audio-busy" }); assert.equal(m.spoken.length, 2, "asked again"); m.spoken[1].onstart(); m.end(); assert.equal(v.talking, null);
+  v.say("Two."); run(v, 5, 14); assert.equal(m.spoken.length, 4); v.say("Three."); run(v, 14, 26); assert.equal(m.spoken.length, 6); v.say("Four."); v.say("Five."); run(v, 26, 40); assert.equal(m.spoken.length, 6, "left alone now"); assert.deepEqual(shown, ["One.", "Two.", "Three.", "Four.", "Five."]); v.say("Six."); v.tick(150); assert.equal(m.spoken.length, 7);
+});
+test("voice: no line waits for a voice that does not come", () => { const m = mouth(), { v, shown } = told(m); v.say("One."); v.say("Two."); run(v, 0, 5); assert.deepEqual(shown, ["One.", "Two."]); });
+test("voice: a phone with voices but no English shows the lines and keeps quiet", () => { const m = mouth([{ name: "Deutsch", lang: "de-DE" }]), { v, shown } = told(m); v.say("One."); v.tick(0); assert.deepEqual(shown, ["One."]); assert.equal(m.spoken.length, 0); });
+test("voice: woken by the tap without a sound, and only if it may speak", () => { const m = mouth(), { v } = told(m); v.wake(); assert.equal(m.spoken[0].volume, 0); m.end(); v.wake(); assert.equal(m.spoken.length, 1); const n = mouth(); told(n, { speaks: false, duck() {} }).v.wake(); assert.equal(n.spoken.length, 0); new Voice(null, null).wake(); });
 test("voice: shown but not spoken when the sound says so, and it stops at once when that changes", () => {
-  const m = mouth(), sound = { speaks: false, volume: 1, duck() {} }, v = new Voice(sound, m), shown = []; v.show = t => shown.push(t); v.say("Quiet."); v.tick(0); assert.deepEqual(shown, ["Quiet."]); assert.equal(m.spoken.length, 0);
+  const m = mouth(), sound = { speaks: false, volume: 1, duck() {} }, { v, shown } = told(m, sound); v.say("Quiet."); v.tick(0); assert.deepEqual(shown, ["Quiet."]); assert.equal(m.spoken.length, 0);
   sound.speaks = true; v.say("Loud."); v.tick(9); assert.equal(m.spoken.length, 1); sound.speaks = false; v.tick(9.1); assert.equal(v.talking, null); assert.ok(m.cancelled >= 1);
 });
 test("voice: no more than three lines wait, an urgent one goes first, and hush empties it", () => {
   const v = new Voice(null, null), shown = []; v.show = t => shown.push(t); for (const t of "abcde") v.say(t); assert.deepEqual(v.queue, ["c", "d", "e"]); v.tick(0); v.say("now", true); v.tick(.1); assert.deepEqual(shown, ["c", "now"]); v.say("x"); v.hush(); v.tick(99); assert.deepEqual(shown, ["c", "now"]); v.say(""); assert.equal(v.queue.length, 0); assert.ok(lasts("Let it run.") > 2);
+});
+test("voice: while he is not in the story nothing is said or shown, and nobody speaks in the deep before she is found", () => {
+  const { v, shown } = told(mouth()); v.away = true; v.say("Psst."); v.say("Now.", true); v.tick(0); assert.deepEqual(shown, []); v.away = false; v.say("Hello again, you."); v.tick(1); assert.equal(shown.length, 1);
+  const deep = WORLDS.find(w => w.id === "deep"); assert.ok(![...deep.beats, ...deep.challenges(0, 15000).map(c => ({ at: c.s / 2, say: c.say }))].some(b => b.say && b.at < 7500));
 });

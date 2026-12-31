@@ -77,7 +77,7 @@ export function makeEnding(stage, { gap, earth }) {
     if (bang > 0 && Math.random() < dt * 2.4) { bang--; earth.way(.67 + .05 * (Math.random() - .5), w); earth.world(w[0] + (Math.random() - .5) * 20, 20 + Math.random() * 10, w[1] + (Math.random() - .5) * 20, a); stage.burst(a, [[1, .7, .3], [1, .4, .5], [.5, .9, 1]][bang % 3], 26, 9); }
     if (q > NOTES[4] && q < NOTES[5] + 1 && Math.random() < dt * 26) { earth.way(lerp(.49, .60, Math.random()), w); earth.world(w[0] + (Math.random() - .5) * 26, 3 + Math.random() * 4, w[1] + (Math.random() - .5) * 26, a); stage.drop(a.x, a.y, a.z, (Math.random() - .5) * 2, 3 + Math.random() * 4, (Math.random() - .5) * 2, .16 + .16 * Math.random(), [1, .84, .46], 2.6, 4, .1); }      // moths, from the wood
   }
-  let heard = 0, bang = 0, wait = 0; const wakes = [[NOTES[1], "crack", .8], [NOTES[2], "whale", .9], [NOTES[3], "cheer", .5], [NOTES[3] + .7, "firework", .7], [NOTES[4], "moths", .7], [NOTES[5], "splash", .9], [NOTES[6], "tide", 1], [NOTES[8], "lamp", 1]];
+  let heard = 0, bang = 0, wait = 0, climbs = back; const wakes = [[NOTES[1], "crack", .45], [NOTES[2], "whale", .7], [NOTES[3], "cheer", .6], [NOTES[3] + .7, "firework", .5], [NOTES[4], "moths", .9], [NOTES[5], "splash", .55], [NOTES[6], "tide", 1], [NOTES[8], "lamp", 1]];
   earth.way(0, w); const turn = Math.atan2(-w[2], -w[3]) * -1;      // so that the way home ends looking down the river, toward her
   const P = (u, up, out) => { earth.way(u, w); return earth.world(w[0], up, w[1], out); };
   /** Where it is all seen from: first the whole of it, then along the way behind the tide, and at last low over your own river. */
@@ -103,7 +103,8 @@ export function makeEnding(stage, { gap, earth }) {
       if (t < 0 && !asked && stage.s >= CALL && pulls >= 3 && p && !p.challenge) p.ask({ ...ASK });      // the row began right here
       if (t < 0 && asked && p && p.resting > 4.4 && (near < 13 || p.resting > 8)) free(false);
       if (t >= 0 && going && (t > .1 || near < 13 || (wait += dt) > 5)) t += dt;
-      if (t >= 0 && t < LIGHT && going) { stage.sound?.quiet(); stage.hum(t < FITS ? .5 + .3 * smooth(SECOND, FITS, t) : .8 * smooth(FITS + 1.6, FITS, t)); }
+      if (t >= 0 && t < LIGHT && going) { stage.sound?.quiet(); if (t < FITS) stage.hum(.5 + .3 * smooth(SECOND, FITS, t)); }
+      if (t >= SECOND && !climbs) { climbs = true; stage.sound?.play("ascend", 1); }
       if (t >= FITS && !fit) { fit = true; stage.sound?.play("fit", 1); } if (t >= LIGHT && !lit) { lit = true; stage.hum(0); stage.sound?.finale(PACE); }
       if (t < LIGHT + 4) landing(dt); else if (pier) drop(); lampStar(); over(dt);
       if (t >= HOME && !home) { home = true; stage.homeward?.(); }

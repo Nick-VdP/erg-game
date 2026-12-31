@@ -163,7 +163,7 @@ export default function (stage) {
       figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt);
       const m = metre(), dark = smooth(13150, 13480, m); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
       G.uAir.value.set(lerp(1, .05, dark) * (ending.gone ? 1 + G.uDawn.value.w * 6 : 1), 1 + bloom * 1.1, 1, fell);
-      const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
+      const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.sound) stage.sound.bare = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
       sky.done(); sky.clear(); figures.done();      // the streaks of what stands along the way are added before this tick
     },
     event(name, d) {

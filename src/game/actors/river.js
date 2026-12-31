@@ -18,7 +18,7 @@ export default function (stage) {
     ahead: 2100, behind: 130, make: p => ({ m: parts(p.i), on: stage.home || stage.s > p.s - 46 ? 1 : 0 }), drop: t => t.m.forEach(m => stage.remove(m)),
     tick(t, p, d, dt) {
       const l = lightAt(p.i), D = Math.max(d, 1), near = D < 330 ? D : 330 + 190 * (1 - Math.exp(-(D - 330) / 800)), size = 1.25 * (D < 330 ? 1 : Math.pow(near / D, .55));
-      if (d < 46 && t.on < 1) { if (t.on === 0) stage.event("lit", p.i); t.on = Math.min(1, t.on + dt * .7); }
+      if (d < 46 && t.on < 1) { if (t.on === 0) { stage.event("lit", p.i); stage.sound?.play?.("lantern", 1, p.i); } t.on = Math.min(1, t.on + dt * .7); }
       const x = lerp(river.centre(stage.s + near) + (l.x - river.centre(l.s)), l.x, D < 330 ? 1 : smooth(520, 330, D)), y = 22 * smooth(330, 800, D) - 2, z = stage.z(stage.s + (d < 1 ? d : near));
       t.m.forEach((m, k) => { m.position.set(x, y, z); m.scale.setScalar(size); m.rotation.y = p.i * 1.7; m.userData.noShadow = D > 200; m.visible = k === 0 || (k === 2) === t.on > 0; });
       if (t.on > 0) { halos.add(x, y + 39.6 * size, z, (9 + 10 * (1 - t.on)) * size, [1, .78, .42], (.5 + .3 * stage.mood.stars) * t.on + (t.on < 1 ? .8 : 0)); halos.add(x, y + 39.6 * size, z, 34 * size, [1, .7, .4], .10 * t.on * (.3 + stage.mood.stars)); }
@@ -31,7 +31,7 @@ export default function (stage) {
   function cable(dt) {
     const d = CABLE - stage.s, z = stage.z(CABLE);
     if (stage.home || d < -80 || d > 260) { ropes.forEach(r => r.hide()); return; }
-    if (d < 1.5 && !snapped) { snapped = .001; stage.burst(c.set(stage.pos.x, 1.4, z), [.9, .8, .6], 26, 3); stage.event("snapped"); }
+    if (d < 1.5 && !snapped) { snapped = .001; stage.burst(c.set(stage.pos.x, 1.4, z), [.9, .8, .6], 26, 3); stage.event("snapped"); stage.sound?.play?.("snap", .8); }
     if (snapped) snapped += dt;
     const y0 = 2.6, mid = stage.pos.x, pull = smooth(14, 1.5, d), f = Math.min(1, snapped * 1.3), low = lerp(1.15, -.5, f * f);
     // before it breaks the boat runs into it and stretches it; after that both halves fall and trail in the water
@@ -55,13 +55,14 @@ export default function (stage) {
       f.p.set(p.x + Math.cos(f.a) * (f.r * (.5 + s) + far + flee), p.y + f.h + Math.sin(t * 2.3 + f.a * 3) * .18 + far * .25 + flee * .5, p.z + Math.sin(f.a) * (f.r * (.6 + s) + far + flee));
       const flap = .25 + .75 * Math.abs(Math.sin(t * 13 + f.a * 5)); m4.compose(f.p, q.setFromAxisAngle(up, -f.a), k.set(flap * .5, .5, .5)); wings.setMatrixAt(n, m4); wings.geometry.attributes.tint.setXYZW(n, 1, 1, 1, 1); n++;
     }
+    if (eating && Math.random() < dt * .4) stage.sound?.play?.("moths", .3 + .4 * Math.random());
     wings.count = n; wings.instanceMatrix.needsUpdate = wings.geometry.attributes.tint.needsUpdate = true;
   }
 
   // ---- barges: aground on the dry bed, afloat once she has come. Always to the left: the viewer passes on the right
   stage.along(barges, {
     make: p => { seed(40 + p.i); const side = -1, m = stage.mesh(M.barge); m.userData.x = river.centre(p.s) + side * (river.halfWidth(p.s) - 2.0); m.userData.side = side; return m; },
-    tick(m, p) { const y = stage.level(p.s), up = clamp((y + .75) / .75), t = stage.time + p.i; m.position.set(m.userData.x, Math.max(y, -.75) + .05 + up * Math.sin(t) * .03, stage.z(p.s)); m.rotation.set((1 - up) * .16 * m.userData.side + up * Math.sin(t * .8) * .02, Math.PI / 2 - river.heading(p.s) * 1 + .06 * Math.sin(t * .2) * up, (1 - up) * .07); },
+    tick(m, p) { const y = stage.level(p.s), up = clamp((y + .75) / .75), t = stage.time + p.i; if (up > .25 && !m.userData.afloat) { if (m.userData.afloat === false) stage.sound?.play?.("creak", .8); m.userData.afloat = true; } m.userData.afloat ??= false; m.position.set(m.userData.x, Math.max(y, -.75) + .05 + up * Math.sin(t) * .03, stage.z(p.s)); m.rotation.set((1 - up) * .16 * m.userData.side + up * Math.sin(t * .8) * .02, Math.PI / 2 - river.heading(p.s) * 1 + .06 * Math.sin(t * .2) * up, (1 - up) * .07); },
   });
 
   // ---- locks: the gates open with your rhythm
@@ -69,7 +70,7 @@ export default function (stage) {
   stage.along(locks, {
     make: () => ({ g: [-1, 1].map(() => { seed(9); return stage.mesh(M.gate); }), open: 0 }), drop: t => t.g.forEach(m => stage.remove(m)),
     tick(t, p, d, dt) {
-      const want = d < 0 ? 1 : Math.max(opening && d < 140 ? opening : 0, smooth(46, 16, d)); t.open += (want - t.open) * Math.min(1, dt * 1.4);
+      const want = d < 0 ? 1 : Math.max(opening && d < 140 ? opening : 0, smooth(46, 16, d)); t.open += (want - t.open) * Math.min(1, dt * 1.4); if (t.open > .04 && !t.heard) { t.heard = true; if (d > 0) stage.sound?.play?.("gate", 1); }
       const cx = river.centre(p.s), ang = lerp(.12, 1.5, t.open * t.open * (3 - 2 * t.open));
       t.g.forEach((m, i) => { const s = i ? 1 : -1; m.position.set(cx + s * M.LOCK_HALF, 0, stage.z(p.s)); m.rotation.y = s > 0 ? Math.PI - ang : ang; m.scale.set(.98, 1, 1); });
       if (t.open > .05 && t.open < .9 && Math.random() < dt * 30) stage.drop(cx + (Math.random() - .5) * 4, .2, stage.z(p.s), (Math.random() - .5) * 2, 1.5 + Math.random() * 2, 1, .06, [.9, 1, .98], .8, 0);
@@ -101,7 +102,7 @@ export default function (stage) {
   // swans with their young make way for the boat. Ducks wait until it is close, then run over the water and fly on ahead, in time with your strokes
   const families = (s0, s1) => { const out = []; for (let i = Math.max(1, Math.floor(s0 / 230)); i * 230 < s1; i++) { const s = i * 230 + 90 * h2(i, 71); if (s < s0 || s >= s1 || river.kept(s) || river.dry(s) > 0 || river.halfWidth(s) < 8 || h2(i, 72) < .16) continue; out.push({ s, i, side: h2(i, 73) < .5 ? -1 : 1 }); } return out; };
   stage.along(families, { ahead: 230, behind: 70, make: p => ({ out: 0, up: 0, ducks: h2(p.i, 75) < .5, n: h2(p.i, 75) < .5 ? 4 + Math.floor(h2(p.i, 74) * 3) : 3 + Math.floor(h2(p.i, 74) * 4) }), drop() {}, tick(q, p, d, dt) {
-    const away = smooth(40, 14, d), t = stage.time; q.out += (away - q.out) * Math.min(1, dt * 1.6); if (q.ducks && d < 19 || q.up) { if (!q.up) stage.sound?.play?.("splash", .25); q.up += dt; }
+    const away = smooth(40, 14, d), t = stage.time; q.out += (away - q.out) * Math.min(1, dt * 1.6); if (q.ducks && d < 19 || q.up) { if (!q.up) { stage.sound?.play?.("splash", .25); stage.sound?.play?.("birds", .6); } q.up += dt; }
     for (let k = 0; k < q.n; k++) {
       const wide = river.halfWidth(p.s), s = p.s + (q.ducks ? k * 1.6 - 3 : k * 1.7 - (k ? 0 : 1)) + q.out * 5 + .5 * Math.sin(t * .23 + k), near = Math.max(5.2, wide * .60), u = near + .4 * Math.sin(t * .31 + k * 1.3) + (q.ducks ? k % 3 * .9 : 0) + q.out * Math.max(0, wide - 1.9 - near), air = q.up - k * .17, y = stage.level(s) + .02 * Math.sin(t * 1.9 + k), turn = river.heading(s) - p.side * q.out * .9 + .25 * Math.sin(t * .4 + k);
       if (q.ducks && air > 0) {
@@ -112,12 +113,12 @@ export default function (stage) {
   } });
 
   // lamps left on by the water: each comes on as she comes near, and stays on
-  stage.along(lamps, { ahead: 260, behind: 30, make: p => ({ on: stage.home || stage.s > p.s ? 1 : 0, y: river.land(p.x, p.s) - .15 + 2.65, x: p.x - p.side * .75 }), drop() {}, tick(q, p, d, dt) { if (d < 95) q.on = Math.min(1, q.on + dt * .9); const k = q.on * (.92 + .08 * Math.sin(stage.time * 5 + p.i)), z = stage.z(p.s), dark = .35 + .65 * stage.mood.stars; lit.add(q.x, q.y, z, 0, 1, { glow: .12 + 4.2 * k }); if (k > 0) { halos.add(q.x, q.y, z, 1.5, [1, .74, .36], .55 * k); halos.add(q.x, q.y - 1, z, 5.5, [1, .62, .28], .13 * k * dark); } } });
+  stage.along(lamps, { ahead: 260, behind: 30, make: p => ({ on: stage.home || stage.s > p.s ? 1 : 0, y: river.land(p.x, p.s) - .15 + 2.65, x: p.x - p.side * .75 }), drop() {}, tick(q, p, d, dt) { if (d < 95) { if (!q.on) stage.sound?.play?.("window", .5, p.i); q.on = Math.min(1, q.on + dt * .9); } const k = q.on * (.92 + .08 * Math.sin(stage.time * 5 + p.i)), z = stage.z(p.s), dark = .35 + .65 * stage.mood.stars; lit.add(q.x, q.y, z, 0, 1, { glow: .12 + 4.2 * k }); if (k > 0) { halos.add(q.x, q.y, z, 1.5, [1, .74, .36], .55 * k); halos.add(q.x, q.y - 1, z, 5.5, [1, .62, .28], .13 * k * dark); } } });
 
   function live(dt, o) {
     const t = stage.time, { pos, s } = stage, day = 1 - stage.mood.stars, warm = clamp(stage.mood.sunCol[0] / 2); l = look(s); beat += dt * (stage.pulling ? 7.4 : 3.1); mill += dt * (stage.pulling ? 1.1 : .55);
     // fish: one for every third clean stroke, and a whole leap of them at ten in a row
-    for (const j of jumps) { j.t += dt; const k = j.t / j.time; if (k < 0) continue; if (!j.wet) { j.wet = 1; for (let i = 0; i < 7; i++) stage.drop(j.x, .05, stage.z(j.s), (Math.random() - .5) * 1.5, 1.5 + Math.random() * 1.6, (Math.random() - .5) * 1.5, .06, [.92, 1, .98], .7, 0); } const f = j.s + j.far * k, y = 4 * j.high * k * (1 - k) - .15; fish.add(j.x + j.side * k * .8, y, stage.z(f), river.heading(f), j.size, { pitch: Math.atan2(4 * j.high * (1 - 2 * k), j.far) * 1.1, roll: Math.sin(t * 16) * .3, c: j.gold ? [3.6, 1.15, .22] : null, glow: j.gold ? 3 : 1 }); if (k >= 1 && !j.done) { j.done = true; for (let i = 0; i < 12; i++) stage.drop(j.x + j.side * .8, .05, stage.z(f), (Math.random() - .5) * 2.4, 1.6 + Math.random() * 2.4, (Math.random() - .5) * 2.4, .07, j.gold ? [1, .85, .5] : [.92, 1, .98], .8, 0); } }
+    for (const j of jumps) { j.t += dt; const k = j.t / j.time; if (k < 0) continue; if (!j.wet) { j.wet = 1; for (let i = 0; i < 7; i++) stage.drop(j.x, .05, stage.z(j.s), (Math.random() - .5) * 1.5, 1.5 + Math.random() * 1.6, (Math.random() - .5) * 1.5, .06, [.92, 1, .98], .7, 0); } const f = j.s + j.far * k, y = 4 * j.high * k * (1 - k) - .15; fish.add(j.x + j.side * k * .8, y, stage.z(f), river.heading(f), j.size, { pitch: Math.atan2(4 * j.high * (1 - 2 * k), j.far) * 1.1, roll: Math.sin(t * 16) * .3, c: j.gold ? [3.6, 1.15, .22] : null, glow: j.gold ? 3 : 1 }); if (k >= 1 && !j.done) { j.done = true; stage.sound?.play?.("fish", j.gold ? .8 : .4); for (let i = 0; i < 12; i++) stage.drop(j.x + j.side * .8, .05, stage.z(f), (Math.random() - .5) * 2.4, 1.6 + Math.random() * 2.4, (Math.random() - .5) * 2.4, .07, j.gold ? [1, .85, .5] : [.92, 1, .98], .8, 0); } }
     for (let i = jumps.length - 1; i >= 0; i--) if (jumps[i].done) jumps.splice(i, 1);
     // geese cross the valley high up, now and then, in time with you
     const leg = 1500, g = ((s + 520) % leg) / 640, flight = Math.floor((s + 520) / leg); if (g < 1 && day > .2) { const from = flight % 2 ? 1 : -1, at = s + 190 - 24 * g, cx = river.centre(at) + from * lerp(120, -130, g); for (let i = 0; i < 11; i++) { const arm = i % 2 ? 1 : -1, r = Math.ceil(i / 2); geese.add(cx + from * r * 3.1, 25 + .9 * Math.sin(t * .4 + i) + r * .25, stage.z(at + arm * r * 2.6), from * 1.45, 1.7, { flap: .66 + .34 * Math.sin(beat - r * .5), c: [.7, .7, .8] }); } }
@@ -140,15 +141,15 @@ export default function (stage) {
   const rainbow = new Mesh(arc, stage.R.raw(`in vec3 position; in vec2 at; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec2 vA; void main(){ vA=at; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
     `precision highp float; in vec2 vA; out vec4 o; uniform float uBow; void main(){ float u=vA.x, band=floor(u*7.)/7.; vec3 c=clamp(abs(fract(mix(.78,0.,band)+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); o=vec4(c*smoothstep(0.,.12,u)*smoothstep(1.,.88,u)*smoothstep(0.,.12,vA.y)*smoothstep(1.,.88,vA.y)*uBow,1.); }`, { uniforms: { ...stage.R.U, uBow }, blending: AdditiveBlending, transparent: true, depthWrite: false })); rainbow.frustumCulled = false; stage.R.fx.add(rainbow);
   function weather() {
-    const wet = stage.mood.rain || 0, k = stage.mood.bow || 0; rain.tick(wet); stage.sound?.near?.("waterfall", .4 * wet);
+    const wet = stage.mood.rain || 0, k = stage.mood.bow || 0; rain.tick(wet); stage.sound?.near?.("rain", wet); stage.sound?.near?.("waterfall", stage.home ? 0 : .5 * smooth(13250, 14700, stage.metres) + .5 * swell);
     uBow.value = .36 * k; rainbow.visible = k > .02; if (rainbow.visible) { const cam = stage.R.camera.position, turn = river.heading(stage.s + 60) * .4; rainbow.position.set(cam.x - Math.sin(turn - .10) * 480, cam.y - 20, cam.z - Math.cos(turn - .10) * 480); rainbow.rotation.y = turn; rainbow.scale.setScalar(122); }
   }
 
   // ---- over the great weir: the water rises behind you and carries you across
-  let swell = 0;
+  let swell = 0, carried = stage.s > WEIR - 20;
   function weir(dt) {
     const d = WEIR - stage.s; if (d > 300 || stage.home) return;
-    const want = smooth(130, 6, d); swell += (want - swell) * Math.min(1, dt * 1.2); stage.liftBy = swell * 3.4; stage.R.U.uSwell.value = Math.max(0, stage.liftBy - .1);
+    const want = smooth(130, 6, d); swell += (want - swell) * Math.min(1, dt * 1.2); if (swell > .45 && !carried) { carried = true; stage.sound?.play?.("warmth", 1); } stage.liftBy = swell * 3.4; stage.R.U.uSwell.value = Math.max(0, stage.liftBy - .1);
     if (swell > .1) for (let i = 0; i < 3; i++) if (Math.random() < dt * 40 * swell) stage.drop(stage.pos.x + (Math.random() - .5) * 12, stage.pos.y - .3, stage.pos.z + (Math.random() - .3) * 8, (Math.random() - .5) * 3, 1 + Math.random() * 3, -2, .05 + Math.random() * .12, [.9, 1, .98], 1, 0);
   }
 
@@ -156,9 +157,11 @@ export default function (stage) {
     tick(dt, o) { cable(dt); fly(dt); weir(dt); live(dt, o); weather(); },
     event(name, d) {
       if (name === "graded" && d.clean && river.dry(stage.s + 12) < .5) { if (++clean % 3 === 0) leap(1, false); if (d.streak && d.streak % 10 === 0) leap(6, true); }
+      if (d?.kind === "moths" && /^challenge/.test(name)) stage.sound?.play?.("moths", 1);
+      if (d?.kind === "lock" && name === "challengeStep") stage.sound?.play?.("creak", .45);
       if (name === "challenge" && d.kind === "moths") { eating = d; away = 0; } else if ((name === "challengeDone" || name === "challengeOver") && d.kind === "moths") { eating = null; away = 0; if (name === "challengeDone") { stage.burst(stage.moon.pos, [1, .85, .5], 60, 6); } }
       if (d?.kind === "lock") opening = name === "challengeOver" ? 1 : name === "challengeDone" ? 1 : name === "challenge" ? 0.001 : name === "challengeStep" ? d.got / d.n : opening;
     },
-    dispose() { ropes.forEach(r => r.dispose()); flocks.forEach(q => q.dispose()); rain.dispose(); rainbow.removeFromParent(); arc.dispose(); rainbow.material.dispose(); stage.sound?.near?.("waterfall", 0); stage.remove(wings); stage.liftBy = null; stage.R.U.uSwell.value = 0; },
+    dispose() { ropes.forEach(r => r.dispose()); flocks.forEach(q => q.dispose()); rain.dispose(); rainbow.removeFromParent(); arc.dispose(); rainbow.material.dispose(); stage.sound?.near?.("waterfall", 0); stage.sound?.near?.("rain", 0); stage.remove(wings); stage.liftBy = null; stage.R.U.uSwell.value = 0; },
   };
 }

@@ -72,7 +72,7 @@ const game = {
     this.catchUp(); const at = whereabouts(journey), pretend = !!this.rower.pretend && !trying; if (at.visit && !journey.visit && !pretend) journey.visit = { world: at.world, metres: at.metres, ...(at.home ? { home: true } : {}) };
     if (stage.index !== at.world || !!stage.home !== !!at.home || Math.abs(stage.metres - at.metres) > 30) this.settleIn();
     navigator.storage?.persist?.().catch(() => {}); this.note = "";
-    screens.begin(); sound.start(); globalThis.speechSynthesis?.getVoices();
+    screens.begin(); sound.start(); voice.wake();
     this.row = new Row(this, {
       at, visit: at.visit, plan: journey.plan, wishes: this.wishes(), night: nightOf(Date.now()), stars: journey.stars, stretch: journey.stretch,
       arrived(world) { if (pretend) return; game.catchUp(); journey.world = world; journey.metres = 0; journey.reached = Math.max(journey.reached, world); game.save(); }, ending(part) { if (pretend) return; game.catchUp(); journey.ending = part; game.save(); }, finished() { if (pretend) return; game.catchUp(); journey.finished = true; journey.ending = null; game.save(); },
@@ -140,7 +140,7 @@ function step(t, dt) {
   const { rowing, row } = game, play = rowing ? row.play : null, at = rowing ? null : whereabouts(journey);
   stage.safely(() => voice.tick(t)); if (rowing) stage.safely(() => row.tick(t, dt));
   const world = rowing ? row.world : at.world, metres = rowing ? row.place : at.metres;
-  stage.safely(() => sound.tick(dt, play, metres / WORLDS[world].metres));
+  stage.safely(() => sound.tick(dt, play, metres / WORLDS[world].metres, rowing && !row.silent ? row.erg.state.speed : 0));
   stage.tick(dt, { metres, speed: rowing && !row.silent ? row.erg.state.speed : 0, menu: !rowing, reach: play?.reach ?? 1, boost: rowing && play.boost > 0, power: play?.power ?? null, calm: play?.power === "calm", streak: play ? play.streak : 5, lift: play?.lift ?? 0, pass: item => row.play.pass(item) });
   const [w, m] = rowing && !row.visit ? [world, metres] : [journey.world, journey.metres]; stage.moon.full = stage.home ? 1 : fullness(along(w, m) / TOTAL); document.body.classList.toggle("bare", rowing && !!stage.bare);
   if (rowing && !stage.crossing && row.world === stage.index) { row.show(t); echo.tick(dt, row.time, row.erg.state.metres, row.base - row.offset); }

@@ -132,7 +132,7 @@ export default function (stage) {
     flashes.push({ t, x, y: high, s, c: shape > 1 ? [1.4, 1.0, .55] : colour, k: 1.5 * power });
   }
   function flash(dt) {
-    U.uBlast.value.w *= Math.exp(-dt * 2.6);
+    U.uBlast.value.w *= Math.exp(-dt * 2.6); for (const f of flashes) if (!f.up && f.t - .95 <= stage.time) { f.up = true; sound("rocket", .8); }
     for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i].t <= stage.time) { const f = flashes.splice(i, 1)[0]; if (U.uBlast.value.w < .6) { U.uBlast.value.set(f.x, f.y, stage.z(f.s), f.k * (stage.calm ? .3 : 1)); U.uBlastCol.value.set(...f.c); } if (f.y > 12) sound("firework", clamp(1.2 - Math.abs(f.s - stage.s) / 260, .3, 1)); }
   }
   /** Flowers from both quays, thrown to where the boat will be. */
@@ -250,15 +250,15 @@ export default function (stage) {
   function glass(dt) {
     const d = GLOBE - stage.s; globe.visible = d < 260 && d > -60 && lift >= 0; if (!globe.visible) return; const want = wish?.kind === "globe" ? wish.got / wish.n : lift > 0 ? 1 : swell; swell += (want - swell) * Math.min(1, dt * 1.6); if (lift > 0) lift += dt;
     const p = beside(GLOBE, -1)(0, -4.4), y = 2.4 + 3.4 * swell + (lift > 0 ? 5 * (1 - Math.exp(-lift * .5)) : 0); a.set(p[0], y, stage.z(p[1])); globe.position.copy(a); globe.scale.setScalar(.4 + 3.3 * swell * (1 + .03 * Math.sin(stage.time * 5))); globe.rotation.y = stage.time * .3; halos.add(a.x, a.y, a.z, 4 + 9 * swell, [1, .72, .4], .5);
-    if (lift > 5) { for (let i = 0; i < 160; i++) { const e = Math.acos(1 - 2 * (i + .5) / 160), g = i * 2.4; one(petals, a.x, a.y, a.z, stage.time, Math.sin(e) * Math.cos(g) * 6, Math.cos(e) * 6 + 1, Math.sin(e) * Math.sin(g) * 6, 5, T.C.glass[i % 6], .16, 1, 7); } sound("crystal", 1, 3); sound("splash", .7); lift = -1; }
+    if (lift > 5) { for (let i = 0; i < 160; i++) { const e = Math.acos(1 - 2 * (i + .5) / 160), g = i * 2.4; one(petals, a.x, a.y, a.z, stage.time, Math.sin(e) * Math.cos(g) * 6, Math.cos(e) * 6 + 1, Math.sin(e) * Math.sin(g) * 6, 5, T.C.glass[i % 6], .16, 1, 7); } sound("shatter", .8); lift = -1; }
   }
 
   // ---- the night it all goes out
-  let gone = START > BREAK ? stage.time - 99 : 0, voice = 0; const sink = keep(many(quad, 1, {}, paint.sink, R.fx)), loose = stage.rope(16, .035, [.72, .56, .36]), drop = new Vector3(), fall = new Vector3(); sink.geometry.instanceCount = 1; sink.visible = false; sink.renderOrder = 9; let wet = 0, deep = 0, left = 0;
+  let gone = START > BREAK ? stage.time - 99 : 0, voice = 0, sighed = false; const sink = keep(many(quad, 1, {}, paint.sink, R.fx)), loose = stage.rope(16, .035, [.72, .56, .36]), drop = new Vector3(), fall = new Vector3(); sink.geometry.instanceCount = 1; sink.visible = false; sink.renderOrder = 9; let wet = 0, deep = 0, left = 0;
   if (gone) { stage.quiet = true; stage.moon.present = stage.moon.shown = 0; stage.moon.ropeOn = false; }
   function snap() {      // it breaks while you pull, on the hardest pull of all
     gone = stage.time; left = stage.s; stage.behind = 140; drop.copy(stage.moon.pos); fall.set(0, 1.6, 0).addScaledVector(stage.ahead, stage.speed * .5); stage.moon.ropeOn = false; stage.burst(a.copy(stage.pos).addScaledVector(stage.ahead, -4.5).setY(1), [1, .85, .6], 40, 5); sound("snap", 1); wish = null; cheer = .15; beat = 0;
-    const p = play(); if (p) { p.challenge = null; p.boost = 0; p.charge = 0; p.boosts = false; p.power = null; } stage.quiet = true; stage.voice?.hush?.(); stage.words?.clear?.(); stage.sound?.quiet?.();
+    const p = play(); if (p) { p.challenge = null; p.boost = 0; p.charge = 0; p.boosts = false; p.power = null; } stage.quiet = true; stage.voice?.hush?.(); if (stage.voice) stage.voice.away = true; stage.words?.clear?.(); stage.sound?.quiet?.();
   }
   function night(dt) {
     if (!gone || stage.time - gone > 60) return; const t = stage.time - gone;
@@ -268,7 +268,7 @@ export default function (stage) {
     const bright = under * smooth(13, 6, deep) * (1 + .1 * Math.sin(stage.time * 2)); sink.visible = bright > .005; U.uSink.value.set(drop.x, -deep * .42 - .1, drop.z, bright); U.uSinkD.value = deep; if (wet) { U.uLamp.value.set(drop.x, .4 - deep * .4, drop.z, 5 * bright); U.uLampCol.value.set(.8, .95, .85, .07); }
     // the end of your own rope trails after the boat
     a.copy(stage.pos).addScaledVector(stage.ahead, -3.55); a.y += .42; b.copy(a).addScaledVector(stage.ahead, -lerp(.6, 3.2, smooth(.2, 1.4, t))); b.y = lerp(1.6, .02, smooth(.1, .9, t)); loose.set(a, b, lerp(-.5, .25, smooth(0, .9, t)));
-    dark = t < 1.6 ? -60 : -8 + 22 * (t - 1.6) + 15 * (t - 1.6) ** 2; if (dark > 900) dark = 900;      // every light in the city, from near to far
+    dark = t < 1.6 ? -60 : -8 + 22 * (t - 1.6) + 15 * (t - 1.6) ** 2; if (dark > 900) dark = 900; if (t > 1.5 && t < 4 && !sighed) { sighed = true; sound("dark", 1); }      // every light in the city, from near to far
     U.uCheer.value.set(0, 0);
   }
   // A sentence that is never finished: it begins two pulls before the last, long enough to be heard, and the rope takes the voice with it.
@@ -284,14 +284,14 @@ export default function (stage) {
   const spot = () => { const s = stage.s + 40; return { over: () => (Math.random() - .5) * 2 * Math.min(34, city.halfWidth(s) + 8) }; };
   function step(d) {
     const n = d.got; if (d.type === "strong") { loud(d, n); if (play()) play().score += 100; }
-    if (d.kind === "wake") { goal = Math.max(goal, stage.s + 55 + 62 * n); if (n > 1) rocket(140 + 10 * n, spot().over() * .5, 21, n % 2, .2, undefined, .7); }
+    if (d.kind === "wake") { sound("window", 1, n); goal = Math.max(goal, stage.s + 55 + 62 * n); if (n > 1) rocket(140 + 10 * n, spot().over() * .5, 21, n % 2, .2, undefined, .7); }
     else if (d.kind === "show") { rocket(140 + 10 * n, spot().over() * .6, 20 + 1.5 * n, n % 3 === 0 ? 1 : 0, .1, undefined, .9); if (n > 3) rocket(175, spot().over() * .7, 30, 2, .6); }
     else if (d.kind === "fire") { for (let i = 0; i < 1 + n / 2; i++) rocket(135 + 60 * Math.random(), spot().over(), 26 + 14 * Math.random(), Math.floor(Math.random() * 3), i * .35, undefined, 1 + .05 * n); }
-    else if (d.kind === "forge") forge(n);
-    else if (d.kind === "dragon") { leap = Math.min(1.4, leap + .8); beat = 1.2; sound("drum", 1); cheer = Math.min(.8, cheer + .4); }
-    else if (d.kind === "aria") { beat = 1.3; pulse = 0; goal += 20; cheer = Math.min(.5, cheer + .2); for (const p of operas(stage.s - 40, stage.s + 260)) { const q = beside(p.s, p.side)(0, -7.4); for (let i = 0; i < 46 + 10 * n; i++) { const g = Math.random() * 6.283, v = 3 + Math.random() * 5; one(sparks, q[0], 3, stage.z(q[1]), stage.time + Math.random() * .7, Math.cos(g) * v, 9 + Math.random() * (5 + 2 * n), Math.sin(g) * v, 2.4 + Math.random(), i % 2 ? [1.7, 1.1, .4] : [1.6, .5, .6], .22, .8, 3); } } }
-    else if (d.kind === "quiet") { faded = Math.max(loss(), faded - .17); beat = .5; if (n > 1) release(3, 8, 40); }
-    else if (d.kind === "glide") { release(16); faded = Math.max(loss(), faded - .13); }
+    else if (d.kind === "forge") { forge(n); sound("forge", 1); } else if (d.kind === "globe") sound("glass", .9, n);
+    else if (d.kind === "dragon") { leap = Math.min(1.4, leap + .8); beat = 1.2; sound("drums", 1, n); cheer = Math.min(.8, cheer + .4); }
+    else if (d.kind === "aria") { sound("aria", 1, n); beat = 1.3; pulse = 0; goal += 20; cheer = Math.min(.5, cheer + .2); for (const p of operas(stage.s - 40, stage.s + 260)) { const q = beside(p.s, p.side)(0, -7.4); for (let i = 0; i < 46 + 10 * n; i++) { const g = Math.random() * 6.283, v = 3 + Math.random() * 5; one(sparks, q[0], 3, stage.z(q[1]), stage.time + Math.random() * .7, Math.cos(g) * v, 9 + Math.random() * (5 + 2 * n), Math.sin(g) * v, 2.4 + Math.random(), i % 2 ? [1.7, 1.1, .4] : [1.6, .5, .6], .22, .8, 3); } } }
+    else if (d.kind === "quiet") { faded = Math.max(loss(), faded - .17); beat = .5; if (n > 1) release(3, 8, 40); sound("gift", .8, n); }
+    else if (d.kind === "glide") { sound("gift", .8, n); release(16); faded = Math.max(loss(), faded - .13); }
     else if (d.kind === "race") { rocket(165, spot().over() * .7, 24, n % 2, .1, undefined, .85); }
     else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === d.n - 2) warn(); }
   }
@@ -305,6 +305,7 @@ export default function (stage) {
   }
   function done(d) {
     if (d.type === "strong" || d.kind === "aria" || d.kind === "dragon") confetti(d.type === "strong" ? 260 : 120); cheer = d.type === "soft" || d.type === "rest" ? cheer : 1.4; if (d.type === "strong") { sound("cheer", 1); beat = 1.6; pulse = 0; goal += 60; }
+    if (d.kind === "aria" || d.kind === "dragon") sound("cheer", .9);
     if (d.kind === "wake") for (let i = 0; i < 6; i++) rocket(135 + 12 * i, spot().over() * .8, 20 + 2.5 * i, i % 3, .3 + i * .4, undefined, .9);
     else if (d.kind === "show" || d.kind === "race") { for (let i = 0; i < 8; i++) rocket(135 + 12 * i, spot().over() * .8, 20 + 13 * Math.random(), i % 3, .2 + i * .35); if (d.kind === "race") won = stage.time; }
     else if (d.kind === "fire") { for (let i = 0; i < 13; i++) rocket(135 + 70 * Math.random(), spot().over(), 25 + 22 * Math.random(), i % 3, .2 + i * .33, undefined, 1.15); rocket(190, -4, 38, 3, 5.0, undefined, 1.5); }      // the last one is a moon
@@ -326,6 +327,6 @@ export default function (stage) {
       else if (name === "mark") { beat = 1.4; pulse = 0; cheer = Math.min(1, cheer + .4); }
       if (name === "rebase") for (const m of [sparks, petals]) m.position.z += d;
     },
-    dispose() { for (const m of mine) stage.remove(m); chain.dispose(); loose.dispose(); stage.landMat = null; U.uMoonCol.value.set(1.35, 1.16, .84); if (gone) stage.quiet = false; },
+    dispose() { for (const m of mine) stage.remove(m); chain.dispose(); loose.dispose(); stage.landMat = null; U.uMoonCol.value.set(1.35, 1.16, .84); if (gone) stage.quiet = false; if (stage.voice) stage.voice.away = false; },
   };
 }

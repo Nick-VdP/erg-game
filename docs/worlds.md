@@ -69,14 +69,19 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 
 `stage.sound` makes all of it, from the first tap on. Call it from actors; before that tap, or with a name it does not know, it does nothing. Always the same names, whatever the player listens to: over their own music the same call becomes something short and dull without a note in it.
 
-- `stage.sound.play(name, strength, n)`: one sound. Strength is 0 to 1; `n` counts where things come in a row. All names are in `src/game/sound/effects.js`: `rope`, `moths`, `splash`, `drum` and many more. Strokes, crystals, challenges, boosts and landmarks are already heard; don't play them again.
-- `stage.sound.near(name, strength)`: something that goes on while the boat is near it, such as `waterfall`. Call it as often as you like, and with 0 at the end.
-- `stage.hum(strength)`: one pure tone that stays until you change it.
+- `stage.sound.play(name, strength, n)`: one sound. Strength is 0 to 1; `n` counts where things come in a row. All names are in `src/game/sound/effects.js`. Strokes, crystals, challenges, boosts and landmarks are already heard; don't play them again. When a step of a challenge has a sound of its own, the row's own tick steps back by itself.
+- A new name needs an entry in `EFFECTS` and a place in `HEARD`, the list of what each world has ready; `test/sound.test.js` reads the actors and says so if one is missing. `thing(hits, notes)` sounds in both forms, `voiced(full, own)` is for what has a note or a voice. `lean: [how far, seconds]` lets the music make room.
+- `stage.sound.near(name, strength)`: something that goes on while the boat is near it: `waterfall`, `crowd`, `wind`, `rain`, `hooves`. Call it as often as you like, and with 0 at the end.
+- `stage.hum(strength)`: her own tone. It stays until you change it.
 - `stage.sound.quiet()`: the music lets go. Called at every stroke it stays away.
+- `stage.sound.bare = true`: nothing of the row's own is heard but the oars: no ticks, no praise. The next world puts it back. `stage.sound.still(seconds)`: not a sound at all, for the one moment that needs it.
+- `stage.voice.away = true`: the old rower is not in the story here. His lines are neither said nor shown.
 - `stage.quiet = true`: no calls that count, praise or bring news, for places where nothing should be. They are held back by themselves in the last 150 m of a world, on the way to the next, and for a few seconds after a challenge (`still` in `row.js`). `stage.play.boosts`: whether clean strokes fill the boost here.
 - `stage.sound.energy` and `.beat`: how full the music is and where its beat falls, 0 to 1, for things that glow.
 
-What a world sounds like (key, chords, instruments, layers) is its entry in `src/game/sound/scores.js`.
+What a world sounds like is its entry in `src/game/sound/scores.js`: key, chords, instruments and layers, the air of the place (`bed`), water along the planks that follows the speed (`hull`), and what is heard there now and then (`life`). The music goes through passages (`SHAPES` and `ARCS` in `band.js`): two that carry, then a calm one that is nearly nothing, and always a calm one after a boost.
+
+Timbres are pure functions, worked out in a worker: instruments in `sound/make.js`, what is struck, lit or broken in `things.js`, voices in `throats.js`, water and wind in `beds.js`, oars in `strokes.js`.
 
 ## The map
 

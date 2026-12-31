@@ -2,7 +2,7 @@
 // like fans, doors. A cloud is a skin: rows of corners, pushed out into round heads, with flat triangles between them.
 // Every corner carries how deep it lies in a crease (ao) and how high it sits in its cloud (sway, .1 at the belly to 1 at the
 // crown); the cloud paint in actors/storm.js makes light out of that.
-import { ICO, add, clamp, lerp, mix3, noise, norm, pick, rr, smooth } from "../maths.js";
+import { clamp, cross, lerp, mix3, noise, norm, pick, rr, smooth, sub } from "../maths.js";
 
 export const CLOUD = [[.94, .93, .95], [.90, .90, .94], [.97, .95, .94]];
 const whole = (i, j, k) => { let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1274126177); n = Math.imul(n ^ n >>> 13, 1103515245); return (n ^ n >>> 16) >>> 0; };
@@ -31,9 +31,11 @@ export function torn(B, a, b, c, col = white, m) {
   while ((up === 1) !== (a.on > 0)) [a, b, c] = [b, c, a];      // turn it until a is the one that differs from the others
   const p = mid(a, b, a.on / (a.on - b.on)), q = mid(a, c, a.on / (a.on - c.on)), k = col(); if (up === 1) B.tri(a, p, q, k, m); else { B.tri(p, b, c, k, m); B.tri(p, c, q, k, m); }
 }
-/** The skin over rows of corners. keep(j, i): false for a patch that nobody will ever see. */
-export function skin(B, rows, { keep = null, col = white, m } = {}) {
-  paintCloud(B, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < rows[j].length; i++) { if (keep && !keep(j, i)) continue; const a = rows[j][i], b = rows[j][i + 1], c = rows[j + 1][i], d = rows[j + 1][i + 1]; if ((i + j) % 2) { torn(B, a, b, c, col, m); torn(B, b, d, c, col, m); } else { torn(B, a, b, d, col, m); torn(B, a, d, c, col, m); } } });
+/** The skin over rows of corners. keep(j, i): false for a patch that nobody will ever see. soft: how far the light forgets the single triangle and follows the round shape under it; without that a cloud looks like rock. */
+export function skin(B, rows, { keep = null, col = white, m, soft = .62 } = {}) {
+  const J = rows.length - 1, I = rows[0].length - 1, near = (j, i) => rows[clamp(j, 0, J)][clamp(i, 0, I)], round = rows.map((r, j) => r.map((_, i) => norm(cross(sub(near(j, i + 1), near(j, i - 1)), sub(near(j + 1, i), near(j - 1, i))))));
+  const face = (a, b, c, na, nb, nc) => { let k = B.N.length; torn(B, a, b, c, col, m); for (; k < B.N.length; k += 12) { const n = norm([0, 1, 2].map(e => B.N[k + e] / 127 * (1 - soft) + (na[e] + nb[e] + nc[e]) / 3 * soft)); for (let q = 0; q < 12; q += 4) for (let e = 0; e < 3; e++) B.N[k + q + e] = n[e] * 127; } };
+  paintCloud(B, () => { for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) { if (keep && !keep(j, i)) continue; const a = rows[j][i], b = rows[j][i + 1], c = rows[j + 1][i], d = rows[j + 1][i + 1], A = round[j][i], E = round[j][i + 1], C = round[j + 1][i], D = round[j + 1][i + 1]; if ((i + j) % 2) { face(a, b, c, A, E, C); face(b, d, c, E, D, C); } else { face(a, b, d, A, E, D); face(a, d, c, A, D, C); } } });
 }
 /** Threads that the wind pulls out of an edge from p to q. away: the way they point. */
 function threads(B, p, q, away, long) {
@@ -41,21 +43,20 @@ function threads(B, p, q, away, long) {
 }
 
 // ---- walls beside the way, in layers. Each layer has a rounded face, a sharp lip and a dark underside; wind has drawn the lines
-const Q = [0, .07, .22, .40, .60, .82], OUT = [.10, .88, 1, .96, .82, .50];
 /**
  * One side of a canyon over the stretch from s0. side: -1 left, 1 right. centre(s), line(s): how far from the middle its lips may come at most; foot(s), tall(s): where it begins and how high it is;
  * layers; nose: how far the lips stand out; back: how far each layer stands behind the one below; puff, big: how far its heads bulge and how large they are; on(s): below 0 there is no wall; rim: how far its top runs back.
  */
-export function cliff(B, s0, len, side, { centre, line, foot, tall, layers = 3, nose = 8, back = 4, puff = 3, big = 11, step = 1.75, wave = .55, on = () => 1, rim = 30, key = 0, wisps = .3 }) {
-  const n = Math.round(len / step), j0 = Math.round(s0 / step), rows = [], lips = [];
+export function cliff(B, s0, len, side, { centre, line, foot, tall, layers = 3, nose = 8, back = 4, puff = 3, big = 8, step = 1.34, wave = .55, on = () => 1, rim = 30, key = 0, wisps = .3 }) {
+  const n = Math.round(len / step), rows = [], lips = [], N = Math.max(8, Math.round((tall(s0) + tall(s0 + len)) / 2 / layers / 1.7)); step = len / n; const j0 = Math.round(s0 / step);
   for (let j = 0; j <= n; j++) {
     const J = j0 + j, s = J * step, y0 = foot(s), H = tall(s), o = on(s), row = [], x0 = centre(s), cut = k => (k <= 0 ? 0 : k >= layers ? 1 : (k + wave * (noise(s / 66 + k * 7.3 + key, k * 3.1 + side) - .5) * 2) / layers);
-    const put = (u, y, ds, ao, w, id) => { const p = mark([x0 + side * (line(s) + u + jig(J, id, 3) * step * .3), y + jig(J, id, 5) * step * .3, -(s + ds + jig(J, id, 7) * step * .4 - s0)], ao, w, o); row.push(p); return p; };
+    const put = (u, y, ds, ao, w, id) => { const p = mark([x0 + side * (line(s) + u + jig(J, id, 3) * step * .16), y + jig(J, id, 5) * step * .16, -(s + ds + jig(J, id, 7) * step * .4 - s0)], ao, w, o); row.push(p); return p; };
     for (let k = 0; k < layers; k++) {
-      const a = cut(k), b = cut(k + 1), reach = nose * smooth(.18, .85, noise(s / 31 + k * 11.7 + key, side * 5 + k * 2.3)), rough = smooth(.36, .66, noise(s / 44 + k * 5.1, key + side * 3 + k));
-      Q.forEach((q, i) => { const y = y0 + H * lerp(a, b, q), [h, c] = heads(s + k * 13, y * 1.15 + k * 31 + key * 9, big), f = OUT[i], p = put(nose + back * k - reach * f - puff * lerp(.25, 1, rough) * h * f, y + (i > 1 ? .16 * puff * h * rough : 0), 0, (i ? .55 + .45 * c : .34), (y - y0) / H, k * 8 + i); if (i === 1 && k) (lips[k] ??= []).push(p); });
+      const a = cut(k), b = cut(k + 1), reach = nose * smooth(.18, .85, noise(s / 31 + k * 11.7 + key, side * 5 + k * 2.3)), rough = smooth(.30, .62, noise(s / 44 + k * 5.1, key + side * 3 + k));
+      for (let i = 0; i < N; i++) { const q = i ? .06 + .94 * (i - 1) / (N - 1) : 0, f = i ? 1 - .66 * smooth(.30, 1.04, q) : .08, y = y0 + H * lerp(a, b, q), [h, c] = heads(s + k * 13, y * 1.1 + k * 31 + key * 9, big), p = put(nose + back * k - reach * f - puff * lerp(.55, 1.1, rough) * h * (.3 + .7 * f), y + (i > 1 ? .34 * puff * h : 0), 0, i ? c * lerp(.75, 1, f) : .34, (y - y0) / H, k * (N + 1) + i); if (i === 1 && k) (lips[k] ??= []).push(p); }
     }
-    const u1 = nose + back * (layers - 1); [[3, 1.5], [9, 3.5], [18, 4], [rim, -2]].forEach(([u, dy], i) => { const [h, c] = heads(s + 40, u + key * 5, big * 1.1); put(u1 + u, y0 + H + dy + (i < 3 ? puff * 1.1 * h : 0) - 1, 0, .6 + .4 * c, 1, 90 + i); });
+    const u1 = nose + back * (layers - 1); [[2, 1.2], [6, 3], [11, 4], [18, 4], [rim, -2]].forEach(([u, dy], i) => { const [h, c] = heads(s + 40, u + key * 5, big * 1.1); put(u1 + u, y0 + H + dy + (i < 4 ? puff * 1.1 * h : 0) - 1, 0, c, 1, 900 + i); });
     rows.push(row);
   }
   skin(B, rows);
@@ -64,16 +65,16 @@ export function cliff(B, s0, len, side, { centre, line, foot, tall, layers = 3, 
 
 // ---- halls: a vault over the way, with a rib every so often, like the inside of something very large
 /** centre(s), mid(s): the axis; wide(s), high(s): how far to the sides and up; low: how far down its sides reach; on(s, a): below 0 it is open (a: 0 right, 1.57 above, 3.14 left); ribs: how far apart. */
-export function vault(B, s0, len, { centre, mid, wide, high, low, ribs = 25, depth = 5, on = () => 1, step = 2, sides = 36, key = 0 }) {
-  const n = Math.round(len / step), j0 = Math.round(s0 / step), rows = [], A0 = -.62, A1 = Math.PI + .62, spot = i => (i + .30 * jig(i, 5, 11 + key)) * ribs;
+export function vault(B, s0, len, { centre, mid, wide, high, low, ribs = 25, depth = 5, on = () => 1, step = 1.34, sides = 64, key = 0 }) {
+  const n = Math.round(len / step), rows = []; step = len / n; const j0 = Math.round(s0 / step), A0 = -.62, A1 = Math.PI + .62, spot = i => (i + .30 * jig(i, 5, 11 + key)) * ribs;
   for (let j = 0; j <= n; j++) {
     const J = j0 + j, s = J * step, x0 = centre(s), y0 = mid(s), W = wide(s), H = high(s), row = [], i0 = Math.floor(s / ribs); let rib = 0, minor = 0;
-    for (let i = i0 - 1; i <= i0 + 2; i++) { const d = s - spot(i); rib += Math.exp(-((d / 2.5) ** 2)) * (.75 + .5 * (jig(i, 9, 2) + .5)); const e = s - (spot(i) + spot(i + 1)) / 2; minor += .42 * Math.exp(-((e / 1.8) ** 2)); }
+    for (let i = i0 - 1; i <= i0 + 2; i++) { const d = s - spot(i); rib += Math.exp(-((d / 3.1) ** 2)) * (.75 + .5 * (jig(i, 9, 2) + .5)); const e = s - (spot(i) + spot(i + 1)) / 2; minor += .30 * Math.exp(-((e / 2.2) ** 2)); }
     for (let i = 0; i <= sides; i++) {
       const a = lerp(A0, A1, i / sides), c = Math.cos(a), z = Math.sin(a), up = Math.max(0, z), D = z < 0 ? low : H, arc = a * (W + H) * .5;
-      const [h, cr] = heads(s + 90, arc + key * 50, lerp(15, 10, up)), flow = Math.sin(a * 11 + s * .07 + 3 * noise(s / 40, a * 1.3 + key)) * (1 - up) * 1.1, loose = 1 + .22 * (noise(s / 58 + key, a * .9 + 4) - .5) * 2;
-      const inward = (rib + minor) * depth * lerp(1.15, .75, up) + (1 - Math.min(1, rib)) * h * lerp(2.2, 4.6, up) + flow, X = Math.sign(c) * Math.abs(c) ** .72, Y = Math.sign(z) * Math.abs(z) ** .86;
-      const p = [x0 + X * (W * loose - inward * Math.abs(c) ** .5) + jig(J, i, 3) * .6, y0 + Y * (D * loose - (z > 0 ? inward : 0)) + jig(J, i, 4) * .6, -(s - s0) + jig(J, i, 6) * step * .4]; row.push(mark(p, lerp(.42, 1, Math.min(1, rib + minor * .8)) * (.55 + .45 * cr), .16 + .5 * Math.min(1, rib) + .22 * cr * (1 - up) + .1 * h, on(s, a)));
+      const [h, cr] = heads(s + 90, arc + key * 50, lerp(8.5, 9.5, up)), flow = Math.sin(a * 11 + s * .07 + 3 * noise(s / 40, a * 1.3 + key)) * (1 - up) * 1.1, loose = 1 + .22 * (noise(s / 58 + key, a * .9 + 4) - .5) * 2;
+      const inward = (rib + minor) * depth * lerp(1.05, .75, up) * (.7 + .4 * h) + (1 - .6 * Math.min(1, rib)) * h * lerp(4.0, 5, up) + flow, X = Math.sign(c) * Math.abs(c) ** .72, Y = Math.sign(z) * Math.abs(z) ** .86;
+      const p = [x0 + X * (W * loose - inward * Math.abs(c) ** .5) + jig(J, i, 3) * .3, y0 + Y * (D * loose - (z > 0 ? inward : 0)) + jig(J, i, 4) * .3, -(s - s0) + jig(J, i, 6) * step * .2]; row.push(mark(p, lerp(.42, 1, Math.min(1, rib + minor * .8)) * (.55 + .45 * cr), .16 + .5 * Math.min(1, rib) + .22 * cr * (1 - up) + .1 * h, on(s, a)));
     }
     rows.push(row);
   }
@@ -92,12 +93,12 @@ const BODY = {
  * at: its foot. h: how high, R: how wide. lean: how far its crown stands off, [x, z]. big: how large its heads are; puff: how far they bulge; flat: how much narrower it is along the way; drift: how far the wind has blown its anvil to one side.
  * seen(normal): false for sides nobody will ever see.
  */
-export function mass(B, at, h, R, { body = "tower", lean = [0, 0], big = Math.max(2.4, R * .55), puff = R * .20, cell = Math.max(1.3, R * .20), seen = null, m, col, sides, flat = 1, drift = 0, key = Math.floor(rr(0, 999)) } = {}) {
-  const P = BODY[body], n = sides ?? clamp(Math.round(6.283 * R / cell), 9, 30), turn = rr(0, 6.28), rows = [], w0 = rr(0, 6), w1 = rr(0, 6), top = P.at(-1)[1], foot = Math.min(...P.map(p => p[1])), list = [];
+export function mass(B, at, h, R, { body = "tower", lean = [0, 0], big = Math.max(2.4, R * .80), puff = R * .34, cell = Math.max(1.1, R * .15), seen = null, m, col, sides, flat = 1, drift = 0, key = Math.floor(rr(0, 999)) } = {}) {
+  const P = BODY[body], n = sides ?? clamp(Math.round(6.283 * R / cell), 10, 44), turn = rr(0, 6.28), rows = [], w0 = rr(0, 6), w1 = rr(0, 6), top = P.at(-1)[1], foot = Math.min(...P.map(p => p[1])), list = [];
   P.forEach((p, i) => { if (!i) return list.push(p); const o = P[i - 1], k = Math.max(1, Math.round(Math.hypot((p[0] - o[0]) * R, (p[1] - o[1]) * h) / (cell * 1.25))); for (let e = 1; e <= k; e++) list.push([0, 1, 2].map(c => lerp(o[c], p[c], e / k))); });
   list.forEach(([r, t, rough], j) => {
     const row = [], off = t * t, blown = body === "anvil" && t > .8 ? Math.max(0, r - .9) : 0; for (let i = 0; i <= n; i++) {
-      const k = i % n, a = turn + (k + .3 * jig(k, j, key)) / n * 6.283, wide = R * r * (1 + .10 * Math.sin(a * 2 + w0 + t * 2) + .07 * Math.sin(a * 3 + w1 - t * 3)), [H, c] = heads(a * R * .9 + key, t * h + key * 3, big), out = wide + puff * rough * H * Math.min(1, r * 2.2) + (rough === 0 ? jig(k, j, key + 5) * R * .16 : 0) + blown * R * (.34 * Math.cos(a) * Math.sign(drift) + .30 * (noise(a * 1.9 + key, key) - .5) + .16 * jig(k, 3, key)), y = at[1] + t * h + puff * rough * H * (1 - Math.min(1, r * 1.1)) * .9;
+      const k = i % n, a = turn + (k + .3 * jig(k, j, key)) / n * 6.283, wide = R * r * (rough ? .86 : 1) * (1 + .10 * Math.sin(a * 2 + w0 + t * 2) + .07 * Math.sin(a * 3 + w1 - t * 3)), [H, c] = heads(a * R * .9 + key, t * h + key * 3, big), out = wide + puff * rough * H * Math.min(1, r * 2.2) + (rough === 0 ? jig(k, j, key + 5) * R * .16 : 0) + blown * R * (.34 * Math.cos(a) * Math.sign(drift) + .30 * (noise(a * 1.9 + key, key) - .5) + .16 * jig(k, 3, key)), y = at[1] + t * h + puff * rough * H * (1 - Math.min(1, r * 1.1)) * .9;
       row.push(mark([at[0] + lean[0] * off + drift * blown * R * .32 + Math.cos(a) * out, y + jig(k, j, key + 9) * cell * .25, at[2] + lean[1] * off + Math.sin(a) * out * flat], rough ? c : .9, (t - foot) / (top - foot)));
     } rows.push(row);
   });
@@ -133,16 +134,14 @@ export function wisp(B, at, R) {
   const n = 7, S = 6, bend = rr(-.35, .35), rows = Array.from({ length: n + 1 }, (_, j) => { const t = j / n, w = Math.sin(Math.PI * t ** .75) ** .8 * rr(.8, 1.15), x = at[0] + bend * R * Math.sin(t * 3), y = at[1] + .22 * R * Math.sin(t * 2.4 + bend * 5); return Array.from({ length: S + 1 }, (_, k) => { const a = k % S / S * 6.283, up = Math.sin(a); return mark([x + Math.cos(a) * R * .55 * w, y + up * R * (up > 0 ? .34 : .14) * w, at[2] + (.5 - t) * R * 4.6], .92, .45 + .5 * up); }); });
   skin(B, rows); paintCloud(B, () => { for (let j = 1; j + 2 < n; j++) for (const k of [0, 3]) if (rr(0, 1) < .6) threads(B, rows[j][k], rows[j + 1][k], [k ? -.5 : .5, 0, 1], R * .9); });
 }
-/** A curl: a ribbon of cloud that the wind has rolled over at its crest, like the head of a fern. It bends towards +x, turned by turn. */
-const CURL = Array.from({ length: 27 }, (_, i) => { const t = i / 26; if (t < .42) { const u = t / .42; return [-.58 + .30 * u ** 2.2, .74 * u]; } const u = (t - .42) / .58, a = Math.PI - u * 8.6, r = .30 * (1 - .74 * u ** .85); return [.02 - .30 * .74 * u ** .85 * .15 + Math.cos(a) * r, .74 + Math.sin(a) * r * .96]; });
-export function curl(B, at, tall, wide, turn) {
-  const k = CURL.length, m = 4, cs = Math.cos(turn), sn = Math.sin(turn), thick = i => tall * .105 * (1 - .72 * i / (k - 1)), place = (l, y, z) => [at[0] + l * cs + z * sn, at[1] + y, at[2] - l * sn + z * cs], rows = [];
-  for (let i = 0; i < k; i++) {
-    const [l, y] = CURL[i], o = CURL[Math.max(0, i - 1)], q = CURL[Math.min(k - 1, i + 1)], nx = -(q[1] - o[1]), ny = q[0] - o[0], L = Math.hypot(nx, ny) || 1, f = i / (k - 1), W = wide * (i < 3 ? 1.5 - .16 * i : 1) * (1 - .55 * f), row = [];
-    for (const [s, v] of [...Array.from({ length: m + 1 }, (_, e) => [1, e / m * 2 - 1]), ...Array.from({ length: m + 1 }, (_, e) => [-1, 1 - e / m * 2]), [1, -1]]) { const d = s * thick(i) * .5 * (1 - .45 * v * v), stir = 1 + .03 * jig(i, Math.round(v * 9), 7); row.push(mark(place((l * tall + nx / L * d) * stir, (y * tall + ny / L * d) * stir, v * W * .5), s < 0 ? lerp(1, .62, smooth(.4, .9, f)) : 1, .25 + .72 * Math.min(1, y))); }
-    rows.push(row);
-  }
-  skin(B, rows); paintCloud(B, () => { for (let i = 9; i < 17; i++) for (const e of [0, m]) if (rr(0, 1) < .55) threads(B, rows[i][e], rows[i + 1][e], [-cs * .5, .5, sn * .5 + (e ? .6 : -.6)], tall * rr(.05, .14)); });
+/** A mare's tail: a plume of the finest cloud, as tall as a tower and as thin as a feather, that the wind has bent over. bend: which way it leans, [x, z], as a share of its height. */
+export function plume(B, at, tall, wide, bend) {
+  const n = 15, L = Math.hypot(...bend) || 1, out = [bend[1] / L, -bend[0] / L], turn = rr(-.35, .35), cs = Math.cos(turn), sn = Math.sin(turn), across = [out[0] * cs - out[1] * sn, out[0] * sn + out[1] * cs], fold = rr(.18, .4);
+  const spine = t => { const a = t * 1.9; return [at[0] + bend[0] * tall * (.10 * t + .62 * (1 - Math.cos(a))), at[1] + tall * (Math.sin(a) * .92 + .10 * t), at[2] + bend[1] * tall * (.10 * t + .62 * (1 - Math.cos(a)))]; }, vane = t => wide * (.10 + .90 * smooth(0, .34, t)) * (1 - smooth(.52, 1, t) * .96);
+  paintCloud(B, () => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+    const t = i / n, v = (i + 1) / n, p = spine(t), q = spine(v), w0 = vane(t) * rr(.82, 1.12), w1 = vane(v) * rr(.82, 1.12), lag = .10 + .05 * rr(0, 1), e = (c, w, u) => { const b = spine(Math.max(0, u - lag * (1 - u * .5))); return mark([b[0] + across[0] * s * w, b[1] - fold * w, b[2] + across[1] * s * w], .86, .5 + .5 * u); }, P = mark(p, 1, .45 + .5 * t), Q = mark(q, 1, .45 + .5 * v), a = e(p, w0, t), b = e(q, w1, v), split = rr(0, 1) < .3 ? mid(Q, b, .55) : b, m = [.05 + .07 * t, 0, .1];
+    B.tri(P, Q, a, white(), m); B.tri(Q, split, a, white(), m);
+  } });
 }
 /** One wing of a door that the storm shuts, from its torn seam in the middle of the way out to side * 34. The two wings fit into each other like teeth. */
 export function door(B, side) {
