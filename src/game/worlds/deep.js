@@ -194,46 +194,32 @@ function light(s) {
   return o;
 }
 
-// ---- what is asked, at a rowed metre (0: at the ice). Nobody speaks until she is found, so nothing before that has a line of its own.
+// ---- what is asked, at a rowed metre (0: at the ice), and how, where that is said every time
 const ASKS = [
-  [430, "hum", "soft", 4, "4 long glides", "She was here"],
-  [1462, "school", "even", 6, "6 even strokes", "They let you in"],
-  [2121, "whale", "rest", 5, "Rest. Look left.", "It saw you"],
-  [2830, "jelly", "even", 6, "6 even strokes", "They glow with you"],
-  [3535, "hull", "hold", 5, "5 equal pulls", "Straight through"],
-  [4330, "hum", "soft", 4, "4 long glides", "Further. Deeper."],
-  [5152, "angler", "strong", 5, "Not her! 5 strong pulls", "Gone"],
-  [6163, "lake", "rest", 5, "Rest. Listen.", "That was her"],
-  [6790, "hum", "soft", 5, "5 long glides", "Closer"],
-  [7473, "found", "rest", 5, "Stop. Be still.", "Her"],
-  [7560, "haul", "hold", 6, "6 equal pulls", "Off the bottom", "Now lift. Steady, or the knot slips."],
-  [8640, "reef", "even", 8, "8 even strokes", "Awake", "It was never grey down here. Only dark."],
-  [9330, "ships", "hold", 6, "6 equal pulls", "All hands lit", "Those lamps drowned too. Remind them."],
-  [9860, "jelly", "even", 6, "6 even strokes", "They'll come along"],
-  [10170, "haul", "strong", 6, "6 strong pulls", "Over the ledge", "This is the heavy part. I remember it."],
-  [10950, "hum", "soft", 5, "5 long glides", "She is humming"],
-  [11572, "calf", "rest", 5, "Rest. Look left.", "They'll remember"],
-  [12200, "kelp", "hold", 7, "7 equal pulls", "Look up"],
-  [12960, "haul", "strong", 6, "6 strong pulls", "Nearly light"],
-  [13760, "haul", "soft", 5, "5 long glides", "Easy"],
-  [14420, "haul", "even", 7, "7 even strokes", "Almost there"],
-  [0, "ice", "strong", 7, "7 strong. Break it!", "Through!", "Pull where it is brightest."],
+  [430, "hum", "soft", 4],
+  [1462, "school", "even", 6],
+  [2121, "whale", "rest", 5, "look left"],
+  [2830, "jelly", "even", 6],
+  [3535, "hull", "hold", 5],
+  [4330, "hum", "soft", 4],
+  [5152, "angler", "strong", 5],
+  [6163, "lake", "rest", 5, "listen"],
+  [6790, "hum", "soft", 5],
+  [7473, "found", "rest", 5],
+  [7650, "haul", "hold", 6],
+  [8640, "reef", "even", 8],
+  [9330, "ships", "hold", 6],
+  [9860, "jelly", "even", 6],
+  [10170, "haul", "strong", 6],
+  [10950, "hum", "soft", 5],
+  [11572, "calf", "rest", 5, "look left"],
+  [12200, "kelp", "hold", 7],
+  [12960, "haul", "strong", 6],
+  [13760, "haul", "soft", 5],
+  [14420, "haul", "even", 7],
+  [0, "ice", "strong", 7],
 ];
-const BEATS = [
-  { at: 6, do: "dive" }, { at: 1720, do: "edge" }, { at: 2110, do: "whale" }, { at: 5100, do: "angler" }, { at: 7000, do: "near" },
-  { at: 7700, say: "It was very quiet up here without you two." }, { at: 7930, say: "The rope broke. Not you. Ropes do that." }, { at: 9640, say: "From here on, everything is up." },
-  { at: 10556, say: "That is older than writing. Look what is on the rope." }, { at: 11550, say: "Here comes a big one, with a small one." }, { at: 11780, say: "They only sing when she is in the water." }, { at: 12420, say: "Green. I had forgotten green." },
-  { at: 13060, say: "You have not let go once. I noticed." }, { at: 14020, say: "There is no way out up there. You make one." }, { at: 14144, say: "He is waiting for summer. Leave him be." },
-];
-const BEFORE = [
-  [0, "The rope broke, and every light went out with her. There is one way to look for her, and it is down."],
-  [1200, "No voice. No rope. Only water, and something far below that hums."],
-  [3000, "Easy strokes let the boat sink. When it is quiet enough, you can hear her."],
-  [5400, "It is very dark now. The hum is stronger when you rest."],
-  [7500, "Found, among the bones of something that sang. It is a long way up."],
-  [10000, "Whatever she passes takes its colour back."],
-  [13300, "The light above is white, and it does not move. Ice."],
-];
+const BEATS = [{ at: 6, do: "dive" }, { at: 1720, do: "edge" }, { at: 2110, do: "whale" }, { at: 5100, do: "angler" }, { at: 7000, do: "near" }];
 
 const scenery = t => D.dress(t, { kindAt, kept, obstacles, arches, reefs, pools, poolAt, waterY, centre, halfWidth, TOWER, GREAT_SHIP, HULL, STATUES, FOUND, END, ANGLER, sleeper, whales, smokers });
 
@@ -242,12 +228,10 @@ const deep = defineWorld({
   centre, halfWidth, waterY, land, paint, scenery, obstacles, kept, light, treasure,
   view: { free: true, dist: 13.5, high: 4.3, pitch: -.15, fov: 46 },
   boosts: false,        // until she is found: then the actors switch it on
-  boost: { name: "Moonrise", call: "3 big pulls!" },
-  marks: ["Harbour", "Edge", "Jelly", "Mast", "Black", "Lake", "Silent", "Ember", "Coral", "Lamplit", "Whale", "Kelp", "Sunken", "Ice", "Morning"], markWord: "Bell",
+  marks: ["Harbour", "Edge", "Jellyfish", "Mast", "Black", "Lake", "Silent", "Red", "Coral", "Lamp", "Whale", "Seaweed", "Ship", "Ice", "Morning"], markWord: "Bell",
   places: { hums, arches, reefs, schools, pools },
-  challenges: (s0, s1) => ASKS.map(([m, kind, type, n, call, done, say]) => ({ s: m === 0 ? END - 190 : at(m), kind, type, n, call, done, say, ...(type === "rest" ? { seconds: 18 } : {}) })).filter(c => c.s >= s0 && c.s < s1),
-  foundSay: "There she is.",      // said by the actors, at the moment the rope is tied
-  beats: BEATS, before: BEFORE, after: { crossing: "white", say: "Breathe." },
+  challenges: (s0, s1) => ASKS.map(([m, kind, type, n, how]) => ({ s: m === 0 ? END - 190 : at(m), kind, type, n, how, ...(type === "rest" ? { seconds: 18 } : {}) })).filter(c => c.s >= s0 && c.s < s1),
+  beats: BEATS, after: { crossing: "white" },
 });
 export default deep;
 export { hums, arches, reefs, schools, pools };

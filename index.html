@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Let It Run</title>
 <meta name="description" content="A game you play by rowing.">
-<meta name="theme-color" content="#0d2f3d">
+<meta name="theme-color" content="#2b2140">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preload" href="lib/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/fonts/londrina-solid-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="lib/fonts/averia-serif-libre-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="src/game/style.css">
+<link rel="stylesheet" href="src/game/rowing.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -19,9 +21,9 @@
 <div id="line" aria-live="polite"></div>
 <div id="chips"></div>
 <main id="menu"></main>
-<div id="tools"><button id="end">End row</button><button id="mute">Sound off</button><p id="resume">Pull to go on</p></div>
+<div id="tools"><button id="end" class="paper">End row</button><button id="mute" class="paper">Sound off</button><p id="resume" class="paper">Pull to go on</p></div>
 <p id="fps" hidden></p>
-<div id="loading" role="status"><img src="icon.svg" alt="" width="132" height="132"><span>Building the world</span><span id="built" class="soft"></span></div>
+<div id="loading" role="status"><img src="icon.svg" alt="" width="132" height="132"><span>Building the world</span><span id="built"></span></div>
 <script type="module" src="src/game/main.js"></script>
 </body>
 </html>

@@ -146,6 +146,7 @@ export function makeFigures(stage, sky) {
     make: kind => new Figure(kind), clear() { ns = nl = 0; },
     /** A star or a line of one's own among theirs. */
     star(x, y, z, size, r = 1, g = .95, l = .84, glow = 1) { if (ns >= MAXS) return; a.set(x, y, z); m4.compose(a, q4.identity(), k3.setScalar(size)); stars.setMatrixAt(ns, m4); stars.geometry.attributes.tint.setXYZW(ns++, r, g, l, glow); },
+    line(ax, ay, az, bx, by, bz, thick, glow = 1) { if (nl >= MAXL) return; a.set(ax, ay, az); d.set(bx - ax, by - ay, bz - az); const len = d.length() || .01; m4.compose(a, q4.setFromUnitVectors(Z, d.divideScalar(len)), k3.set(thick, thick, len)); rays.setMatrixAt(nl, m4); rays.geometry.attributes.tint.setXYZW(nl++, 1, 1, 1, glow); },
     done() { stars.count = ns; rays.count = nl; for (const m of [stars, rays]) { m.instanceMatrix.needsUpdate = m.geometry.attributes.tint.needsUpdate = true; } },
     dispose() { for (const m of [stars, rays]) stage.remove(m); },
   };

@@ -21,6 +21,7 @@ const SHAPES = {
 };
 const ARCS = [["open", "flow", "alone"], ["low", "full", "still"], ["bare", "open", "alone"], ["flow", "full", "still"], ["open", "bare", "alone"], ["low", "flow", "still"]];
 const CALM = [23, 31], CARRY = [40, 56];       // seconds
+const UNDER = .35;             // what is left of everything that runs and beats while somebody tells something (band.under): then long notes carry the music
 /** What runs through a boost: up, in thirds, over the top, and a call with its answer. */
 const RUNS = [[0, 1, 2, 3, 4, 5, 6, 7], [0, 2, 1, 3, 2, 4, 3, 5], [2, 3, 4, 5, 6, 5, 4, 3], [0, 1, 2, 4, -1, 2, 4, 5]];
 const BOOSTS = ["run", "wide", "call", "hymn"];
@@ -164,13 +165,13 @@ export class Band {
     }
     if (this.song >= 0) this.#turn(s.under[this.song >> 1], t);
     if (this.padded && !this.pad.voices.length) this.#turn(this.steps, t);
-    const { shape, gain } = this;
+    const { shape } = this, gain = this.under ? Math.min(.8, this.gain) : this.gain;
     this.pad.swell(s.padLevel * (this.boost ? Math.max(1, this.held) : this.held) * (.9 + .3 * k) * (.7 + .3 * this.heat), s.shade[1] * this.bright * (.7 + .4 * k) * (1 + .25 * this.heat), t, .15);
     // the weight of the pull: the lowest note lands with it
     const weight = s.thin ? clamp(1 - this.progress * 1.6) : 1, full = (.7 + .3 * this.heat) * (this.boost ? Math.max(1, shape.bass) : this.plain ? .9 : shape.bass) * (shape.calm && !this.boost ? 1 : gain);
     this.note(s.bass, this.root(33), s.bassLevel * (.45 + .7 * k) * weight * full, t, 1, s.wet ?? 1);
     s.layers.forEach((l, i) => {
-      const mask = this.boost && i < 2 ? Math.max(.8, shape.layers[i]) : shape.layers[i] ?? 0, here = smooth(l.from, l.from + .14, this.heat) * (l.after ? smooth(l.after, l.after + .07, this.progress) : 1) * (s.layers.length > 1 ? mask : 1) * (this.boost ? 1.3 : gain) * (this.song >= 0 && i ? .45 : 1) * (this.boost && i > 1 && !l.free ? 0 : 1) * (s.thin ? clamp(1.1 - this.progress * 1.5) : 1); if (here < .05 || this.bar % (l.every ?? 1)) return;
+      const mask = this.boost && i < 2 ? Math.max(.8, shape.layers[i]) : shape.layers[i] ?? 0, here = smooth(l.from, l.from + .14, this.heat) * (l.after ? smooth(l.after, l.after + .07, this.progress) : 1) * (s.layers.length > 1 ? mask : 1) * (this.boost ? 1.3 : gain) * (this.song >= 0 && i ? .45 : 1) * (this.boost && i > 1 && !l.free ? 0 : 1) * (s.thin ? clamp(1.1 - this.progress * 1.5) : 1) * (this.under ? UNDER : 1); if (here < .05 || this.bar % (l.every ?? 1)) return;
       const p = l.patterns[this.picked[i]], notes = this.pools[i];
       for (let j = 0; j < p.length; j++) {
         if (p[j] === ".") continue;
@@ -182,7 +183,7 @@ export class Band {
   }
   /** Half a minute that is more than the rest, and not the same twice. It arrives, grows, and lets go before it is over. */
   #boost(t) {
-    const s = this.score, n = this.boosted++, { beat } = this, notes = pool(s, this.steps, 60, 100), at = j => notes[Math.min(notes.length - 1, j)], k = this.boostLeft > 0 && this.boostLeft < beat * 2.2 ? .55 : lerp(.85, 1.1, clamp(n / 7)); if (!n) { this.lift = (this.lift + 1 + Math.floor(Math.random() * 3)) % 4; if (BOOSTS[this.lift] === "hymn" && s.theme && this.song < 0) this.song = 0; }
+    const s = this.score, n = this.boosted++, { beat } = this, notes = pool(s, this.steps, 60, 100), at = j => notes[Math.min(notes.length - 1, j)], k = (this.boostLeft > 0 && this.boostLeft < beat * 2.2 ? .55 : lerp(.85, 1.1, clamp(n / 7))) * (this.under ? UNDER : 1); if (!n) { this.lift = (this.lift + 1 + Math.floor(Math.random() * 3)) % 4; if (BOOSTS[this.lift] === "hymn" && s.theme && this.song < 0) this.song = 0; }
     const kind = BOOSTS[this.lift], hit = (v, level, x) => this.later("drum", v, level * k, t + x * beat, 1, 1);
     if (kind === "run") { const run = RUNS[(n >> 1) % RUNS.length]; if (n < 3 || n % 2 === 0) for (let j = 0; j < 8; j++) if (run[j] >= 0) this.later(s.run, at(run[j]), .105 * k * (1 - j * .07), t + j / 16 * beat, j % 2 * 2, 1); hit(0, .25, 0); hit(1, .15, .5); }
     else if (kind === "wide") { for (let j = 0; j < 6; j++) this.later(s.run, at(j), .105 * k * (1 - j * .05), t + j * .038, j % 3, 3); if (n % 2) for (let j = 0; j < 4; j++) this.later(s.run, at(5 - j), .060 * k, t + (.5 + j * .06) * beat, 2 - j % 3, 3); hit(0, .30, 0); }

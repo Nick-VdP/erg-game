@@ -18,7 +18,8 @@ export default function (stage) {
   // ---- she, where she belongs: over the river, always ahead, and whole on the water
   let yaw = null;
   stage.skyward = (out, dt) => {
-    const cam = R.camera, menu = stage.o?.menu, tall = cam.aspect < 1, want = menu ? cam.rotation.y + (tall ? -.008 : .25) : river.heading(stage.s + 60) * .35 - .02, up = menu ? (tall ? .132 : .165) : .238; if (yaw === null) yaw = want; yaw += (want - yaw) * Math.min(1, dt * (menu ? 3 : .25)); if (!menu && !tall) { const c = cam.rotation.y, w = 195 * cam.aspect, half = Math.tan(cam.fov * .008727) * cam.aspect, k = clamp(yaw - c, .118 - Math.atan((w - 168) / w * half), Math.max(0, Math.atan((w - 276) / w * half) - .095)); yaw += (c + k - yaw) * Math.min(1, dt * 1.5); }      // never behind the display, whatever the shape of the screen
+    const cam = R.camera, menu = stage.o?.menu, tall = cam.aspect < 1, want = menu ? cam.rotation.y + (tall ? -.008 : .25) : river.heading(stage.s + 60) * .35 - .02, up = menu ? (tall ? .132 : .165) : clamp(cam.rotation.x + cam.fov * .008727 - .098, .13, .238);      // while something is told the view tips down, and she comes with it
+    if (yaw === null) yaw = want; yaw += (want - yaw) * Math.min(1, dt * (menu ? 3 : .25)); if (!menu && !tall) { const c = cam.rotation.y, w = 195 * cam.aspect, half = Math.tan(cam.fov * .008727) * cam.aspect, k = clamp(yaw - c, .118 - Math.atan((w - 168) / w * half), Math.max(0, Math.atan((w - 276) / w * half) - .095)); yaw += (c + k - yaw) * Math.min(1, dt * 1.5); }      // never behind the display, whatever the shape of the screen
    
     dir.set(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)); out.copy(dir).multiplyScalar(far).add(cam.position); const t = Math.max(0, far * Math.cos(up) - 28); out.y -= U.uRise.value * (Math.sqrt(t * t + 3600) - 60);
     moon.pos.copy(out).addScaledVector(stage.moved, -.86); moon.vel.set(0, 0, 0); moon.full = 1; moon.grow = far * (menu && tall ? .064 : .076) / .95;
@@ -28,7 +29,7 @@ export default function (stage) {
   // ---- the old rower, in the stern
   const aboard = stage.s < -40, parts = Object.fromEntries(["body", "head", "arm"].map(k => { seed(9); return [k, stage.mesh(B => { if (aboard && k === "body") B.tf = p => (p[1] < .10 ? [p[0] * .84, p[1] < 0 ? p[1] * .42 : p[1], p[2]] : p); elder(B, k); }, { jit: .03 })]; }));      // in the boat with the legs drawn up, or the boots would go through its floor
   for (const m of Object.values(parts)) { m.matrixAutoUpdate = false; stage.boat.group.add(m); }
-  stage.bare = aboard;      // the display comes back with the first stroke
+  stage.bare = aboard;      // on the night of the story nothing is counted: the display only comes back for somebody who rows on, past the jetty. On other evenings it comes with the first stroke
   const bank = river.centre(JETTY) - river.halfWidth(JETTY) + 3.2; if (!aboard) for (const m of Object.values(parts)) stage.R.world.add(m);      // on the night of the story in your boat, afterwards on your jetty
   let face = 0, nod = 0;
   function sit(dt) {
@@ -58,10 +59,10 @@ export default function (stage) {
      if (stage.s > -24 && wings.left && (late += dt) > .35) { late = 0; wings.shed(); } wings.tick(dt); }
 
   // ---- while you rest, the view opens
-  let wide = 0; stage.shot = () => ({ dist: lerp(13, 15.5, wide), high: lerp(3.6, 3.2, wide), pitch: lerp(.012, .036, wide), fov: lerp(47, 50, wide), side: lerp(.30, .24, wide) });
+  let wide = 0; stage.shot = () => ({ dist: lerp(13, 15.5, wide), high: lerp(3.6, 3.2, wide), pitch: lerp(.012, .036, wide), fov: lerp(47, 50, wide) + 8 * (stage.told ?? 0), side: lerp(.30, .24, wide) });
   return {
     tick(dt, o) { inner.tick(dt, o); moon.dim = 0; wide += ((stage.still > 1.5 ? 1 : 0) - wide) * Math.min(1, dt * .35); sit(dt); mended(); quay(); glow(); moult(dt); },
-    event(name, d) { inner.event(name, d); if (name === "drive") stage.bare = false; if (name === "recovery") wings?.shed(); },
+    event(name, d) { inner.event(name, d); if (name === "drive") stage.bare = aboard && stage.s < 160; if (name === "recovery") wings?.shed(); },
     dispose() { inner.dispose(); cable.dispose(); stage.bare = false; if (wings) { wings.dispose(); stage.quiet = stage.hush = false; } U.uLampCol.value.set(1, .86, .60, .22); U.uPath.value.w = 0; U.uSunIn.value = 1; R.finalU.uTint.value.set(1, 1, 1); moon.mesh.userData.noMirror = false; for (const m of [...Object.values(parts), ...post, ...light]) stage.remove(m); U.uMoonCol.value.copy(lamp); },
   };
 }

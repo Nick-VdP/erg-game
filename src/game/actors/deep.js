@@ -4,6 +4,7 @@ import { clamp, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
 import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, STATUES, WHALE, bellAt, jellies, poolAt, pools, room, schools, sleeper, smokers } from "../worlds/deep.js";
 import * as D from "../worlds/deep-models.js";
+import { telling } from "./told.js";
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), COLD = [.42, .74, 1], BOXES = 512;
 
@@ -102,9 +103,16 @@ export default function (stage) {
   const herBed = out => out.set(deep.centre(FOUND) + 2.6, deep.waterY(FOUND) - 17.35 + BED + moon.size * .8, FOUNDZ());      // a little beside your way, or the boat would hide her
   /** Where she hangs while you haul: low behind you, so that you see what you are lifting. */
   const hauled = out => { const t = stage.time; return out.copy(stage.pos).addScaledVector(stage.ahead, -(5.6 + moon.size)).addScaledVector(stage.right, -.9 - 2.4 * wide.stone + Math.sin(t * .37) * .5).setY(stage.pos.y + 1.95 + Math.sin(t * 1.1) * .15); };
+  // she goes up to the ice by herself, lays her cheek against it, and it begins to run
+  const { told, since } = telling(stage), under9 = V(); let cheek = 0;
+  function against(dt) {
+    const up = told("deep-09") && since("deep-09", "went up") > 0 && since("deep-09", "not break it") < 1.6; cheek = clamp(cheek + dt * (up ? .42 : -.5)); if (cheek <= 0) return;
+    const s = stage.s + 31, x = deep.path(s) - 6, roof = Math.min(roofAt(x, s), roofAt(x + 2, s + 3), roofAt(x - 2, s - 3)); under9.set(x, roof - moon.size * 1.25, stage.z(s)); if (cheek < .9) return;
+    halos.add(x, roof - .3, under9.z, 13 + 2 * Math.sin(stage.time * 2), [1, .80, .46], .55 * (cheek - .9) * 10); if (Math.random() < dt * 26) stage.drop(x + rnd(-3, 3), roof - .4, under9.z + rnd(-3, 3), 0, -1, 0, rnd(.05, .12), [.8, .96, 1], 1.6, .5, 3);
+  }
   const pin = p => { moon.pos.copy(p).addScaledVector(stage.moved, -.86); moon.vel.set(0, 0, 0); };
   stage.moonAt = out => {
-    if (tied > 8.2) { hauled(out); return; }
+    if (tied > 8.2) { hauled(out); if (cheek > .005) out.lerp(under9, cheek * cheek * (3 - 2 * cheek)); return; }
     if (tied >= 0) { herBed(a); a.z = stage.z(Math.max(FOUND, stage.s + 2)); b.copy(stage.pos).addScaledVector(stage.right, -5 - moon.size * .5).addScaledVector(stage.ahead, .6); b.y += 1.5; out.lerpVectors(a, b, ease((tied - .7) / 2.7)); hauled(b); out.lerp(b, ease((tied - 4.6) / 3.6)); pin(out); return; }      // up to the rower's side, where the two of them are in one picture, and only then behind
     if (sinking) { const d = Math.max(0, stage.s); out.set(deep.centre(stage.s + 12 + d * .3) + 2, stage.pos.y + 3.4 - d * .062, stage.z(stage.s + 12 + d * .3)); pin(out); return; }
     herBed(out); pin(out);
@@ -137,7 +145,7 @@ export default function (stage) {
   }
   function tie() {
     if (tied >= 0) return; tied = 0; lying = false; ask = null; flare = 1;
-    herBed(a); stage.event("found"); if (stage.voice) stage.voice.away = false; sound("found"); stage.voice?.say(deep.foundSay); sound("rope"); for (let i = 0; i < 46; i++) { const r = Math.random() * 6.28, v = rnd(1, 4.5); stage.drop(a.x + Math.cos(r), a.y - .6, a.z + Math.sin(r), Math.cos(r) * v, rnd(.3, 2.4), Math.sin(r) * v, rnd(.06, .17), [.55, .55, .72], rnd(2.5, 5), .1, .35); }
+    herBed(a); stage.event("found"); sound("found"); sound("rope"); for (let i = 0; i < 46; i++) { const r = Math.random() * 6.28, v = rnd(1, 4.5); stage.drop(a.x + Math.cos(r), a.y - .6, a.z + Math.sin(r), Math.cos(r) * v, rnd(.3, 2.4), Math.sin(r) * v, rnd(.06, .17), [.55, .55, .72], rnd(2.5, 5), .1, .35); }
   }
   // a small cold lamp at the bow, and the bubble it fills
   seed(6); const boatLamp = stage.mesh(B => { B.tube([[0, .34, -3.30], [0, 1.0, -3.52], [0, 1.08, -3.78], [0, 1.0, -3.92]], .022, 4, D.PAL.iron, [1, 1]); B.ico([0, .84, -3.92], .13, 1, 0, [.62, .86, 1], [2.6, 0, .5]); B.box([0, .99, -3.92], [.15, .05, .15], D.PAL.iron); }, { scene: boat.group }); gone.push(boatLamp); boatLamp.userData.noShadow = true;
@@ -347,22 +355,22 @@ export default function (stage) {
   };
   const carved = d => smooth(190, 130, d) * smooth(-14, 6, d);
   function look(dt) {
-    const s = stage.s, d = FOUND - s, w = cow ? smooth(-120, -60, cow.off) * smooth(330, 230, cow.off) : 0, to = { edge: smooth(-70, 0, s - EDGE) * smooth(330, 200, s - EDGE), whale: cow && !cow.late ? w : 0, calf: cow?.late ? w : 0, find: d > 0 ? smooth(90, 20, d) : smooth(-110, -50, d), her: tied < 0 ? (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0) : smooth(2.4, 1, tied), knot: tied < 0 ? 0 : smooth(.9, 2.2, tied) * smooth(8, 5.4, tied), ice: smooth(330, 190, END - s), ship: smooth(130, 50, GREAT_SHIP - s) * smooth(-60, -10, GREAT_SHIP - s), teeth: fiend?.state === "hunt" ? 1 : 0, stone: carved(STATUES[0] - s) + carved(STATUES[1] - s) };
+    const s = stage.s, d = FOUND - s, w = cow ? smooth(-120, -60, cow.off) * smooth(330, 230, cow.off) : 0, to = { edge: smooth(-70, 0, s - EDGE) * smooth(330, 200, s - EDGE), whale: cow && !cow.late ? w : 0, calf: cow?.late ? w : 0, find: d > 0 ? smooth(90, 20, d) : smooth(-110, -50, d), her: tied < 0 ? (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0) : smooth(2.4, 1, tied), knot: tied < 0 ? 0 : smooth(.9, 2.2, tied) * smooth(8, 5.4, tied), ice: Math.max(smooth(330, 190, END - s), cheek), ship: smooth(130, 50, GREAT_SHIP - s) * smooth(-60, -10, GREAT_SHIP - s), teeth: fiend?.state === "hunt" ? 1 : 0, stone: carved(STATUES[0] - s) + carved(STATUES[1] - s) };
     for (const k in to) wide[k] = toward(wide[k], to[k], dt * (k === "her" || k === "knot" ? 1.5 : .8));
   }
   stage.tweak = m => { const w = cow ? .42 * smooth(-128, -70, cow.off) * smooth(170, 60, cow.off) : 0; if (w > 0) { m.sunCol = m.sunCol.map(v => v * (1 - w)); m.shaft *= 1 - w; m.amb *= 1 - .45 * w; } return m; };
 
   const heavy = kind => kind === "hum" || kind === "lake" || kind === "found";
-  if (stage.voice) stage.voice.away = tied < 0;       // no voice down here, until she is found
   return {
     tick(dt) {
       const m = stage.mood; warm.g.position.copy(stage.pos);
-      stage.quiet = tied < 0 || metre() < 7700; if (stage.play) { stage.play.boosts = tied >= 0 && metre() > 7900; if (tied < 0) stage.play.charge = 0; }      // no scores and no boost until she is found, and a while longer
+      stage.quiet = tied < 0 || metre() < 7700; stage.hush = tied < 0;      // and until then nothing has a name either
+       if (stage.play) { stage.play.boosts = tied >= 0 && metre() > 7900; if (tied < 0) stage.play.charge = 0; }      // no scores and no boost until she is found, and a while longer
       U.uBelow.value = m.below; U.uShaft.value = m.shaft; U.uSnow.value = m.snow; U.uPulse.value.set(...m.pulse); shellMesh.position.set(stage.pos.x, stage.pos.y + .9, stage.pos.z);
       // resting lets the boat sink, and asking her to be heard lets it sink further
       deeper = toward(deeper, ask === "found" || ask?.kind === "found" || (tied >= 0 && tied < 3) ? 6.5 : heavy(ask?.kind) ? 2 + 2.2 * ask.got / ask.n : ask?.kind === "haul" ? -2.2 * ask.got / ask.n : 0, dt * .6); sink = toward(sink, clamp(((stage.play?.resting ?? 0) - 3.2) * .5, 0, 3), dt * .5); if (!crossing()) { const [lo, hi] = room(stage.s); floor = toward(floor, lo, dt * 3); roof = toward(roof, hi, dt * 3); stage.liftBy = clamp(-sink - deeper, floor - stage.alt, Math.max(floor, roof) - stage.alt); lift = stage.liftBy; }
       open = toward(open, ask?.kind === "school" ? .3 + .7 * ask.got / ask.n : sing > 0 ? .7 : 0, dt);
-      beats(dt); her(dt); rope(dt); lanterns(); followers(); jelly(dt); whales(dt); pods(dt); angler(dt); smokes(); calling(dt); lakes(); ice(dt); look(dt);
+      beats(dt); against(dt); her(dt); rope(dt); lanterns(); followers(); jelly(dt); whales(dt); pods(dt); angler(dt); smokes(); calling(dt); lakes(); ice(dt); look(dt);
     },
     event(name, d) {
       if (name === "enter") ask = null;
@@ -376,11 +384,11 @@ export default function (stage) {
         if (won) { if (heavy(kind)) glimmer = 7; if (kind === "jelly" || kind === "school") sing = 12; if (tied >= 0) wave = 9; if (kind === "ice") open_(); if (kind === "whale" || kind === "calf") sound("whale"); }
         if (kind === "angler" && fiend && fiend.state === "hunt") { fiend.state = "flee"; fiend.t0 = 1; stage.burst(fiend.p, [.5, .7, .9], 40, 5); }
       }
-      if (name === "rebase") for (const n of line) n.p.z += d;
+      if (name === "rebase") { for (const n of line) n.p.z += d; under9.z += d; }
     },
     dispose() {
       for (const o of [warm, cow, calf, fiend, ...(pod?.list || [])]) if (o) dismiss(o); for (const o of stars) stage.remove(o.m); cord.dispose(); for (const m of gone) { m.removeFromParent(); m.geometry.dispose(); }
-      if (stage.voice) stage.voice.away = false; stage.quiet = false; stage.liftBy = null; U.uLampCol.value.set(1, .86, .60, .22);
+      stage.quiet = stage.hush = false; stage.liftBy = null; U.uLampCol.value.set(1, .86, .60, .22);
     },
   };
 }

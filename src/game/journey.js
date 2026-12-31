@@ -1,16 +1,18 @@
 // The journey that is kept on this phone: where you are, every row, what you own. Losing it would be the worst
 // thing this game could do, so there is always a second copy, and nothing that cannot be read is thrown away.
 import { thin } from "./log.js";
+import { met } from "./draw.js";
 import { find } from "./finds.js";
 import { START } from "./worlds/home.js";
 
 export const KEY = "erg-journey", COPY = "erg-journey-copy", BROKEN = "erg-journey-broken", NOW = "erg-row";
 export const VERSION = 3;
+export const TELLING = 1;             // which telling of the story this journey has been offered from its beginning: whoever set out with an older one is asked once, see screens/settings.js
 const ROOM = 1_600_000;             // characters for one copy. A browser gives about 5 million in all, and there are two copies
 const FINE = 40, FAIR = 240;        // the newest rows keep every slice, the next ones fewer, the oldest just their shape
 
 export const FRESH = () => ({
-  version: VERSION, world: 0, metres: 0, reached: 0, finished: false, laps: 0, visit: null,
+  version: VERSION, world: 0, metres: 0, reached: 0, finished: false, laps: 0, visit: null, telling: TELLING,
   total: 0, crystals: 0, earned: 0, score: 0, rows: [], medals: {}, granted: 0, stars: {}, stretch: null, found: {},
   owned: [], look: {}, plan: { kind: "free", size: 1 }, echo: "off", weekly: 3, seen: {},
   settings: { words: true, size: 1, sharp: "auto", full: false, still: false },
@@ -38,6 +40,7 @@ export function migrate(raw, worlds) {
   j.settings = { ...FRESH().settings, ...object(raw.settings) };
   j.owned = Array.isArray(raw.owned) ? raw.owned.filter(x => typeof x === "string") : []; j.granted = num(raw.granted); j.weekly = Math.round(num(raw.weekly, 3, 1, 7));
   if (!["off", "last", "best"].includes(j.echo)) j.echo = "off";
+  j.telling = j.world || j.metres || j.finished ? num(raw.telling) : TELLING;
   j.version = Math.max(VERSION, num(raw.version));      // a newer game may have written it: leave its number, and everything it added
   return j;
 }
@@ -108,7 +111,7 @@ export function settle(j, r, worlds = []) {
   // stopped just as the next world was coming into view: that is where the next row begins
   if (to[1] >= worlds[to[0]]) to = r.visit ? [to[0], 0] : to[0] < worlds.length - 1 ? [to[0] + 1, 0] : to;
   if (r.visit) j.visit = { world: to[0], metres: Math.floor(to[1]), ...(r.home ? { home: true } : {}) };
-  else { [j.world, j.metres] = to; j.reached = Math.max(j.reached, j.world); if (over) end(j); }
+  else { [j.world, j.metres] = to; j.visit = null; j.reached = Math.max(j.reached, j.world); if (over) end(j); }
   return j;
 }
 /**
@@ -116,6 +119,6 @@ export function settle(j, r, worlds = []) {
  * (worlds/home.js); once the story is finished that is where every row is, unless a place on the map was chosen. j.ending tells how far a row
  * came that was ended in the middle of the ending: "tide", she is in her place; "home", you are on your way home.
  */
-export const whereabouts = j => (j.visit ? { ...j.visit, visit: true } : j.finished ? { world: 0, metres: 0, visit: true, home: true } : j.ending === "home" ? { world: 0, metres: START, visit: false, home: true } : { world: j.world, metres: j.metres, visit: false, ...(j.ending ? { ending: j.ending } : {}) });
-/** The journey from its beginning again. Everything that was earned stays. */
-export function anew(j) { j.world = 0; j.metres = 0; j.finished = false; j.visit = null; j.ending = null; return j; }
+export const whereabouts = j => (j.visit ? { ...j.visit, visit: true } : j.finished ? { world: 0, metres: 0, visit: true, home: true } : j.ending === "home" ? { world: 0, metres: START, visit: false, home: true } : { world: j.world, metres: j.world || met(j.metres) ? j.metres : 0, visit: false, ...(j.ending ? { ending: j.ending } : {}) });
+/** The journey from its beginning again. Everything that was earned stays. unheard: the story as it is told now has never been told to this player, so the book begins at its first page as well (screens/book.js). */
+export function anew(j, unheard = false) { j.world = 0; j.metres = 0; j.finished = false; j.visit = null; j.ending = null; if (unheard) j.book = { from: Date.now(), laps: j.laps }; return j; }

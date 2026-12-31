@@ -9,18 +9,19 @@ import { makeFigures } from "./empty-figures.js";
 import { makeEarth } from "./empty-earth.js";
 import { makeEnding } from "./empty-ending.js";
 import { makeWings } from "./empty-wings.js";
+import { telling } from "./told.js";
 const U = UNITS_PER_METRE, WARM = [1, .84, .56];
 
 export default function (stage) {
   const { R, halos } = stage, G = R.U, sky = makeSky(stage), figures = makeFigures(stage, sky), earth = makeEarth(stage, sky), wings = makeWings(stage, sky.paintI), v = new Vector3(), a = new Vector3(), b = new Vector3(), moon = stage.moon, metre = () => stage.s / U;
   stage.landMat = sky.paint; stage.surfaceMat = sky.river; moon.grow = 1.9; moon.ropeOn = false; const warmth = G.uMoonCol.value.clone(); G.uMoonCol.value.set(.80, .68, .50); G.uDawn.value.set(0, 0, 0, 0);
-  let ask = null; const got = kind => (ask?.kind === kind ? ask.got / ask.n : 0), sound = (name, k = 1, n = 0) => stage.sound?.play(name, k, n);
+  const { told, since } = telling(stage); let ask = null; const got = kind => (ask?.kind === kind ? ask.got / ask.n : 0), sound = (name, k = 1, n = 0) => stage.sound?.play(name, k, n);
 
   // ---- the gap: ahead from the first metre on, and always a little larger. And the earth, below it, always a little smaller
   const gap = { dir: new Vector3(), size: .02 }, wide = m => (1.05 + 1.3 * smooth(0, 9000, m) + 1.5 * smooth(8000, 13400, m) + 2.0 * smooth(13200, 14950, m)) / 57.3;
   const ending = makeEnding(stage, { gap, earth });
   /** In a bend it would go behind the numbers in the corners: then it comes along a little, slowly, until the way is straight again. */
-  let swing = 0;
+  let swing = 0; const w4 = [0, 0, 0, 0];
   function aside(dt, m) {
     const cam = R.camera, w = Math.max(300, 195 * cam.aspect), half = Math.tan(cam.fov * .008727) * cam.aspect, left = Math.max(0, Math.atan((w - 276) / w * half) - gap.size), right = Math.max(0, Math.atan((w - 168) / w * half) - gap.size), yaw = cam.rotation.y, k = stage.o?.menu || ending.gone ? 0 : 1 - smooth(14250, 14600, m);
     swing += ((yaw + clamp(-yaw, -right, left)) * k - swing) * Math.min(1, dt * .9); return swing;
@@ -31,6 +32,7 @@ export default function (stage) {
     G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
     if (ending.t > 12) return; const g = earth.group, k = shots.look, cam = R.camera.position; g.visible = m < 13300; if (!g.visible) return; earth.tide = 2;
     const far = 300, open = openTo(stage.s), size = lerp(.40, .15, smooth(0, 12000, m)) * (1 + .5 * Math.abs(open)); a.set(.02 + .42 * open, -.235 - .07 * Math.abs(open), -1).normalize().multiplyScalar(far).add(cam); b.set(stage.pos.x + 40, stage.pos.y - 150, stage.pos.z - 150); a.lerp(b, k); g.position.copy(a); g.scale.setScalar(lerp(size, .92, k)); g.rotation.set(lerp(.42, .12, k), 2.5 + m * .00006, 0); g.updateMatrixWorld(); G.uEarth.value = lerp(1.25, 1.5, k);
+    if (k > .3) for (let i = 0; i < 5; i++) { earth.way(.655, w4); earth.world(w4[0] + 9 * Math.cos(i * 2.4), 6, w4[1] + 9 * Math.sin(i * 2.4), a); halos.add(a.x, a.y, a.z, 9 + 1.5 * Math.sin(stage.time * 3 + i), [1, .72, .30], .62 * (k - .3)); }      // the city, with every lamp lit
   }
   stage.tweak = m => {
     sky.set(m); const k = G.uDawn.value.w; if (k > 0) { const s = [.95, 1.02, 1.22]; m.sunCol = m.sunCol.map((c, i) => lerp(c, s[i], k)); m.sun = [gap.dir.x + .2, .46, gap.dir.z]; const l = Math.hypot(...m.sun); m.sun = m.sun.map(c => c / l); m.amb *= 1 + .8 * k; m.stars = lerp(m.stars, 1.3, k); }
@@ -55,6 +57,7 @@ export default function (stage) {
     // the storm has let you go: at first you still hang from her, then she comes down beside you and the lines go slack
     const hang = 1 - smooth(40, 190, stage.s); if (hang > 0) { spot.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, -1.5 + Math.sin(t * .31) * .5); spot.y += 7.1 + Math.sin(t * .9) * .25; out.lerp(spot, hang); }
     if (away > .5) { const k = smooth(.5, 12, away), hop = Math.abs(Math.sin(skip)); spot.set(empty.path(s) + Math.sin(skip * .5) * 4.5, empty.waterY(s) + 1.7 + hop * 7, stage.z(s)); out.lerp(spot, k); }
+    if (shots.back > .01) { spot.copy(stage.pos).addScaledVector(stage.ahead, -8.5).addScaledVector(stage.right, -6.5); spot.y += 5.2 + Math.sin(t * .47) * .3; out.lerp(spot, smooth(0, .8, shots.back)); }      // seen from the front she would stand before the animals
     if (loops >= 0) { const f = loops / 4.4, c = f * Math.PI * 4 - 2.2, r = 6.5 * Math.sin(Math.min(1, f * 1.0) * Math.PI) ** .5; spot.copy(stage.pos).addScaledVector(stage.ahead, Math.cos(c) * r + 1).addScaledVector(stage.right, Math.sin(c) * r); spot.y += 3.2 + Math.sin(c * .5) * 1.2; out.lerp(spot, smooth(0, .15, f) * smooth(1, .82, f)); }
   };
   function play(dt) {
@@ -73,7 +76,7 @@ export default function (stage) {
   let held = null;
 
   // ---- the figures, half drawn in stars. Each wakes when she comes by, and keeps you company for a while
-  const LEAD = { heron: 50, salmon: 46, goat: 48, stag: 46, moth: 44, cat: 50, dragon: 56, whale: 74, jelly: 52, deer: 50, swan: 50, rower: 0, lamp: 0 }, SPAN = { heron: 230, salmon: 200, goat: 130, stag: 210, moth: 150, cat: 150, dragon: 280, whale: 260, jelly: 60, deer: 270, swan: 240, rower: 0, lamp: 0 };
+  const LEAD = { heron: 50, salmon: 46, goat: 48, stag: 46, moth: 44, cat: 50, dragon: 56, whale: 74, jelly: 52, deer: 50, swan: 50, rower: 104, lamp: 0 }, SPAN = { heron: 230, salmon: 200, goat: 130, stag: 210, moth: 150, cat: 150, dragon: 280, whale: 260, jelly: 60, deer: 270, swan: 240, rower: 0, lamp: 0 };
   const step = (f, moved, size) => { f.q.walk += moved / (size * .30); };
   /** What each of them does while it goes along: o.k is 0 to 1 of its way, go how fast it moves (0 to 1). */
   function behave(f, o, s, side, off, k, go, dt) {
@@ -88,14 +91,22 @@ export default function (stage) {
     else if (f.kind === "lamp") { y = y0 - 1; f.yaw = 0; }
     f.x = x; f.y = y; f.z = stage.z(s);
   }
-  const lone = new Map(); let greeted = 0;
+  const lone = new Map(); let greeted = 0, drew = stage.s > LITTLE + 200 ? 1 : 0;
+  /** From the little one by the water a line goes up and through half the sky, and on to the boat of whoever rows there. It is drawn while you look. */
+  function thread(dt) {
+    const s = stage.s, end = 12030 * U, f = lone.get(12)?.f; if (!f || s < LITTLE - 26) return; drew = Math.min(1, drew + dt / 17); const light = smooth(end + 30, end - 50, s); if (light <= 0) return;
+    const x0 = empty.centre(LITTLE) - 7.4, y0 = empty.waterY(LITTLE) + 1.1, z0 = stage.z(LITTLE), x1 = f.x + 2.4 * Math.sin(f.yaw) * f.size, y1 = f.y + .2 * f.size, z1 = f.z + 2.4 * Math.cos(f.yaw) * f.size, N = 48, cam = R.camera.position;
+    const P = (t, o) => { const e = Math.sin(t * Math.PI); return o.set(lerp(x0, x1, t) - 56 * e, lerp(y0, y1, t) + 19 * e ** .8, lerp(z0, z1, t)); };
+    P(0, a); for (let i = 1; i <= N * drew; i++) { P(i / N, b); const far = b.distanceTo(cam); figures.line(a.x, a.y, a.z, b.x, b.y, b.z, .05 + far * .0016, light); if (i % 4 === 0 && i < N) figures.star(b.x, b.y, b.z, .16 + far * .0042 * (.7 + .5 * h2(i, 9)), 1, .95, .84, light); a.copy(b); }
+  }
   function landmarks(dt) {
     const near = Math.round((stage.s - 40) / (MARK_EVERY * U));
     for (let i = Math.max(1, near - 1); i <= near + 1; i++) {
-      const kind = FIGURES[i - 1]; if (!kind || stage.o?.menu && false) continue; const p = figureAt(i), span = SPAN[kind], d = p.s - stage.s, inside = d < 440 && d > -(span + 70); let q = lone.get(i);
-      if (!inside) { if (q) { q.f.dispose(); lone.delete(i); } continue; } if (!q) lone.set(i, q = { f: figures.make(kind), s: p.s, was: p.s });
-      const lead = LEAD[kind], s = clamp(stage.s + lead, p.s, p.s + span), moved = s - q.s; q.s += moved * Math.min(1, dt * 1.6); const pace = (q.s - q.was) / Math.max(dt, .001); q.was = q.s; const f = q.f, off = Math.abs(p.x - empty.centre(p.s)); step(f, Math.max(0, pace) * dt, f.size);
-      const d2 = q.s - stage.s, want = d < 150 ? .80 * smooth(-52, -20, d2) : .16 + .1 * smooth(440, 200, d) + (kind === "heron" ? .7 * got("wake") : 0); f.drawn += (want - f.drawn) * Math.min(1, dt * .9); f.light = lerp(.55, 1, smooth(260, 120, d)) * smooth(-62, -30, d2); behave(f, q, q.s, p.side, off, (q.s - p.s) / (span || 1), clamp(pace / 5), dt); f.draw(dt);
+      const kind = FIGURES[i - 1]; if (!kind || stage.o?.menu && false) continue; const p = figureAt(i), span = SPAN[kind], d = p.s - stage.s, rows = kind === "rower" ? 330 : 0, inside = d < 440 + rows && d > -(span + 70);      // rows: who rows on the sky comes from so far before the landmark, a little ahead of you
+      let q = lone.get(i);
+      if (!inside) { if (q) { q.f.dispose(); lone.delete(i); } continue; } if (!q) lone.set(i, q = { f: figures.make(kind), s: p.s - rows, was: p.s - rows });
+      const lead = LEAD[kind], s = clamp(stage.s + lead, p.s - rows, p.s + span), moved = s - q.s; q.s += moved * Math.min(1, dt * 1.6); const pace = (q.s - q.was) / Math.max(dt, .001); q.was = q.s; const f = q.f, off = Math.abs(p.x - empty.centre(p.s)); step(f, Math.max(0, pace) * dt, f.size);
+      const d2 = q.s - stage.s, want = d < 150 ? .80 * smooth(-52, -20, d2) : .16 + .1 * smooth(440, 200, d) + (kind === "heron" ? .7 * got("wake") : 0); f.drawn += (want - f.drawn) * Math.min(1, dt * .9); f.light = lerp(.55, 1, smooth(260, 120, d)) * smooth(-62, -30, d2); if (rows) { f.drawn += (.55 - f.drawn) * (d2 < 330 && d >= 150 ? Math.min(1, dt * .6) : 0); f.light = Math.max(f.light, .9 * smooth(-62, -30, d2)) * smooth(.72, 1, drew); } behave(f, q, q.s, p.side, off, (q.s - p.s) / (span || 1), clamp(pace / 5), dt); f.draw(dt);
       if (d < 120 && greeted < i) { greeted = i; sound("figure", .8, i % 6); }
     }
   }
@@ -105,11 +116,12 @@ export default function (stage) {
     const d = HERD - stage.s, over_ = 9230 * U; if (d > 30 || stage.s > over_ + 90) { if (herd) { herd.forEach(q => q.f.dispose()); herd = null; } return; } herd ??= HERDERS.map(kind => { const f = figures.make(kind); f.size *= .80; return { f, on: 0 }; }); if (ask?.kind === "herd") woken = ask.got;
     const end = smooth(over_ - 260, over_ + 60, stage.s); herd.forEach((q, i) => { const [lead, side, off] = SPOT[i], up = i < woken ? 1 : 0; q.on += (up - q.on) * Math.min(1, dt * 1.1); const s = stage.s + lead - end * (40 + i * 26), f = q.f; step(f, stage.speed * dt, f.size); f.drawn = clamp(q.on * 1.05 * (1 - end * .9)); f.light = lerp(.32, 1, q.on) * (1 - end); if (end > .98 || f.light < .02 && !up) return; behave(f, q, s, side || 1, off + 14 * end, .3, clamp(stage.speed / 5) * q.on, dt); if (i === 7) f.y += 4; f.draw(dt); });
   }
-  const WATCH = ["goat", "heron", "cat", "stag", "deer", "swan", "moth", "jelly", "salmon", "dragon"];
+  const WATCH = ["swan", "moth", "salmon", "jelly", "cat", "deer", "goat", "heron", "stag", "goat", "deer", "swan", "jelly", "cat", "moth", "salmon", "heron", "dragon", "deer", "goat"], EACH = 78;
   function watchers(dt) {
     const s = stage.s; if (s < BANKS[0] - 330 || s > BANKS[1] + 60) { if (crowd) { crowd.forEach(q => q?.f.dispose()); crowd = null; } return; } crowd ??= WATCH.map(() => null);
-    for (let i = 0; i < WATCH.length; i++) { const at = BANKS[0] + 150 + i * 146, d = at - s; let q = crowd[i]; if (d > 330 || d < -45) { if (q) { q.f.dispose(); crowd[i] = null; } continue; } if (!q) q = crowd[i] = { f: figures.make(WATCH[i]), bow: 0 }; const f = q.f, side = i % 2 ? -1 : 1, off = f.kind === "salmon" || f.kind === "dragon" ? 24 : 27;
-      const bow = smooth(74, 34, d) * smooth(-14, 2, d); q.bow += (bow - q.bow) * Math.min(1, dt * 1.6); f.q.bow = q.bow; f.drawn = smooth(320, 190, d) * .92; f.light = lerp(.5, 1, q.bow); f.q.look = side * -.10; behave(f, q, at, side, off, 0, 0, dt); f.yaw = empty.heading(at) - side * 1.15 + (side > 0 ? 0 : 0); if (f.kind === "salmon") f.light *= .9; f.draw(dt); }
+    const far = stage.behind ? stage.behind - 30 : 45; for (let i = 0; i < WATCH.length; i++) { const at = BANKS[0] + 150 + i * EACH, d = at - s; let q = crowd[i]; if (d > 330 || d < -far) { if (q) { q.f.dispose(); crowd[i] = null; } continue; } if (!q) q = crowd[i] = { f: figures.make(WATCH[i]), bow: 0 }; const f = q.f, side = i % 2 ? -1 : 1, off = f.kind === "salmon" || f.kind === "dragon" ? 24 : 27;
+      const bow = smooth(74, 34, d) * smooth(-14, 2, d); q.bow += (bow - q.bow) * Math.min(1, dt * 1.6); f.q.bow = q.bow; f.drawn = smooth(320, 190, d) * .92; f.light = lerp(.5, 1, q.bow); f.q.look = side * -.10; behave(f, q, at, side, off, 0, 0, dt); f.yaw = empty.heading(at) - side * 1.15; if (d < 0) { const to = Math.atan2(stage.pos.x - f.x, stage.pos.z - f.z), k = smooth(-6, -40, d); f.yaw += Math.atan2(Math.sin(to - f.yaw), Math.cos(to - f.yaw)) * k; f.light = lerp(f.light, .95, k); }      // she has gone by, and they look after the boat
+      if (f.kind === "salmon") f.light *= .9; f.draw(dt); }
   }
 
   // ---- comets, tied to posts like boats, with their tails in the wind; and later, back again by themselves
@@ -148,28 +160,28 @@ export default function (stage) {
   // ---- how she was on the first evening: the little one by the water
   const first = new Vector3(); let little = null;
   function small(dt) {
-    const d = LITTLE - stage.s; if (d > 330 || d < -60) { if (little) { stage.remove(little); little = null; } return; } if (!little) { seed(12); little = stage.mesh(B => B.ico([0, 0, 0], .444, 2, .012, [1, .93, .80], [2.1, 0, .4]), { mat: sky.paint, shadow: false }); }
+    const d = LITTLE - stage.s; if (d > 330 || d < -60) { if (little) { stage.remove(little); little = null; } return; } if (!little) { seed(12); little = stage.mesh(B => B.ico([0, 0, 0], .56, 2, .012, [1, .93, .80], [2.1, 0, .4]), { mat: sky.paint, shadow: false }); }
     const t = stage.time, k = got("little"); first.set(empty.centre(LITTLE) - 7.4, empty.waterY(LITTLE) + .92 + Math.sin(t * 1.2) * .06 * (1 + 3 * k), stage.z(LITTLE)); little.position.copy(first); little.rotation.y = t * .2; halos.add(first.x, first.y, first.z, 2.4 + k, WARM, .75 + .5 * k + .1 * Math.sin(t * 2.1)); halos.add(first.x, first.y, first.z, 7, [.62, .66, .9], .16 + .2 * k);
   }
 
   // ---- where it is seen from
-  const shots = { under: 0, lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
+  const shots = { under: 0, lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0, back: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
   stage.shot = () => {
     const end = ending.shot(); if (end) return end; const o = { side: .23 + .07 * Math.sin(stage.s / 380 + 1.2) }, mix = (k, to) => { if (k > .001) for (const n in to) o[n] = lerp(o[n] ?? { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, off: 1.15 }[n], to[n], k); };
-    mix(shots.under, { pitch: .012, fov: 50, high: 3.4 }); mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.0, pitch: -.240, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
+    mix(shots.under, { pitch: .012, fov: 50, high: 3.4 }); mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.0, pitch: -.240, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.back, { side: Math.PI - .24, dist: 14.5, high: 4.2, pitch: .115, fov: 60, off: -1.6 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
     return o;
   };
-  function look(dt) { const m = metre(), d = 12030 * U - stage.s; const stays = at => stage.still > .3 && Math.abs(stage.s - at) < 40; toward("look", ask?.kind === "look" || stays(LOOK), .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little" || stays(LITTLE), 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("under", kindAt(stage.s + 70) === "under" && kindAt(stage.s) === "under", .5, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
+  function look(dt) { const m = metre(), d = 12030 * U - stage.s; const stays = at => stage.still > .3 && Math.abs(stage.s - at) < 40; toward("look", ask?.kind === "look" || stays(LOOK) || told("empty-03"), .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("back", since("empty-09b", "looks back") > .1, 1.5, dt); if (told("empty-09b")) stage.behind ??= 330; else if (stage.behind && shots.back < .04) stage.behind = null; toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little" || stays(LITTLE), 1, dt); toward("rower", d < 150 && d > -10 || told("empty-09") && stage.s > LITTLE + 14, .7, dt); toward("under", kindAt(stage.s + 70) === "under" && kindAt(stage.s) === "under", .5, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
 
   let fell = .5, bloom = 0, silent = false;
   return {
     get t() { return ending.t; },
     tick(dt, o) {
       if (!ending.gone) moon.grow += ((o.menu ? 1 : 1.9) - moon.grow) * Math.min(1, dt * 1.2);
-      figures.clear(); look(dt); hole(dt); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt, lerp(.92, .70, smooth(13150, 13480, metre())));
+      figures.clear(); look(dt); hole(dt); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); thread(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt, lerp(.92, .70, smooth(13150, 13480, metre())));
       const m = metre(), dark = smooth(13150, 13480, m); G.uFull.value = Math.min(1, Math.abs(openTo(stage.s + 20)) * 1.4); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
       G.uAir.value.set(lerp(1, .05, dark) * (ending.gone ? 1 + G.uDawn.value.w * 6 : 1), 1 + bloom * 1.1, 1, fell);
-      const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.sound) stage.sound.bare = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
+      const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.sound) stage.sound.bare = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; } if (hush && stage.play) stage.play.boosts = false;      // also for a row that begins in the dark
       sky.done(); sky.clear(); figures.done();      // the streaks of what stands along the way are added before this tick
     },
     event(name, d) {

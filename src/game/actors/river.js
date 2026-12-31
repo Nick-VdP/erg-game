@@ -1,12 +1,12 @@
 // Home River: the ferry's cable, moths that come for her light, barges that float again, lock gates, and the lights.
-import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } from "../../../lib/three.module.min.js";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3, Vector4 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
 import { Flock } from "../flock.js";
-import river, { CABLE, WEIR, barges, chimneys, lamps, lightAt, locks, look, mills, pastures, rings } from "../worlds/river.js";
+import river, { CABLE, MILL, WEIR, barges, chimneys, lamps, lightAt, locks, look, mills, pastures, rings } from "../worlds/river.js";
 import * as M from "../models.js";
 import * as L from "../worlds/river-models.js";
-import { bow, swift } from "../worlds/stair-models.js";
+import { bow, swift, wheel } from "../worlds/stair-models.js";
 import { Rain } from "../weather.js";
 
 export default function (stage) {
@@ -39,6 +39,36 @@ export default function (stage) {
     a.set(x0, y0, z); b.set(snapped ? lerp(mid, x0 + 3.5, f) : mid, low, z - (snapped ? 0 : pull * .8)); ropes[0].set(a, b, snapped ? .4 : .5 * (1 - pull));
     a.set(x1, y0, z); b.set(snapped ? lerp(mid, x1 - 3.5, f) : mid, low, z - (snapped ? 0 : pull * .8)); ropes[1].set(a, b, snapped ? .4 : .5 * (1 - pull));
   }
+
+  // ---- she comes up. Until the cable breaks nobody can know what is there: a rope that goes into the water behind the boat, and very faint, deep down, some light. Then,
+  // while it is told, she rises: wet, shaking, with hardly any light, and at "It was the moon" she is there. The words lead: whoever rows fast or slowly, or stops, sees the same
+  const TOLD = "river-02", MET = 81 * UNITS_PER_METRE, HELD = 212 * UNITS_PER_METRE, { moon } = stage; let risen = stage.home || stage.s >= MET ? 1 : 0, wet = 0, ringed = 0, broke = false;      // MET: the same as met() in draw.js
+  const deep = new Mesh(new PlaneGeometry(2, 2), stage.R.raw(`in vec3 position; uniform mat4 viewMatrix,projectionMatrix; uniform vec4 uDeep; ${stage.R.BEND} out vec2 vU; void main(){ vU=position.xy; vec3 p=uDeep.xyz+vec3(position.x,0.,-position.y)*3.4; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    `precision highp float; in vec2 vU; out vec4 o; uniform vec4 uDeep; uniform float uTime; void main(){ vec2 u=vU+vec2(sin(vU.y*9.+uTime*1.3),sin(vU.x*8.-uTime*1.1))*.05; float r=length(u); if(r>1.) discard; o=vec4(vec3(.42,.62,.60)*uDeep.w*(pow(1.-r,2.)*.55+.45*smoothstep(.42,.16,r)),1.); }`, { uniforms: { ...stage.R.U, uDeep: { value: new Vector4() } }, blending: AdditiveBlending, transparent: true, depthWrite: false })); deep.frustumCulled = false; stage.R.fx.add(deep);
+  const below = out => {
+    const e = smooth(0, 1, risen), t = stage.time, size = moon.size, bob = Math.sin(t * 1.1) * .13 + Math.sin(t * .63 + 2) * .08; if (risen <= 0) moon.pulse = -1;
+    out.copy(stage.pos).addScaledVector(stage.ahead, -(5.7 + size)).addScaledVector(stage.right, Math.sin(t * .37) * .5).setY(stage.pos.y + lerp(-size - 1.1, 1.75 + size * .4, e) + bob * (.4 + .6 * e));
+  }; below.clear = true;
+  function rise(dt, menu) {
+    if (stage.home) { deep.visible = false; return; }
+    const { voice } = stage, now = voice?.now?.passage.id === TOLD ? voice.now : null, far = stage.s >= MET; let want = risen;
+    if (menu) want = far ? 1 : 0;       // a row that ended too early: under water again, and it will be told again
+    else if (now) { const at = word => now.all.find(p => p.text.includes(word))?.from, a = at("Something was tied") ?? now.end * .33, z = at("It was the moon") ?? now.end * .66; want = Math.max(risen, clamp((now.t - a) / Math.max(2, z - a - .8))); }
+    else if (far && !voice?.queue?.some(p => p.id === TOLD)) want = 1;       // nobody tells it: then she comes up all the same
+    const high = moon.pos.y + moon.size - stage.pos.y; if (risen !== want || risen < 1) {
+      risen = clamp(risen + clamp(want - risen, menu ? -dt / .8 : 0, dt / (menu ? 2 : 3.5))); stage.skyward = risen < 1 ? below : null; moon.lampOn = smooth(.62, 1, risen); moon.halo = smooth(.5, 1, risen); moon.dim = .62 * (1 - smooth(.45, 1, risen));
+      if (risen <= 0) { broke = false; wet = 0; } else if (!broke && high > .05 && !menu) {      // through the surface
+        broke = true; wet = 11; stage.sound?.play?.("splash", .55); for (let i = 0; i < 34; i++) { const g = i * 2.4, v = .5 + Math.random() * 1.5; stage.drop(moon.pos.x + Math.cos(g) * .4, .1, moon.pos.z + Math.sin(g) * .4, Math.cos(g) * v, 1.6 + Math.random() * 2.4, Math.sin(g) * v, .04 + Math.random() * .05, [.92, 1, .98], 1.1, 0); }
+      }
+    }
+    if (wet > 0) {      // the water runs off her
+      wet -= dt; const s = moon.size, k = clamp(wet / 7); if (Math.random() < dt * 46 * k) { const g = Math.random() * 6.283, h = -.2 - .75 * Math.random(), q = Math.sqrt(1 - h * h) * s; stage.drop(moon.pos.x + Math.cos(g) * q, moon.pos.y + h * s, moon.pos.z + Math.sin(g) * q, 0, -.4, 0, .035 + Math.random() * .035, [.88, 1, 1], 1.2, 0, 8); }
+      if ((ringed -= dt) < 0) { ringed = .55 + .5 * (1 - k); stage.rings.push({ x: moon.pos.x + (Math.random() - .5) * s, y: 0, z: moon.pos.z + (Math.random() - .5) * s, age: 0, w: .30 + .45 * k, c: [1, 1, 1], gold: 0, fresh: false }); while (stage.rings.length > stage.R.RINGS) stage.rings.shift(); }
+    }
+    const cold = menu || stage.s > HELD + 46 ? 0 : smooth(-.2, 1.2, high) * smooth(HELD + 46, HELD, stage.s); if (cold > 0) { const t = stage.time, a = cold * .045 * (.6 + .4 * Math.sin(t * 2.3)); moon.mesh.position.x += Math.sin(t * 41) * a; moon.mesh.position.y += Math.sin(t * 53 + 1) * a * .7; moon.mesh.rotation.z += Math.sin(t * 47) * a * .8; }      // and she shakes until she is held: river-03
+    deep.visible = risen < .5; if (deep.visible) deep.material.uniforms.uDeep.value.set(moon.pos.x, stage.level(stage.s) + .06, moon.pos.z, (.13 + .035 * Math.sin(stage.time * 1.1) + .30 * smooth(0, .25, risen)) * smooth(.5, .3, risen));
+  }
+  if (risen < 1) { stage.skyward = below; moon.lampOn = 0; moon.halo = 0; moon.dim = .62; }
 
   // ---- moths: they eat her light until strong pulls drive them off
   seed(5);
@@ -76,6 +106,12 @@ export default function (stage) {
       t.g.forEach((m, i) => { const s = i ? 1 : -1; m.position.set(cx + s * M.LOCK_HALF, 0, stage.z(p.s)); m.rotation.y = s > 0 ? Math.PI - ang : ang; m.scale.set(.98, 1, 1); });
       if (t.open > .05 && t.open < .9 && Math.random() < dt * 30) stage.drop(cx + (Math.random() - .5) * 4, .2, stage.z(p.s), (Math.random() - .5) * 2, 1.5 + Math.random() * 2, 1, .06, [.9, 1, .98], .8, 0);
     },
+  });
+
+  // ---- the miller's wheel: it stands still until she comes, and stops again when she has gone
+  stage.along((s0, s1) => (MILL >= s0 && MILL < s1 ? [{ s: MILL }] : []), {
+    ahead: 330, behind: 90, make: () => { seed(71); const m = stage.mesh(B => wheel(B, 3.4)); m.userData.v = 0; return m; },
+    tick(m, p, d, dt) { const on = smooth(46, 8, d) * smooth(-80, -10, d); if (on > .1 && !m.userData.woke) { m.userData.woke = true; stage.sound?.play?.("creak", .8); } m.userData.v += (on - m.userData.v) * Math.min(1, dt * .6); m.rotation.x -= m.userData.v * dt * 1.2; m.position.set(river.centre(MILL) - river.halfWidth(MILL) + .2, 1.5, stage.z(MILL) + 1); if (m.userData.v > .2 && Math.random() < dt * 30 * m.userData.v) stage.drop(m.position.x + (Math.random() - .5), 3 * Math.random(), m.position.z + (Math.random() - .5) * 5, 0, .5, 0, .07, [.9, 1, .98], .8, 0); },
   });
 
   // ---- iron rings where someone tied up before
@@ -145,7 +181,7 @@ export default function (stage) {
     `precision highp float; in vec2 vA; out vec4 o; uniform float uBow; void main(){ float u=vA.x, band=floor(u*7.)/7.; vec3 c=clamp(abs(fract(mix(.78,0.,band)+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); o=vec4(c*.92+.20,smoothstep(0.,.12,u)*smoothstep(1.,.88,u)*smoothstep(0.,.16,vA.y)*smoothstep(1.,.84,vA.y)*uBow); }`, { uniforms: { ...stage.R.U, uBow }, transparent: true, depthWrite: false })); rainbow.frustumCulled = false; stage.R.fx.add(rainbow);
   let humming = 0;
   function weather() {
-    const wet = stage.mood.rain || 0, k = stage.mood.bow || 0; rain.tick(wet); stage.sound?.near?.("rain", wet); stage.sound?.near?.("weir", stage.home ? 0 : smooth(13450, 14950, stage.metres) ** 1.4); stage.sound?.near?.("waterfall", stage.home ? 0 : .35 * smooth(14650, 14950, stage.metres) + .65 * swell); const hum = stage.home ? 0 : .32 * smooth(11600, 12900, stage.metres) * (1 - swell); if (Math.abs(hum - humming) > .02) stage.hum?.(humming = hum);       // the weir, long before it is seen; and she, who has begun to hum
+    const wet = stage.mood.rain || 0, k = stage.mood.bow || 0; rain.tick(wet); stage.sound?.near?.("rain", wet); stage.sound?.near?.("weir", stage.home ? 0 : smooth(13450, 14950, stage.metres) ** 1.4); stage.sound?.near?.("waterfall", stage.home ? 0 : .35 * smooth(14650, 14950, stage.metres) + .65 * swell); const hum = stage.home ? 0 : .32 * smooth(11480, 11640, stage.metres) * (1 - swell); if (Math.abs(hum - humming) > .02) stage.hum?.(humming = hum);       // the weir, long before it is seen; and she, who has begun to hum
     uBow.value = .60 * k; rainbow.visible = k > .02; if (rainbow.visible) { const cam = stage.R.camera.position, turn = river.heading(stage.s + 60) * .4 + .12; rainbow.position.set(cam.x - Math.sin(turn) * 210, cam.y - 12, cam.z - Math.cos(turn) * 210); rainbow.rotation.y = turn; rainbow.scale.setScalar(55); }      // in front of the far hills, with its feet in the valley
   }
 
@@ -158,7 +194,7 @@ export default function (stage) {
   }
 
   return {
-    tick(dt, o) { cable(dt); fly(dt); weir(dt); live(dt, o); weather(); },
+    tick(dt, o) { cable(dt); fly(dt); rise(dt, o.menu); weir(dt); live(dt, o); weather(); },
     event(name, d) {
       if (name === "graded" && d.clean && river.dry(stage.s + 12) < .5) { if (++clean % 3 === 0) leap(1, false); if (d.streak && d.streak % 10 === 0) leap(6, true); }
       if (d?.kind === "moths" && /^challenge/.test(name)) stage.sound?.play?.("moths", 1);
@@ -166,6 +202,6 @@ export default function (stage) {
       if (name === "challenge" && d.kind === "moths") { eating = d; away = 0; } else if ((name === "challengeDone" || name === "challengeOver") && d.kind === "moths") { eating = null; away = 0; if (name === "challengeDone") { stage.burst(stage.moon.pos, [1, .85, .5], 60, 6); } }
       if (d?.kind === "lock") opening = name === "challengeOver" ? 1 : name === "challengeDone" ? 1 : name === "challenge" ? 0.001 : name === "challengeStep" ? d.got / d.n : opening;
     },
-    dispose() { ropes.forEach(r => r.dispose()); flocks.forEach(q => q.dispose()); rain.dispose(); rainbow.removeFromParent(); arc.dispose(); rainbow.material.dispose(); stage.sound?.near?.("waterfall", 0); stage.sound?.near?.("rain", 0); stage.sound?.near?.("weir", 0); stage.remove(wings); stage.liftBy = null; stage.R.U.uSwell.value = 0; },
+    dispose() { ropes.forEach(r => r.dispose()); flocks.forEach(q => q.dispose()); rain.dispose(); rainbow.removeFromParent(); arc.dispose(); deep.removeFromParent(); deep.geometry.dispose(); deep.material.dispose(); rainbow.material.dispose(); stage.sound?.near?.("waterfall", 0); stage.sound?.near?.("rain", 0); stage.sound?.near?.("weir", 0); stage.remove(wings); stage.liftBy = null; stage.R.U.uSwell.value = 0; },
   };
 }

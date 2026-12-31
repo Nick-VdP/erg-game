@@ -24,12 +24,12 @@ test("a free row asks for nothing and ends nothing", () => {
 test("a time counts only while there is rowing, is celebrated once, and rowing on is fine", () => {
   const p = new Plan({ kind: "time", size: 0 }), goal = seen(p, "goal");
   row(p, 300); row(p, 200, { rowing: false }); row(p, 290); assert.equal(goal.length, 0); assert.ok(p.view().left <= 11);
-  row(p, 20); assert.equal(goal.length, 1); assert.equal(goal[0].call, "10 minutes!"); assert.ok(goal[0].pay > 0);
+  row(p, 20); assert.equal(goal.length, 1); assert.equal(goal[0].call, "10 minutes, done"); assert.ok(goal[0].pay > 0);
   row(p, 200); assert.equal(goal.length, 1); assert.equal(p.view(), null);
 });
 test("a distance is reached by metres", () => {
   const p = new Plan({ kind: "distance", size: 0 }), goal = seen(p, "goal");
-  row(p, 499); assert.equal(goal.length, 0); assert.equal(p.view().unit, "m"); row(p, 2); assert.equal(goal[0].call, "2 km!");
+  row(p, 499); assert.equal(goal.length, 0); assert.equal(p.view().unit, "m"); row(p, 2); assert.equal(goal[0].call, "2 km, done");
 });
 test("every training plan starts and ends easily, and lasts as long as it says", () => {
   for (const kind of ["easy", "steady", "waves"]) for (const size of [0, 1, 2]) {

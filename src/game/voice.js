@@ -1,48 +1,79 @@
-// The voice that comes down the rope: old, dry, and never more than a line. Always shown, and spoken by the phone's own
-// voice if the sound settings allow it. The text is what counts: a phone that cannot speak loses nothing of the story.
-const LANDS = { "en-gb": 60, "en-ie": 50, "en-au": 42, "en-nz": 40, "en-us": 38, "en-ca": 36, "en-za": 32, "en-in": 22 }, OLD_MEN = /\b(male|man|daniel|george|arthur|oliver|brian|thomas|alfred|gordon|james)\b/i, WOMEN = /female|woman/i;
-/** How well a voice suits an old rower. Below zero: not at all. What lives on the phone comes first, because there may be no network where the rower stands. */
-export function suits(v) {
-  const lang = (v.lang || "").replace("_", "-"), name = v.name || ""; if (!/^en\b/i.test(lang)) return -1;
-  return 30 + (LANDS[lang.toLowerCase()] ?? 15) + (v.localService === false ? -40 : 0) + (/natural|neural|enhanced|premium|wavenet/i.test(name) ? 12 : 0) + (OLD_MEN.test(name) && !WOMEN.test(name) ? 6 : 0) + (v.default ? 2 : 0) + (/compact|espeak|eloquence|novelty/i.test(name) ? -25 : 0);
+// The storyteller. Tells the passages of the tale (tale/) one at a time, and shows every sentence while it is said. Each
+// passage was spoken once, on the machine where the game is made (tools/voice/), and lies in voice/ as a small sound file. It
+// is played through the same Web Audio as everything else, never through an <audio> element, so Spotify is left alone. The
+// text is what counts: a passage that has no file, or whose file has not arrived, is only shown.
+import { lasts, sentences } from "./tale/index.js";
+import { LINES } from "./voice-lines.js";
+
+const MOST = 66, LEAST = 30;         // letters that are shown at once: two lines, and never a single word
+/** A text in the pieces that are shown one after the other. A piece ends where a sentence ends, or else at a comma. */
+export function pieces(text) {
+  if (text.includes("|")) return text.split("|").flatMap(t => pieces(t.trim()));      // a bar in the text: here something new begins on the screen
+  const out = [];
+  for (const s of sentences(text)) {
+    if (s.length <= MOST) { const last = out.at(-1); if (last && (last.length < LEAST || s.length < LEAST) && last.length + s.length < MOST && !/^“/.test(s)) out[out.length - 1] = `${last} ${s}`; else out.push(s); continue; }
+    let rest = s;
+    while (rest.length > MOST) { // at a comma if there is one near the place, else before a small word that begins something, and never so that a word or two are left over
+      const want = rest.length / Math.ceil(rest.length / (MOST - 6)); let best = null;
+      for (const m of rest.matchAll(/ /g)) { const at = m.index, cost = Math.abs(at - want) + (/[,:]$/.test(rest.slice(0, at)) ? 0 : /^ (and|that|who|where|when|with|until|because|though|as|or|but|if|in|on|for|to|from|behind) /.test(rest.slice(at)) ? 9 : 24); if (at <= MOST && at > 14 && rest.length - at > 16 && (!best || cost < best.cost)) best = { at, cost }; }
+      const i = best?.at ?? rest.lastIndexOf(" ", MOST); out.push(rest.slice(0, i).trim()); rest = rest.slice(i).trim();
+    }
+    out.push(rest);
+  }
+  return out;
 }
-export const best = voices => voices.reduce((a, v) => (suits(v) >= 0 && (!a || suits(v) > suits(a)) ? v : a), null);
-/** Seconds a line needs to be said, and read, at an old man's pace. */
-export const lasts = text => 2.4 + text.length * .075;
-const KEEP = 3, FIRST = 9, LATE = 3.5, REST = 90;       // lines that wait; seconds a voice may take to begin, the first time and later; and how long one that fails is left alone
+
+const BREATH = .35, GRACE = 1.5, REST = 20, AFTER = 1.2;         // seconds the music has to step back before the first word; how long a late file is waited for; how long a phone without a connection is left alone; and the silence between two passages
+const STUCK = 4, HOLD = 5;           // seconds after which a sound that does not move is given up; and for how long the music stays back for a passage that is waiting its turn
+const ROOT = import.meta.url.replace(/src\/game\/[^/]*$/, "voice/");         // not written as a URL("..."): sw.js would take the folder for a file of the game, and no copy would ever be whole
 
 export class Voice {
-  /** sound: knows whether lines may be spoken (sound.speaks), and makes room for them (sound.duck). */
-  constructor(sound = null, speech = globalThis.speechSynthesis) {
-    this.sound = sound; this.speech = speech; this.on = true; this.away = false; this.queue = []; this.until = 0; this.time = 0; this.talking = null; this.latest = 0; this.show = () => {}; this.voice = null; this.heard = false; this.failed = 0; this.mute = 0;
-    if (speech) { this.choose(); speech.addEventListener?.("voiceschanged", () => this.choose()); }
+  /** sound: plays it (sound.speak), knows whether anything may be spoken (sound.speaks), and makes room for it (sound.duck). lines: which file tells which passage. */
+  constructor(sound = null, { lines = LINES, get } = {}) {
+    Object.assign(this, { sound, lines, time: 0, queue: [], now: null, silent: 0, again: 0, clips: new Map(), had: new Set(), show: () => {}, begun: () => {}, ended: () => {} });
+    this.get = get ?? (url => fetch(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))));
+    this.free = () => true;       // may this passage begin now? Not in the middle of a pull, and not while something is asked for
   }
-  /** On Android the list is empty at first, and has one voice for each country: the one that is set in the phone. */
-  choose() { const all = this.speech.getVoices?.() || []; this.voice = best(all); this.none = all.length > 0 && !this.voice; }
-  /** Can and may it speak now? If the phone has voices, but none that knows English, nobody wants to hear it try. */
-  get spoken() { return this.on && !this.none && this.time >= this.mute && !!this.speech && !!globalThis.SpeechSynthesisUtterance && (this.sound ? this.sound.speaks : true); }
-  /** From the tap that begins a row: the phone starts its voice now, without a sound, so that the first line is not late. */
-  wake() { if (!this.speech || !globalThis.SpeechSynthesisUtterance || (this.sound && !this.sound.speaks)) return; this.choose(); if (this.heard || this.speech.speaking) return; const u = this.#words("."); u.volume = 0; u.onstart = u.onend = () => { this.heard = true; }; this.speech.speak(u); }
-  #words(text) { const u = new SpeechSynthesisUtterance(text); if (this.voice) { u.voice = this.voice; u.lang = this.voice.lang.replace("_", "-"); } else u.lang = "en-GB"; u.rate = .9; u.pitch = .8; return u; }
-  #speak(text, tries = 0) {
-    if (!this.spoken) return;
-    if (!this.voice) this.choose(); if (this.none) return;
-    const u = this.#words(text), mine = f => e => { if (this.talking?.u === u) f(e); }; u.volume = Math.min(1, .3 + .7 * (this.sound?.volume ?? 1));
-    u.onstart = mine(() => { const { talking } = this; if (talking.began) return; talking.began = true; this.heard = true; this.failed = 0; this.latest = this.time + lasts(text) * 1.8 + 3; if (this.time - talking.at > 1) { this.show(text, lasts(text)); this.until = this.time + lasts(text) + .5; } });        // it was slow to begin: the words stay on the screen until they have been said
-    u.onend = mine(() => { this.heard = true; this.#done(); }); u.onerror = mine(e => { if (/interrupted|canceled/.test(e?.error)) this.#done(); else this.#again(); });
-    if (this.speech.speaking || this.speech.pending) this.speech.cancel(); this.speech.resume?.();
-    this.talking = { u, text, tries, at: this.time, began: false }; this.latest = this.time + (this.heard ? LATE : FIRST); this.sound?.duck(true); this.speech.speak(u);
+  get spoken() { return !!this.sound?.speaks && !!this.sound.ctx; }
+  /** Is somebody telling something now, or about to? */
+  get telling() { return !!this.now || this.queue.length > 0; }
+  /** A passage: { id, text }. at once: whatever is being told stops. */
+  tell(passage, atOnce = false) { if (!passage) return; if (atOnce) { this.queue.length = 0; this.waits = undefined; this.#stop(); this.silent = 0; } if (this.now?.passage.id === passage.id || this.queue.some(p => p.id === passage.id)) return; this.queue.push(passage); if (this.spoken) this.#clip(passage.id); }
+  /** The passages that come next: fetched and unpacked now, while there is time. What nobody waits for any more is let go. */
+  ahead(passages) { if (!this.spoken) return; const want = new Set(passages.map(p => p.id)); for (const id of want) this.#clip(id); for (const id of this.clips.keys()) if (!want.has(id) && this.now?.passage.id !== id && !this.queue.some(p => p.id === id)) this.clips.delete(id); }
+  /** { buffer } as soon as it is there. A passage without a file has none; one that failed is tried again the next time it is asked for. */
+  #clip(id) {
+    const l = this.lines[id], had = this.clips.get(id); if (!l || had) return had ?? null; if (this.time < this.again) return null; const clip = { buffer: null }; this.clips.set(id, clip);
+    this.get(ROOT + l.file).then(b => this.sound.ctx.decodeAudioData(b)).then(b => { clip.buffer = b; }).catch(() => { if (this.clips.get(id) === clip) this.clips.delete(id); this.again = this.time + REST; }); return clip;
   }
-  #done() { this.talking = null; this.sound?.duck(false); }
-  /** It did not begin, or broke off: a headset that was just connecting, a voice that was being fetched. Once more, and if that fails too, only the text for a while. */
-  #again() { const { text, tries, began } = this.talking; this.#stop(); if (began) return; if (tries < 1) this.#speak(text, tries + 1); else if (++this.failed >= 2) { this.failed = 0; this.mute = this.time + REST; } }
-  /** Lines wait for each other, so they never talk over one another. now: this one cannot wait. Where he is not in the story (away), nothing is said. */
-  say(text, now) { if (!text || this.away) return; if (now) { this.#stop(); this.queue.length = 0; this.until = 0; } if (this.queue.length >= KEEP) this.queue.shift(); this.queue.push(text); }
+  /** Brings the files of these passages to the phone, one after another, while there is a connection: sw.js keeps them. Not over a connection that is paid for by the megabyte. */
+  async stock(passages) {
+    if (!this.sound?.speech || globalThis.navigator?.connection?.saveData) return; const mine = this.stocking = {};
+    for (const p of passages) { const f = this.lines[p.id]?.file; if (!f || this.had.has(f)) continue; try { await this.get(ROOT + f); if (this.stocking !== mine) return; this.had.add(f); } catch { return; } }
+  }
   tick(time) {
-    this.time = time; if (this.talking) { if (!this.spoken || (!this.talking.began && this.queue.length && time >= this.until)) this.#stop(); else if (time > this.latest) { if (this.talking.began) this.#stop(); else this.#again(); } }      // some phones never say that they are done
-    if (!this.queue.length || this.talking || time < this.until) return;
-    const text = this.queue.shift(), seconds = lasts(text); this.until = time + seconds + .5; this.show(text, seconds); this.#speak(text);
+    const dt = Math.min(.25, Math.max(0, time - this.time)), { now } = this; this.time = time;
+    if (!now) { if (this.low && (!this.queue.length || time > this.lowTill)) this.#room(false); return this.#next(time); }
+    if (now.stop && !this.spoken) this.#mute(now);       // switched off in the middle: the rest is only shown
+    // while he speaks, the clock of the sound says where he is. It stands still when the phone puts the game to sleep, and then he goes on where he was
+    const clock = now.stop ? this.sound.clock : undefined; if (clock === undefined) now.t += dt; else if (clock - now.zero > now.t) { now.t = clock - now.zero; now.stuck = 0; } else if ((now.stuck += dt) > STUCK) { now.dead = clock; this.#mute(now); }
+    const t = now.t - (now.stop ? this.sound.late ?? 0 : 0), i = now.all.findLastIndex(p => t >= p.from); if (i > now.i && now.t < now.end) { now.i = i; if (!now.stop && now.l && this.spoken) this.#join(now, i); this.show(now.all[i].text); }
+    if (now.t >= now.end) this.#stop();
   }
-  #stop() { if (this.talking) { this.#done(); this.speech.cancel(); } }
-  hush() { this.queue.length = 0; this.until = 0; this.#stop(); }
+  /** The music steps back once for several passages in a row, not up and down between them. */
+  #room(on) { if (on === !!this.low) return; this.low = on; this.sound.duck(on); }
+  #mute(now) { now.stop(); now.stop = null; this.#room(false); }
+  /** The file has come after all, or the sound is on again: from this piece on he is heard. Not while its clock still stands where it stood when it was given up. */
+  #join(now, i) { if (now.dead !== undefined && now.dead === this.sound.clock) return; const { buffer } = this.#clip(now.passage.id) ?? {}, at = now.l.parts[i]; if (!buffer) return; now.stop = this.sound.speak(buffer, 0, undefined, (now.l.from ?? 0) + at); if (!now.stop) return; now.stuck = 0; now.zero = (this.sound.clock ?? 0) - now.t; this.#room(true); }
+  #next(time) {
+    if (!this.queue.length || time < this.silent || !this.free(this.queue[0])) return; const passage = this.queue[0], all = pieces(passage.text), known = this.lines[passage.id], l = known?.parts.length === all.length ? known : null, clip = l && this.spoken ? this.#clip(passage.id) : null;
+    if (clip && !clip.buffer && time < (this.waits ??= time + GRACE)) return;          // on its way: a moment more
+    this.waits = undefined; this.queue.shift(); const stop = clip?.buffer ? this.sound.speak(clip.buffer, BREATH, undefined, l.from) : null, total = l ? l.seconds : lasts(passage.text), sum = all.reduce((a, p) => a + p.length + 7, 0); let at = BREATH;
+    this.now = { passage, l, i: -1, t: 0, zero: this.sound?.clock ?? 0, stuck: 0, stop, end: BREATH + total + (l ? .4 : 0), all: all.map((text, i) => { const from = l ? BREATH + l.parts[i] : at; at += (text.length + 7) / sum * total; return { text, from }; }) };
+    if (stop) this.#room(true); this.begun(passage);
+  }
+  /** What has been told is let go: half a minute of it, unpacked, is seven megabytes, and in the book somebody may listen to a whole chapter. */
+  #stop() { const { now } = this; if (!now) return; this.now = null; this.clips.delete(now.passage.id); this.silent = this.time + (now.passage.rest ?? AFTER); now.stop?.(); this.show(null); this.ended(now.passage); if (this.queue.length) this.lowTill = this.time + HOLD; else if (this.low) this.#room(false); }
+  /** Breaks off, in the middle of a word if need be. */
+  hush() { this.queue.length = 0; this.waits = undefined; this.#stop(); }
 }

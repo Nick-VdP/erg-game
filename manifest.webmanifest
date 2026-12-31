@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0d2f3d",
-  "theme_color": "#0d2f3d",
+  "background_color": "#fbf0da",
+  "theme_color": "#2b2140",
   "categories": [
     "games",
     "fitness"

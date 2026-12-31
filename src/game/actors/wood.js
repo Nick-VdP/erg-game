@@ -1,6 +1,6 @@
 // The Drowned Wood: her light and what it wakes, the air between the trees, and everything that moves in there.
 import { AdditiveBlending, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, Vector3, Vector4 } from "../../../lib/three.module.min.js";
-import { clamp, h2, lerp, mulberry, seed, smooth } from "../maths.js";
+import { Builder, clamp, h2, lerp, mulberry, seed, smooth } from "../maths.js";
 import wood, { CHURCH, CROSSES, DRINKS, GATE, HOLLOW, HOLLOW_HALF, LENGTH, LIFT, LOGS, PARTS, VINES, WAKE, WALKS, WATCHES, churchAt, kindAt, lotuses, markAt, standing, tired } from "../worlds/wood.js";
 import * as W from "../worlds/wood-models.js";
 const { C } = W, UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, -1);
@@ -85,7 +85,7 @@ export default function (stage) {
   const send = size => { ring = 2; ringSize = size; };
   stage.tweak = m => {
     const bright = lerp(.40, 1.10, Math.max(k, stage.o?.menu ? .55 : 0)) * (1 - .26 * bold * k);
-    m.hero = lerp(lerp(.26, .54, awake), .80, clamp(k * 1.3)); m.haze *= lerp(2.3, .88, k); m.lamp *= lerp(.4, 1.2, k); m.amb *= lerp(.72, 1.06, k); for (const c of m.sky) { c[0] *= bright; c[1] *= bright; c[2] *= bright; } for (let i = 0; i < 3; i++) m.sunCol[i] *= bright;
+    m.hero = lerp(lerp(.26, .54, awake), .80, clamp(k * 1.3)); m.haze *= lerp(2.3, .88, k); m.lamp *= lerp(.4, 1.2, k); m.amb *= lerp(.72, 1.06, k); for (const c of m.sky) { c[0] *= bright; c[1] *= bright; c[2] *= bright; } for (let i = 0; i < 3; i++) m.sunCol[i] *= bright; if (shore > 0) for (let i = 0; i < 3; i++) m.sky[0][i] *= 1 + shore * AMBER[i];
     return m;
   };
   let sync = 0;
@@ -141,10 +141,11 @@ export default function (stage) {
   // ---- eyes on the trunks: they open when her light comes near, and close when you do, until the wood knows you
   seed(6);
   const eyes = R.instances(stage.geo(B => { for (const s of [-1, 1]) { const c = [s * .34, 0, 0], n = 7; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283; B.tri(c, [c[0] + Math.cos(a) * .25, Math.sin(a) * .22, 0], [c[0] + Math.cos(b) * .25, Math.sin(b) * .22, 0], [1, 1, 1], [1, 0, .4]); } B.quad([c[0] - .05, -.15, .02], [c[0] + .05, -.15, .02], [c[0] + .05, .15, .02], [c[0] - .05, .15, .02], [.01, .01, .02]); } }, 0), 60); eyes.userData.noShadow = true; R.world.add(eyes);
+  const crowded = s => s > 23380 && s < 23860;       // where all of them have come (wood-15)
   let seen = [], seenAt = -99; const lids = new Map(), LOOKS = [C.amber, C.lime, C.cyan, C.rose];
   function stare(dt) {
     if (Math.abs(stage.s - seenAt) > 16) {
-      seenAt = stage.s; const s1 = stage.s + 150; seen = standing(stage.s - 4, s1).filter(t => t.kind === "giant" && t.near && h2(t.id, 21) < .6).flatMap(t => Array.from({ length: h2(t.id, 22) < .4 ? 2 : 1 }, (_, i) => { const a = (t.side > 0 ? 2.0 : 1.14) + (h2(t.id, 23 + i) - .5) * 1.1, y = 2.6 + h2(t.id, 25 + i) * 5.5, r = t.r * (1.06 - y * .012); return { id: t.id * 2 + i, x: t.x + Math.cos(a) * r, s: t.s - Math.sin(a) * r, y, size: .75 + h2(t.id, 27 + i) * .9 }; })).slice(0, 60);
+      seenAt = stage.s; const s1 = stage.s + 150; seen = standing(stage.s - 4, s1).filter(t => t.kind === "giant" && t.near && (h2(t.id, 21) < .6 || crowded(t.s))).flatMap(t => Array.from({ length: crowded(t.s) ? 4 : h2(t.id, 22) < .4 ? 2 : 1 }, (_, i) => { const a = (t.side > 0 ? 2.0 : 1.14) + (h2(t.id, 23 + i) - .5) * 1.1, y = 2.6 + h2(t.id, 25 + i) * 5.5, r = t.r * (1.06 - y * .012); return { id: t.id * 2 + i, x: t.x + Math.cos(a) * r, s: t.s - Math.sin(a) * r, y, size: .75 + h2(t.id, 27 + i) * .9 }; })).slice(0, 60);
       for (const id of lids.keys()) if (!seen.some(e => e.id === id)) lids.delete(id);
     }
     const reach = U.uReach.value, tint = eyes.geometry.attributes.tint, cam = R.camera.position; let n = 0;
@@ -193,17 +194,21 @@ export default function (stage) {
   const c0 = s => wood.centre(s), L = Math.PI / 2;
   // where it is meant to be: from (boat s), to, start [x, s], and now(d) => [x, s, yaw, head down 0 to 1, lights 0 to 1, how fast it walks, how far the head is lifted against the neck]
   const SCENES = [
-    { from: CROSSES - 330, to: CROSSES + 60, start: [c0(CROSSES) + 74, CROSSES], now: s => (s < CROSSES - 176 ? [c0(CROSSES) + 74, CROSSES, -L, .1, 0, 6] : [c0(CROSSES) - 84, CROSSES, -L, .1, 0, 10]) },
+    // a tree on the right, until it takes a step: then it walks along, some way ahead, for as long as you pull, and waits while the boat runs
+    { from: CROSSES - 330, to: CROSSES + 100, start: [c0(CROSSES - 104) + 24, CROSSES - 104], now: s => { if (s > CROSSES - 10) return [c0(CROSSES) + 92, CROSSES + 2, L, .1, 0, 9]; const at = clamp(s + 54, CROSSES - 104, CROSSES + 6); return [c0(at) + 23, at, Math.PI + wood.heading(at), .1, 0, stage.pulling ? 16 : 1.5]; } },
     { from: WATCHES - 260, to: WATCHES + 70, start: [c0(WATCHES) - 21, WATCHES], now: s => (s < WATCHES - 34 ? [c0(WATCHES) - 21, WATCHES, .9, .22, 0, 3] : [c0(WATCHES) - 62, WATCHES + 3, -1.7, .1, 0, 6]) },
     { from: LIFT - 330, to: LIFT + 90, start: [c0(LIFT) + 74, LIFT], now: s => { const n = Math.max(done("lift"), lifted, smooth(150, 60, LIFT - s)); return [c0(LIFT) + lerp(74, 29.5, smooth(0, .4, n)), LIFT, -L, raise > .02 || n > .35 ? lerp(1, .52, raise) : .2, 0, 8]; } },
-    { from: DRINKS - 330, to: DRINKS + 90, start: [c0(DRINKS) + 44, DRINKS], now: s => [c0(DRINKS) + (s > DRINKS - 195 ? 21 : 44), DRINKS, -L, asked?.kind === "drink" || (drank > 0 && s < DRINKS - 24) ? 1.28 : .15, drank > 0 ? 1 : 0, 6, 1.35] },
-    { from: WALKS - 200, to: GATE + 130, start: [c0(WALKS) + 58, WALKS + 40], now: s => (s < WALKS - 30 ? [c0(WALKS) + 58, WALKS + 40, -L, .1, .4, 5] : s < GATE - 34 ? [wood.centre(s + 25) + 19, s + 25, Math.PI + wood.heading(s + 25), .12, .4 + .6 * Math.max(done("walk"), walked), 13] : [c0(GATE) + 66, GATE + 30, 2.2, .1, 1, 8]) },
-    { from: PARTS - 330, to: PARTS + 110, start: [c0(PARTS) - 22, PARTS], now: s => [c0(PARTS) - 22, PARTS, L + clamp((s - PARTS) * .012, -.6, .6), smooth(66, 26, PARTS - s) * .85, 1, 3, .55] },
+    { from: DRINKS - 330, to: DRINKS + 90, start: [c0(DRINKS) - 44, DRINKS], now: s => [c0(DRINKS) - (s > DRINKS - 195 ? 21 : 44), DRINKS, L, asked?.kind === "drink" || (drank > 0 && s < DRINKS - 24) ? 1.28 : told("wood-09b") && s > DRINKS - 150 ? .8 : .15, drank > 0 ? 1 : 0, 6, 1.35] },
+    { from: WALKS - 300, to: GATE + 130, start: [c0(WALKS - 105) + 50, WALKS - 105], now: s => (s < WALKS - 165 ? [c0(WALKS - 105) + 50, WALKS - 105, -L, .1, .4, 5] : s < GATE - 34 ? [wood.centre(s + 25) + 19, s + 25, Math.PI + wood.heading(s + 25), .12, .4 + .6 * Math.max(done("walk"), walked), 13] : [c0(GATE) + 66, GATE + 30, 2.2, .1, 1, 8]) },
+    { from: PARTS - 330, to: PARTS + 110, start: [c0(PARTS) - 22, PARTS], now: s => [c0(PARTS) - 22, PARTS, L + clamp((s - PARTS) * .012, -.6, .6), smooth(66, 26, PARTS - s) * 1.05, 1, 3, .55] },
   ];
-  let raise = 0, lifted = 0, drank = 0, walked = 0;
+  let raise = 0, lifted = 0, drank = 0, walked = 0; const told = id => !!stage.voice?.now?.passage.id.startsWith(id);
+  // where it says goodbye she goes up to its face, and stays there for a while
+  let greeting = 0, tall = 0; const muzzle = new Vector3(), visit = out => { const t = stage.time, size = stage.moon.size; out.copy(stage.pos).addScaledVector(stage.ahead, -(5.7 + size)).addScaledVector(stage.right, Math.sin(t * .37) * .5).setY(stage.pos.y + 1.75 + size * .4 + Math.sin(t * 1.1) * .13).lerp(muzzle, greeting); };
   const near = a => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   function roam(dt) {
     const s = stage.s, scene = SCENES.find(x => s > x.from && s < x.to);
+    greeting += ((Math.abs(s - PARTS) < 24 && !stage.o?.menu ? 1 : 0) - greeting) * Math.min(1, dt * 1.3); stage.moonAt = greeting > .01 && scene === SCENES[5] ? visit : null; tall += ((scene && (told("wood-04") || told("wood-09") || told("wood-17")) ? 1 : 0) - tall) * Math.min(1, dt * .9);
     if (scene !== mind.scene) { mind.scene = scene; if (scene) { if (!big) build(); [mind.x, mind.s] = scene.start; const n = scene.now(s); mind.yaw = n[2]; mind.lit = n[4]; mind.down = n[3]; } else if (big) unbuild(); }
     if (!scene) return;
     const [x, at, yaw, down, lit, pace, lift = 0] = scene.now(s), dx = x - mind.x, ds = at - mind.s, l = Math.hypot(dx, ds), go = Math.min(l, pace * dt), t = stage.time;
@@ -214,7 +219,7 @@ export default function (stage) {
     head.rotation.x = -mind.nod * clamp(mind.down);
     for (const q of legs) { const a = mind.step + q.at + (q.front ? 0 : .9), w = Math.sin(a) * .42 * moving; q.hip.rotation.x = -w + (q.front ? .04 : -.16); q.knee.rotation.x = Math.max(0, Math.cos(a)) * .62 * moving + (q.front ? -.04 : .24); if (moving > .3 && Math.sin(a) > .98 && Math.random() < dt * 14) rings.add(mind.x + (Math.random() - .5) * 4, mind.s + (Math.random() - .5) * 5, 9, 2.6, [.55, .75, .85], .35); }
     lights.visible = mind.lit > .04; e.visible = scene !== SCENES[0]; e.scale.y = Math.sin(t * .8) > .985 ? .1 : 1;
-    head.updateWorldMatrix(true, false); if (mind.lit > .04) { for (const x of [-1, 1]) { v.set(x * 4.4, 7.5, 0).applyMatrix4(head.matrixWorld); halos.add(v.x, v.y, v.z, 6 * mind.lit, [.8, 1, .85], .20 * mind.lit); } }
+    head.updateWorldMatrix(true, false); if (scene === SCENES[5]) muzzle.set(0, -.4, 4.4).applyMatrix4(head.matrixWorld); if (mind.lit > .04) { for (const x of [-1, 1]) { v.set(x * 4.4, 7.5, 0).applyMatrix4(head.matrixWorld); halos.add(v.x, v.y, v.z, 6 * mind.lit, [.8, 1, .85], .20 * mind.lit); } }
   }
   // the fallen giant, which it lifts out of your way
   stage.along((s0, s1) => (LIFT >= s0 && LIFT < s1 ? [{ s: LIFT }] : []), {
@@ -241,13 +246,15 @@ export default function (stage) {
   });
 
   // ---- fireflies that make the shape of what is missing from the sky
-  const M = 190, flies = R.instances(stage.geo(B => W.bud(B, [0, 0, 0], .2, [1, 1, 1], [1, 0, .9], 1), 0), M); flies.userData.noShadow = true; R.world.add(flies); let shape = null;
+  const DRAWN = 3384 * 2, M = 190, flies = R.instances(stage.geo(B => W.bud(B, [0, 0, 0], .2, [1, 1, 1], [1, 0, .9], 1), 0), M); flies.userData.noShadow = true; R.world.add(flies); let shape = null;
+  let drawn = stage.s > DRAWN;
   function gather(dt) {
+    const now = !stage.o?.menu && stage.voice?.now?.passage.id === "wood-06"; if (!shape && !stage.o?.menu && asked?.kind !== "flies" && (now || !drawn && stage.s > DRAWN)) shape = { t: 0 };      // whether they were waited for or not: now they are told of, and perhaps for a second time, in a row that begins just behind the place
     if (!shape) { flies.count = 0; return; }
-    shape.t += dt; const t = shape.t, tint = flies.geometry.attributes.tint; if (t > 15) { shape = null; return; }
-    const cam = R.camera, yaw = stage.yaw ?? 0; shape.yaw ??= yaw; shape.yaw += near(yaw + .05 - shape.yaw) * Math.min(1, dt * .8); const x0 = cam.position.x - Math.sin(shape.yaw) * 118, z = cam.position.z - Math.cos(shape.yaw) * 118;
-    for (let i = 0; i < M; i++) { const a = i * 2.39996, r = 10.5 * Math.sqrt((i + .5) / M), w = h2(i, 1) * 1.6, e = smooth(0, 3.4, t - w) * smooth(14.5, 11, t + h2(i, 6) * 2), out = 1 - e, y0 = 1 + h2(i, 2) * 7; v.set(x0 + lerp((h2(i, 3) - .5) * 110, Math.cos(a) * r, e) + Math.sin(stage.time * 1.7 + i) * (.15 + out * 2), lerp(y0, 34 + Math.sin(a) * r, e) + Math.cos(stage.time * 1.3 + i * 2) * (.15 + out), z + lerp((h2(i, 4) - .5) * 120, 0, e)); const b = .55 + .45 * Math.sin(stage.time * 3 + i * .7), g = lerp(.8, 1.5, e) * smooth(0, 1, t) * smooth(15, 13.5, t); m4.compose(v, q4.identity(), k3.setScalar(g)); flies.setMatrixAt(i, m4); tint.setXYZW(i, lerp(.8, 1, e), lerp(1, .86, e), lerp(.3, .55, e), 2.2 + 3 * b); }
-    flies.count = M; flies.instanceMatrix.needsUpdate = tint.needsUpdate = true; halos.add(x0, 34, z, 22, GOLD, .22 * smooth(3, 6, t) * smooth(14, 11, t));
+    drawn = true; shape.age = (shape.age ?? 0) + dt; shape.t += dt; if (shape.t > 10 && (shape.age < 16 || shape.age < 75 && now)) shape.t = Math.max(10, shape.t - 3 * dt); const t = shape.t, tint = flies.geometry.attributes.tint; if (t > 15) { shape = null; return; }
+    const cam = R.camera, yaw = stage.yaw ?? 0; shape.yaw ??= yaw; shape.yaw += near(yaw + .05 - shape.yaw) * Math.min(1, dt * .8); const x0 = cam.position.x - Math.sin(shape.yaw) * 118, z = cam.position.z - Math.cos(shape.yaw) * 118, up = 34 - 7 * (stage.told ?? 0);      // lower while the view is lower, for the words
+    for (let i = 0; i < M; i++) { const a = i * 2.39996, r = 10.5 * Math.sqrt((i + .5) / M), w = h2(i, 1) * 1.6, e = smooth(0, 3.4, t - w) * smooth(14.5, 11, t + h2(i, 6) * 2), out = 1 - e, y0 = 1 + h2(i, 2) * 7; v.set(x0 + lerp((h2(i, 3) - .5) * 110, Math.cos(a) * r, e) + Math.sin(stage.time * 1.7 + i) * (.15 + out * 2), lerp(y0, up + Math.sin(a) * r, e) + Math.cos(stage.time * 1.3 + i * 2) * (.15 + out), z + lerp((h2(i, 4) - .5) * 120, 0, e)); const b = .55 + .45 * Math.sin(stage.time * 3 + i * .7), g = lerp(.8, 1.5, e) * smooth(0, 1, t) * smooth(15, 13.5, t); m4.compose(v, q4.identity(), k3.setScalar(g)); flies.setMatrixAt(i, m4); tint.setXYZW(i, lerp(.8, 1, e), lerp(1, .86, e), lerp(.3, .55, e), 2.2 + 3 * b); }
+    flies.count = M; flies.instanceMatrix.needsUpdate = tint.needsUpdate = true; halos.add(x0, up, z, 22, GOLD, .22 * smooth(3, 6, t) * smooth(14, 11, t));
   }
 
   // ---- great lotus flowers: they open one after another with your strokes, and a little by themselves when her light is near
@@ -266,31 +273,54 @@ export default function (stage) {
   }
 
   // ---- the crossing: far lamps that keep time with you, more with every stroke, until a city is awake
-  const Q = 236; let lamps = null, city = 0, risen = 0;
+  const Q = 236; let lamps = null, city = 0, risen = 0, pull = 0, shore = 0; const AMBER = [.95, .55, .15];
   const spots = Array.from({ length: Q }, (_, i) => { const r = n => h2(i * 1.7, n), c = c0(LENGTH); if (i < 105) { const row = Math.floor(i / 15), u = (i % 15) / 14 * 2 - 1; return { x: c + u * (19 + row * 4), y: 12 + row * 2.6 + 5 * u * u, s: LENGTH + 66 + row * 26, rank: 1 - row / 7 + r(1) * .35 }; } if (i < 150) { const n = i - 105, side = n % 2 ? 1 : -1; return { x: c0(LENGTH - 120 + (n >> 1) * 12) + side * (8.5 + r(2) * 5), y: .55, s: LENGTH - 120 + (n >> 1) * 12 + r(3) * 4, rank: .55 + (22 - (n >> 1)) / 22 * .55, float: true }; } return { x: c + (r(2) < .5 ? -1 : 1) * (14 + r(3) * 74), y: 4 + r(4) * 24, s: LENGTH + 66 + r(5) * 210, rank: r(6) * .8 }; }).map((q, _, all) => ({ ...q, at: all.filter(o => o.rank < q.rank).length / all.length }));
   function lanterns(dt) {
-    const s = stage.s; if (s < LENGTH - 470) { if (lamps) { stage.remove(lamps); lamps = null; } return; }
+    const s = stage.s; if (s < LENGTH - 540) { if (lamps) { stage.remove(lamps); lamps = null; } return; }
     if (!lamps) { seed(70); lamps = R.instances(stage.geo(W.lantern), Q); lamps.userData.noShadow = true; R.world.add(lamps); }
     const want = Math.max(asked?.kind === "lanterns" ? .04 + .96 * done("lanterns") : 0, woken, smooth(30, 0, LENGTH - s), .04 * smooth(LENGTH - 420, LENGTH - 260, s)); city += (want - city) * Math.min(1, dt * 1.8); if (city > .985 && want >= 1) city = 1; if (woken || s > LENGTH) risen += dt;
+    // while the city is told of there is a lamp here and there, far off in the haze. They, and the light in the haze, grow when you pull and get small when you let the boat run, and with every stroke there are more
+    const early = 1 - smooth(.10, .22, city), dots = .06 * smooth(LENGTH - 530, LENGTH - 330, s) * early; pull += ((stage.pulling ? 1 : 0) - pull) * Math.min(1, dt * 2.6); shore = early * pull * smooth(LENGTH - 530, LENGTH - 440, s);
     const tint = lamps.geometry.attributes.tint; let lights = 0;
     spots.forEach((q, i) => {
-      const on = smooth(q.at - .015, q.at + .015, city), beat = on * (.55 + 1.5 * flash), fall = q.float ? Math.sin(stage.time * 1.1 + i) * .08 : i >= 150 ? risen * (1 + h2(i, 8) * 2.4) : Math.sin(stage.time * .9 + i) * .08, z = stage.z(q.s), red = h2(i, 9);
+      const on = smooth(q.at - .015, q.at + .015, Math.max(city, dots)), beat = on * (.55 + 1.5 * flash + 1.6 * early * pull), fall = q.float ? Math.sin(stage.time * 1.1 + i) * .08 : i >= 150 ? risen * (1 + h2(i, 8) * 2.4) : Math.sin(stage.time * .9 + i) * .08, z = stage.z(q.s), red = h2(i, 9);
       m4.compose(v.set(q.x + (i >= 150 ? Math.sin(risen * .5 + i) * risen * .2 : 0), q.y + fall, z), q4.setFromAxisAngle(UP, i), k3.setScalar((q.float ? .8 : 1.35) * lerp(.02, 1, on))); lamps.setMatrixAt(i, m4);
       const c = red < .62 ? C.amber : red < .82 ? C.rose : C.cream; tint.setXYZW(i, lerp(.05, c[0], on), lerp(.05, c[1], on), lerp(.09, c[2], on), beat * 2.2);
-      if (on > .3 && lights < 74 && (i % 3 === 0 || q.float)) { halos.add(q.x, q.y + fall, z, q.float ? 2.4 : 5, c, .30 * beat); lights++; }
+      if (on > .3 && lights < 74 && (i % 3 === 0 || q.float || q.at < .13)) { halos.add(q.x, q.y + fall, z, q.float ? 2.4 : 5 + early * (6 + 4 * pull), c, (.30 + 1.3 * early) * beat); lights++; }
     });
     lamps.count = Q; lamps.instanceMatrix.needsUpdate = tint.needsUpdate = true;
     if (stage.crossing) R.finalU.uFadeCol.value.set(.30, .15, .06);      // the dark you leave through is warm
+  }
+  // ---- and the city itself while it is told of: it comes out of the haze over the open water, dark, tower behind tower. The lamps along its shore grow with every pull, sink while the boat runs, and with every stroke
+  // there are more. It stays where it is, and the first houses come and stand in front of it; from the crossing on its lamps belong to all the others
+  seed(72); const EDGE = LENGTH + 70, town = stage.mesh(B => W.farCity(B, c0(LENGTH)), { shadow: false, jit: .02 }), hold = town.geometry.attributes.mat, held = hold.array.slice(), F = 90; town.visible = false; let out = -1, kindled = 0;
+  seed(73); const shoreLamps = R.instances(stage.geo(W.lantern), F); shoreLamps.userData.noShadow = true; shoreLamps.count = 0; R.world.add(shoreLamps);
+  const along = Array.from({ length: F }, (_, i) => { const r = n => h2(i * 2.3 + 5, n), c = c0(LENGTH), k = i % 5 < 3 ? 0 : i % 5 - 2, u = r(1) * 2 - 1; return { x: c + u * [165, 115, 150][k], y: [1 + 1.6 * r(2), 3 + 6 * r(2), 11 + 9 * r(2)][k], s: EDGE + [-26 + 22 * r(3), 54, 131][k], c: r(4) < .7 ? C.amber : r(4) < .85 ? C.rose : C.cream, on: 0 }; });
+  const panes = []; { const B = new Builder(); for (let k = Math.floor(EDGE / 48); k * 48 < EDGE + 330; k++) W.skyline(B, c0(LENGTH), k * 48, k * 48 + 48, EDGE, panes); } const glass = R.instances(stage.geo(B => B.box([0, 0, 0], [1, 1, .1], [1, 1, 1], 0, [1, 0, .42]), 0), panes.length); glass.userData.noShadow = true; glass.count = 0; R.world.add(glass); const NIGHT = [.13, .10, .19];
+  function skyline(dt) {
+    const s = stage.s, near = smooth(LENGTH - 640, LENGTH - 520, s); town.visible = near > 0; if (!town.visible) { shoreLamps.count = glass.count = 0; kindled = 0; return; }
+    town.position.z = stage.z(EDGE); const step = Math.round(near * 40); if (step !== out) { out = step; for (let i = 2; i < held.length; i += 4) hold.array[i] = held[i] * step / 40; hold.needsUpdate = true; }
+    const wake = smooth(.10, .5, city), grow = lerp(.17 + 1.05 * pull, .75 + .9 * flash, wake), tint = shoreLamps.geometry.attributes.tint; if (!kindled) kindled = 5 + 74 * clamp((s - LENGTH + 520) / 310);
+    along.forEach((q, i) => {
+      q.on += ((i < Math.max(kindled, city * F) ? 1 : 0) - q.on) * Math.min(1, dt * 2.2); const d = Math.max(60, q.s - s), z = stage.z(q.s), size = (.6 + d * .0074) * (.55 + .45 * grow) * q.on * near;
+      m4.compose(v.set(q.x, q.y, z), q4.setFromAxisAngle(UP, i), k3.setScalar(Math.max(.001, size))); shoreLamps.setMatrixAt(i, m4); tint.setXYZW(i, q.c[0], q.c[1], q.c[2], (1 + 2.4 * grow) * q.on);
+      if (q.on > .05 && (wake < .5 || i % 3 === 0)) halos.add(q.x, q.y, z, (2.5 + d * .024) * (.40 + .65 * grow), q.c, .85 * grow * q.on * near);
+    });
+    shoreLamps.count = F; shoreLamps.instanceMatrix.needsUpdate = tint.needsUpdate = true;
+    // the windows of the first houses: hardly one is lit, until your strokes wake them
+    const pt = glass.geometry.attributes.tint; panes.forEach(([x, y, at, w, h, c], i) => { const on = smooth(-.03, .03, Math.max(.022, city * 1.05) - h2(i, 41)), b = on * (.45 + 1.1 * flash + .5 * pull); m4.compose(v.set(x, y, stage.z(at)), q4.identity(), k3.set(w, h, 1)); glass.setMatrixAt(i, m4); pt.setXYZW(i, lerp(NIGHT[0], c[0], on), lerp(NIGHT[1], c[1], on), lerp(NIGHT[2], c[2], on), 3.2 * b); });
+    glass.count = panes.length; glass.instanceMatrix.needsUpdate = pt.needsUpdate = true;
   }
   let woken = 0;
 
   // ---- where you look from. In the moths' tree: up.
   const shot = {};
-  stage.shot = () => { const u = Math.abs(stage.s - HOLLOW), e = smooth(66, 40, u), f = shape ? smooth(0, 3, shape.t) * smooth(14, 10, shape.t) : 0; shot.pitch = lerp(-.075, .115, e) + f * .06; shot.high = lerp(3.5, 2.5, e); shot.fov = lerp(48, 60, e) + f * 3; return shot; };
+  stage.shot = () => { const u = Math.abs(stage.s - HOLLOW), e = smooth(66, 40, u), f = shape ? smooth(0, 3, shape.t) * smooth(14, 10, shape.t) : 0; shot.pitch = lerp(-.075, .115, e) + f * .06; shot.high = lerp(3.5, 2.5, e) - f * .5 - tall * .5; shot.fov = lerp(48, 60, e) + f * 9 + tall * 12; return shot; };
 
   return {
-    tick(dt, o) { asked = o.menu ? null : stage.play?.challenge ?? null; lanterns(dt); shine(dt, o); breathe(dt); roam(dt); fly(dt); stare(dt); gather(dt); flower(dt); rings.tick(dt, wave); },
+    tick(dt, o) { asked = o.menu ? null : stage.play?.challenge ?? null; lanterns(dt); skyline(dt); shine(dt, o); breathe(dt); roam(dt); fly(dt); stare(dt); gather(dt); flower(dt); rings.tick(dt, wave); },
     event(name, d) {
+      if (name === "drive" && kindled) kindled = Math.min(F, Math.max(kindled + 1.5, 5 + 74 * clamp((stage.s - LENGTH + 520) / 310)));
       if (name === "graded") { if (!asked || !["even", "soft", "hold", "strong"].includes(asked.type)) send(d.clean ? .7 + Math.min(d.streak, 12) * .05 : .28); else if (ring > 40) send(.35); if (asked?.kind === "lanterns" || woken || asked?.kind === "flies") flash = 1; }
       if (name === "challengeStep") {
         flash = 1; send(.9 + .5 * d.got / d.n); const p = stage.pos;
@@ -302,7 +332,7 @@ export default function (stage) {
         else if (d.kind === "bloom" || d.kind === "lotus") dust(34, [C.rose, C.cream, C.violet], 13);
         else if (d.kind === "roots" || d.kind === "nave") dust(26, [C.lime, C.mint, C.cream], 9, 12);
         else if (d.kind === "vines") dust(20, [C.lime, C.moss[1]], 12, 10);
-        else if (d.kind === "drink") rings.add(c0(DRINKS) + 5, DRINKS, 34, 3.4, [.7, .9, 1], .7);
+        else if (d.kind === "drink") rings.add(c0(DRINKS) - 5, DRINKS, 34, 3.4, [.7, .9, 1], .7);
         else if (d.kind === "dark" || d.kind === "walk") rings.add(p.x, stage.s - 6, 46, 3.6, [.85, .9, 1], .6);
         else if (d.kind === "lanterns") carry(8, c0(LENGTH) + (Math.random() - .5) * 40, 14, LENGTH + 40, 12);
       }
@@ -314,10 +344,10 @@ export default function (stage) {
         else if (d.kind === "flies" && won) shape = { t: 0 }; else if (d.kind === "bell" && won) toll(); else if ((d.kind === "bloom" || d.kind === "lotus") && won) dust(80, [C.rose, C.cream, C.violet], 15);
       }
       if (name === "boost") { send(2.2); flash = 1; }
-      if (name === "rebase") { for (const f of flock) f.p.z += d; }
+      if (name === "rebase") { for (const f of flock) f.p.z += d; muzzle.z += d; }
     },
     dispose() {
-      sky.dispose(); rings.dispose(); for (const m of [wings, eyes, flies, great]) stage.remove(m); if (lamps) stage.remove(lamps); if (big) unbuild();
+      sky.dispose(); rings.dispose(); for (const m of [wings, eyes, flies, great]) stage.remove(m); if (lamps) stage.remove(lamps); stage.remove(town); stage.remove(shoreLamps); stage.remove(glass); if (big) unbuild();
       U.uReach.value.set(0, 0, 0, 1); U.uWave.value.set(0, 1, 0, 0);
     },
   };

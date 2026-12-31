@@ -9,17 +9,18 @@ import { APART } from "../src/game/play.js";
 import { FRESH, settle } from "../src/game/journey.js";
 import { FINDS, FIND_AFTER, find, foundIn, thing } from "../src/game/finds.js";
 import { NIGHTS, nightOf } from "../src/game/nights.js";
-import { Voice } from "../src/game/voice.js";
+import { CHAPTERS } from "../src/game/tale/index.js";
+import { Voice, pieces } from "../src/game/voice.js";
 
 /** Rows for some minutes from a place. wobble: how uneven, answers: does this player do what is asked? */
 function rowed({ world = 0, metres = 0, minutes = 20, wobble = .2, watts = 70, rate = 23, answers = true, plan = { kind: "free" }, night = {}, quiet = () => false, stars = {} } = {}) {
-  let t = 1000, until = 0, weight = 0, row; const was = performance.now, log = [], note = (kind, text, w) => log.push({ t: t - 1000, kind, text, w, still: row?.still ?? false, world: row?.world ?? world });
+  let t = 1000, until = 0, weight = 0, row, was2 = ""; const was = performance.now, log = [], note = (kind, text, w) => log.push({ t: t - 1000, kind, text, w, still: row?.still ?? false, world: row?.world ?? world });
   Object.defineProperty(performance, "now", { value: () => t * 1000, configurable: true });
   try {
     const words = { get busy() { return t < until; }, get idle() { return t - until; }, clear() {}, call(text, kind, seconds = 2.6, w = 1) { if (!text?.trim() || (w < weight && t < until)) return false; note("call", text, w); weight = w; until = t + Math.min(2.2, seconds); return true; } };
-    const voice = new Voice(null, null), sound = new Proxy({}, { get: () => () => {} }); voice.show = text => note("line", text);
+    const voice = new Voice(), sound = new Proxy({}, { get: () => () => {} }); voice.show = text => note("line", text);
     const stage = { pos: {}, graded() {}, drive() {}, recovery() {}, rest() {}, burst() {}, event() {}, cross(next, style, done) { this.crossing = { t: 0, done }; } };
-    row = new Row({ stage, sound, voice, words, hud: { update() {} }, echo: {} }, { at: { world, metres }, plan, night, stars });
+    row = new Row({ stage, sound, voice, words, hud: { update(v) { const a = v.ask, boost = a && !a.done && !row.play.challenge && !row.teaching ? a.type : ""; if (boost !== was2) { was2 = boost; if (boost) note("boost", boost); } } }, echo: {} }, { at: { world, metres }, plan, night, stars });
     const sim = new SimErg({ onPacket: (id, bytes, at) => row.feed(id, bytes, 1000 + at), watts, rate, wobble, seed: 5 }), asked = [];
     row.play.addEventListener("challenge", e => asked.push({ t: t - 1000, ...e.detail }));
     while (t < 1000 + minutes * 60 && !row.over) {
@@ -39,25 +40,25 @@ test("an uneven beginner gets about three clean strokes in four, a more even row
 });
 test("strong pulls are never asked for twice within two minutes, except where the world is about them", () => {
   for (const [world, from] of [[0, 0], [0, 4800], [0, 9000], [2, 0], [2, 7600], [3, 0], [3, 9000]]) {
-    const { log, asked } = rowed({ world, metres: from, watts: 120 }), hard = [...asked.filter(c => c.type === "strong").map(c => c.t), ...log.filter(e => e.text === WORLDS[world].boost.call).map(e => e.t)].sort((a, b) => a - b);
+    const { log, asked } = rowed({ world, metres: from, watts: 120 }), hard = [...asked.filter(c => c.type === "strong").map(c => c.t), ...log.filter(e => e.kind === "boost" && e.text === "strong").map(e => e.t)].sort((a, b) => a - b);
     // the same boost may be called again after a challenge has come between
     const calls = hard.filter((t, i) => !i || t - hard[i - 1] > 60); assert.ok(calls.length > 1); for (let i = 1; i < calls.length; i++) assert.ok(calls[i] - calls[i - 1] > APART - 15, `${WORLDS[world].id} ${from}: ${calls[i] - calls[i - 1]}`);
   }
 });
 test("nobody is asked for strong pulls in an easy or a steady row, nor while cold", () => {
-  for (const kind of ["easy", "steady"]) { const { log, asked } = rowed({ metres: 400, minutes: 24, plan: { kind, size: 1 } }); assert.equal(asked.filter(c => c.type === "strong").length, 0); assert.equal(log.filter(e => /big pulls/.test(e.text)).length, 0); assert.ok(asked.length > 2); }
-  const { log, asked } = rowed({ world: 3, metres: 5950, minutes: 4 }); assert.equal(asked.filter(c => c.type === "strong" && c.t < 60).length, 0); assert.equal(log.filter(e => /big pulls/.test(e.text) && e.t < 180).length, 0);
+  for (const kind of ["easy", "steady"]) { const { log, asked } = rowed({ metres: 400, minutes: 24, plan: { kind, size: 1 } }); assert.equal(asked.filter(c => c.type === "strong").length, 0); assert.equal(log.filter(e => e.kind === "boost" && e.text === "strong").length, 0); assert.ok(asked.length > 2); }
+  const { log, asked } = rowed({ world: 3, metres: 5950, minutes: 4 }); assert.equal(asked.filter(c => c.type === "strong" && c.t < 60).length, 0); assert.equal(log.filter(e => e.kind === "boost" && e.text === "strong" && e.t < 180).length, 0);
 });
 test("in a long silence the game thinks of something small itself, and never of strong pulls", () => {
   const { asked } = rowed({ world: 2, metres: 11250, minutes: 9 }), own = asked.filter(c => c.kind === "spare"); assert.ok(own.length >= 1); assert.ok(own.every(c => c.type !== "strong"));
 });
-test("big moments are left alone: no praise and no news in the last stretch of a world, on the way to the next, or where it is kept quiet; and old lines stay behind", () => {
+test("big moments are left alone: no praise and no news in the last stretch of a world, on the way to the next, or where it is kept quiet; and what was told in a world is not told in the next", () => {
   for (const [world, metres] of [[0, 14000], [1, 14000], [4, 14000]]) {
     const { log, row } = rowed({ world, metres, minutes: 12, watts: 110 }); assert.equal(row.world, world + 1);
-    const light = log.filter(e => e.kind === "call" && e.still && /clean|granted|wishes|echo|Tailwind|Magnet|Still water|big pulls|glides!/.test(e.text)); assert.deepEqual(light.map(e => e.text), []);
-    const old = new Set([...WORLDS[world].beats, ...WORLDS[world].challenges(0, WORLDS[world].length)].map(b => b.say).filter(Boolean)); assert.deepEqual(log.filter(e => e.kind === "line" && e.world > world && old.has(e.text)).map(e => e.text), []);
+    const light = log.filter(e => (e.kind === "call" && e.still && e.w < 2 || e.kind === "boost" && e.still)); assert.deepEqual(light.map(e => e.text), []);
+    const old = new Set(CHAPTERS[world].passages.flatMap(p => pieces(p.text))); assert.deepEqual(log.filter(e => e.kind === "line" && e.world > world && old.has(e.text)).map(e => e.text), []);
   }
-  const { log } = rowed({ quiet: () => true, minutes: 8 }); assert.equal(log.filter(e => e.kind === "call" && /clean|granted|wishes|pulls!|glides!/.test(e.text)).length, 0);
+  const { log } = rowed({ quiet: () => true, minutes: 8 }); assert.deepEqual(log.filter(e => (e.kind === "call" && !/ Light$/.test(e.text)) || e.kind === "boost").map(e => e.text), [], "only the name of a landmark");
 });
 
 test("three stars for the way to a landmark: getting there, something done, and clean rowing; never for strength", () => {

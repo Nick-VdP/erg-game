@@ -303,9 +303,10 @@ export function valley(B, kind) {
   }
 }
 /** The night that waits below the last step: a sea of dark cloud. The lip is at the origin. */
-export function nightfall(B) {
-  const dark = ["#1a1c3a", "#23264a", "#14162f", "#2c2c56"].map(hex);
-  for (let i = 0; i < 260; i++) { const a = (R() - .5) * 3.3, r = 26 + 560 * R() ** .8, q = rr(16, 34) * (1 + r / 420); B.ico([Math.sin(a) * r, rr(-6, 5) - r * .02, -Math.cos(a) * r - 10], [q * rr(1.1, 1.8), q * rr(.35, .6), q], 1, .12, pick(dark)); }
+export function nightfall(B, far = false) {      // far: seen in the sun from halfway up the stair, with the tops of trees in it. So dark that the day does not reach it
+  const dark = (far ? ["#0b0c1c", "#101226", "#080915", "#141430"] : ["#1a1c3a", "#23264a", "#14162f", "#2c2c56"]).map(hex);
+  for (let i = 0; i < 260; i++) { const a = (R() - .5) * 3.3, r = 26 + 560 * R() ** .8, q = rr(16, 34) * (1 + r / 420); B.ico([Math.sin(a) * r, (far ? -75 * R() : 0) + rr(-6, 5) - r * .02, -Math.cos(a) * r - 10], [q * rr(1.1, 1.8), q * rr(.35, .6), q], 1, .12, pick(dark), far ? [0, .48, 0] : undefined); }
+  if (far) for (let i = 0; i < 90; i++) { const a = (R() - .5) * 3.0, r = 40 + 420 * R(), x = Math.sin(a) * r, z = -Math.cos(a) * r - 10, h = rr(18, 40), w = h * rr(.16, .26), c = pick(dark); for (let k = 0; k < 5; k++) { const u = k / 5 * 6.283, v = (k + 1) / 5 * 6.283; B.tri([x + Math.cos(u) * w, 0, z + Math.sin(u) * w], [x + Math.cos(v) * w, 0, z + Math.sin(v) * w], [x, h, z], c, [0, .48, 0]); } }
 }
 /** A half circle of light, one unit high: the rainbow stands in it. u runs from 0 (inside) to 1 (outside). */
 export function bow() { const P = [], U = [], n = 48; for (let i = 0; i < n; i++) for (const [a, u] of [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]]) { const v = lerp(-.12, Math.PI + .12, a / n), r = .86 + .14 * u; P.push(Math.cos(v) * r, Math.sin(v) * r, 0); U.push(u, a / n); } return { position: new Float32Array(P), at: new Float32Array(U) }; }

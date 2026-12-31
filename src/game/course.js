@@ -21,7 +21,7 @@ export function defineWorld(o) {
   const w = {
     metres: 15000, travel: "water", surface: "water", rise: .085, reachOut: 170,
     centre: () => 0, halfWidth: () => 10, waterY: () => 0, dry: () => 0, kept: () => false, obstacles: () => [], land: null, paint: null, scenery: () => [],
-    avoid: 3.1, treasureEvery: 64, challenges: () => [], beats: [], marks: [], markWord: "Light", boost: { name: "Swell", call: "3 big pulls!" }, boosts: true,
+    avoid: 3.1, treasureEvery: 64, challenges: () => [], beats: [], marks: [], markWord: "Light", boosts: true,
     ...o,
   };
   const left = s => w.centre(s) - w.halfWidth(s), right = s => w.centre(s) + w.halfWidth(s), slope = (f, s) => f(s + .5) - f(s - .5);

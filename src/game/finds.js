@@ -1,56 +1,55 @@
 // Things that drift to her and end up in your boat: one after every real row, from the world you were in. They do
 // nothing. There are eight in every world, more than a first journey brings, so every world is worth going back to.
-// Written like the boathouse, not like the voice: it is silent in places. Each is [shape, colour, name, what about it];
-// the shapes are in draw.js.
+// Each says what it is, in one plain sentence. Each is [shape, colour, name, what about it]; the shapes are in draw.js.
 export const FIND_AFTER = 1000;      // rowed metres that make a row long enough
 export const FINDS = {
   river: [
-    ["disc", "#e8b84a", "A brass button", "Off a ferryman's coat. Yours was never that good."], ["cloth", "#7a5238", "One left boot", "Dry inside, which is the strange part."],
-    ["shard", "#c9d2d6", "A lock keeper's whistle", "It still works. Nobody came."], ["feather", "#fff0c0", "Half a moth wing", "Bright enough to read by, if you read small things."],
-    ["jar", "#8a7350", "A jar of river mud", "Somebody labelled it. The label says mud."], ["key", "#a9b6b6", "A spare rowlock", "You have needed one of these for years."],
-    ["paper", "#e8d5b4", "A wet postcard", "Of a river. This one, further down."], ["seed", "#fff0d9", "A lamp wick, unused", "For a lamp nobody thought they would light again."],
+    ["disc", "#e8b84a", "An old coin", "People paid for the ferry with coins like this."], ["cloth", "#7a5238", "A boot", "It lay in the dry river for twenty years."],
+    ["shard", "#c9d2d6", "A whistle", "The man at the gates used it when a boat was coming."], ["feather", "#fff0c0", "A moth's wing", "It still gives a little light."],
+    ["jar", "#8a7350", "A jar of mud", "From the time when the river was dry."], ["key", "#a9b6b6", "A key", "It is the key to the old gates."],
+    ["paper", "#e8d5b4", "A wet postcard", "It shows this river, with water in it."], ["seed", "#fff0d9", "A small candle", "From one of the lamps by the water."],
   ],
   stair: [
-    ["disc", "#ff9a3a", "An orange, still warm", "It fell into the boat by itself. You had nothing to do with it."], ["jar", "#c9a24a", "A goat's bell", "The goat was not attached."],
-    ["shard", "#f28b8b", "A salmon scale", "As big as a coin. It was going the other way."], ["seed", "#b98a52", "A piece of rope post", "Worn smooth on one side."],
-    ["feather", "#4a5568", "A swift's feather", "They sleep in the air, people say. This one was in a hurry."], ["shard", "#2f9fb8", "A blue tile", "From a floor somewhere under all that water."],
-    ["seed", "#e58fb4", "A lotus seed", "It will open when it likes."], ["disc", "#c99a5e", "A cork", "Down all those falls before you, and not a scratch."],
+    ["disc", "#ff9a3a", "An orange", "It fell from a tree beside the falls."], ["jar", "#c9a24a", "A goat's bell", "A goat lost it on the rocks."],
+    ["shard", "#f28b8b", "A salmon scale", "It is as big as a coin."], ["seed", "#b98a52", "A nut", "A bird dropped it into the boat."],
+    ["feather", "#4a5568", "A black feather", "From one of the birds that fly through the falls."], ["shard", "#2f9fb8", "A blue tile", "From an empty garden beside the falls."],
+    ["seed", "#e58fb4", "A water lily seed", "It opens when it lies in water."], ["disc", "#c99a5e", "A cork", "It came down all the falls and is not broken."],
   ],
   wood: [
-    ["key", "#8d9aa0", "A door key", "For a door that is under four metres of water."], ["seed", "#6fd0c8", "A glowing mushroom", "Don't eat it. You were thinking about it."],
-    ["feather", "#b59a78", "An owl's feather", "It makes no sound when you drop it."], ["key", "#cf8443", "A wooden spoon", "Somebody still had soup that day."],
-    ["seed", "#e9e2c8", "A moth's cocoon", "Empty. It has gone wherever they all go."], ["paper", "#d9cda8", "A hymn book", "All the pages are wet but one."],
-    ["feather", "#4f8f55", "A long green hair", "From something tall. It won't be missed."], ["jar", "#fff0d9", "A candle stub", "Burnt at both ends, as they say you shouldn't."],
+    ["key", "#8d9aa0", "A door key", "The door is four metres under the water."], ["seed", "#6fd0c8", "A mushroom", "It gives light in the dark. Do not eat it."],
+    ["feather", "#b59a78", "An owl's feather", "It makes no sound when it falls."], ["key", "#cf8443", "A wooden spoon", "From a kitchen under the water."],
+    ["seed", "#e9e2c8", "An empty cocoon", "A moth has come out of it."], ["paper", "#d9cda8", "A song book", "From the church under the water."],
+    ["feather", "#4f8f55", "A long green hair", "From the great animal."], ["jar", "#fff0d9", "The end of a candle", "The people of the village left it behind."],
   ],
   city: [
-    ["disc", "#ffe9b8", "A paper moon", "Everybody has one. This one has a crease."], ["paper", "#f28bb0", "An opera ticket", "Row nine. You were outside, which was cheaper."],
-    ["seed", "#d8432f", "A burnt-out rocket", "It was green. You remember that one."], ["feather", "#ffc545", "A dragon's eyebrow", "Paper and wire. The dragon will cope."],
-    ["jar", "#ffd873", "A cat's bell", "The cat had had enough of it."], ["disc", "#8d79d6", "A glass marble", "With a very small canal in it."],
-    ["cloth", "#e8d5b4", "A baker's bag", "Two crumbs left. You ate the rest without noticing."], ["cloth", "#26806f", "A racer's headband", "Thrown, not lost."],
+    ["disc", "#ffe9b8", "A paper moon", "A child made it, for the nights without the real one."], ["paper", "#f28bb0", "An opera ticket", "For a seat in row nine."],
+    ["seed", "#d8432f", "A used firework", "It was a green one."], ["feather", "#ffc545", "A piece of the paper dragon", "It is made of paper and wire."],
+    ["jar", "#ffd873", "A cat's bell", "A cat wore it round its neck."], ["disc", "#8d79d6", "A glass ball", "There is a small canal in it."],
+    ["cloth", "#e8d5b4", "A paper bag", "It still smells of fresh bread."], ["cloth", "#26806f", "A rower's scarf", "Somebody threw it to you after the race."],
   ],
   deep: [
-    ["disc", "#3a3f5c", "A black pearl", "It doesn't shine. It waits."], ["jar", "#e8c4b0", "A shell that hums", "One note. You know the tune."],
-    ["shard", "#fff8ef", "A tooth", "Smaller than it looked in the dark."], ["disc", "#7f8f96", "A stone with a hole in it", "Someone tied something to it, very long ago."],
-    ["disc", "#5fa98a", "A coin from an old city", "There is a boat on the back."], ["shard", "#6fd09a", "A piece of green glass", "The sea has been polishing it for a hundred years."],
-    ["feather", "#2f4a66", "A whale's eyelash", "Longer than your oar. You had to bend it."], ["cloth", "#d9b988", "A frayed end of rope", "You kept it. Nobody asked why."],
+    ["disc", "#3a3f5c", "A black pearl", "From a shell at the bottom of the sea."], ["jar", "#e8c4b0", "A shell", "When you hold it to your ear, it hums the note of the moon."],
+    ["shard", "#fff8ef", "A fish's tooth", "It belongs to the fish with the lamp."], ["disc", "#7f8f96", "A stone with a hole", "Somebody tied a rope to it, very long ago."],
+    ["disc", "#5fa98a", "A very old coin", "There is a rowing boat on the back."], ["shard", "#6fd09a", "A piece of green glass", "The sea has made it round."],
+    ["feather", "#2f4a66", "A sea plant", "It gives a little light."], ["cloth", "#d9b988", "The torn end of the rope", "You kept it."],
   ],
   white: [
-    ["cloth", "#c94f4a", "A mitten", "The other one is still on a table somewhere."], ["disc", "#cfe9f2", "A frozen bubble", "With a little summer in it."],
-    ["feather", "#8fae5a", "A blade of woven grass", "Cut green, and still green."], ["jar", "#a9b6b6", "A tin cup", "There is tea in it. Still warm, of course."],
-    ["key", "#e0d2b8", "A shed antler", "The deer had another."], ["key", "#cf8443", "A wooden needle", "Good enough for sails, and for boots."],
-    ["shard", "#eef7fb", "A snowflake that stays", "You have tried breathing on it."], ["paper", "#f1ede4", "A page of a logbook", "Good ice. Good ice. Good ice. Soup."],
+    ["cloth", "#c94f4a", "A mitten", "Somebody lost it in the snow."], ["disc", "#cfe9f2", "A bubble in the ice", "There is air in it from a summer long ago."],
+    ["feather", "#8fae5a", "A blade of grass", "From the boat that is made of grass."], ["jar", "#a9b6b6", "A tin cup", "The tea in it is still warm."],
+    ["key", "#e0d2b8", "A reindeer's horn", "Reindeer lose them every year, and grow new ones."], ["key", "#cf8443", "A wooden needle", "For mending sails."],
+    ["shard", "#eef7fb", "A snowflake", "It does not melt."], ["paper", "#f1ede4", "A page from a ship's book", "It says: good ice, good ice, good ice."],
   ],
   storm: [
-    ["feather", "#ff7a5c", "A kite's tail", "The kite had other plans."], ["disc", "#dfeaf0", "A hailstone", "The size of a plum. It has not melted yet."],
-    ["key", "#c9a24a", "A weather vane", "It points at you, whichever way you turn it."], ["paper", "#fff0d9", "A pigeon's letter", "Delivered to the wrong address, a long way up."],
-    ["jar", "#8fc7d8", "Rain in a bottle", "You caught it on its way down."], ["seed", "#4a3a34", "A burnt twig", "Still smells of the flash."],
-    ["cloth", "#a9a3c8", "A small grey cloud", "It follows the boat. Let it."], ["cloth", "#26406b", "An umbrella", "Inside out. It did its best."],
+    ["feather", "#ff7a5c", "A kite's tail", "The wind tore it off."], ["disc", "#dfeaf0", "A ball of ice", "It fell out of a cloud, and it does not melt."],
+    ["key", "#c9a24a", "A golden arrow", "It stood on a roof and showed where the wind came from."], ["paper", "#fff0d9", "A lost letter", "The wind took it away from somebody."],
+    ["jar", "#8fc7d8", "A bottle of rain", "It filled itself in the storm."], ["seed", "#4a3a34", "A burnt branch", "The lightning hit it."],
+    ["cloth", "#a9a3c8", "A small grey cloud", "It follows the boat."], ["cloth", "#26406b", "An umbrella", "The wind has turned it inside out."],
   ],
   empty: [
-    ["shard", "#ffe08a", "A fallen star", "Gone cold. It makes a good paperweight."], ["feather", "#cfe4ff", "A comet's hair", "They moult, apparently."],
-    ["paper", "#5b6fae", "A chart of the stars", "Somebody has drawn a circle on it."], ["jar", "#8d79d6", "A pinch of dust", "Older than the river."],
-    ["jar", "#a9b6b6", "A silent bell", "It rings. There is nothing here to hear it in."], ["seed", "#35b7b0", "A drop of river", "It was under your seat all this time."],
-    ["disc", "#26305c", "A dark marble", "With one light in it, very far away."], ["shard", "#4a4f78", "A piece of shadow", "The shape of an oar. Yours, by the look of it."],
+    ["shard", "#ffe08a", "A fallen star", "It is cold now."], ["feather", "#cfe4ff", "A comet's hair", "A comet flew past and lost it."],
+    ["paper", "#5b6fae", "A map of the stars", "Somebody has drawn a circle on it."], ["jar", "#8d79d6", "Some star dust", "It is older than the river."],
+    ["jar", "#a9b6b6", "A quiet bell", "It rings, but up here nobody can hear it."], ["seed", "#35b7b0", "A drop of water", "It came with you from your river."],
+    ["disc", "#26305c", "A dark glass ball", "There is one small light in it."], ["shard", "#4a4f78", "A piece of shadow", "It has the shape of your oar."],
   ],
 };
 /** One thing by its name in the save, "river:3": { shape, colour, name, about }, or null. */

@@ -277,13 +277,12 @@ function light(s) {
 }
 
 // ---- what this place asks for: strong pulls over the great edges, and in between a rest, an even hand, a slow slide
-const SAYS = { 0: "She doesn't like heights. Go first. She will come.", 1: "Pull as if you wanted that bell to hear it.", 2: "She is holding on to you now.", 4: "Two edges, close together. Take them in one breath." };
 const asks = [
-  ...falls.filter(f => f.great && !f.end).map((f, k) => { const n = f.i === 0 ? 3 : f.bell % 5 === 0 ? 5 : 4; return { s: Math.round(f.s - n * 21 - 34), kind: "leap", fall: f.i, type: "strong", n, call: `${n} strong pulls`, done: ["Hold on", "Down you go", "Over you go"][k % 3], say: SAYS[k] }; }),
-  ...pools.filter(p => p.mark === "~").map((p, k) => ({ s: Math.round(p.s0 + 230), kind: "mirror", pool: p.i, type: "rest", n: 6, call: k ? "Let it run" : "Stop. Let it run", done: "There she is", seconds: 26 })),
-  ...pools.filter(p => p.cave && p.km > 3).map((p, k) => ({ s: Math.round(p.cave.s0 - 36), kind: "curtain", pool: p.i, type: "even", n: 6, call: "6 even strokes", done: "Daylight", say: k ? "You know how this one goes." : "Dark back here. See if the water will open." })),
-  ...pools.filter(p => p.mark === "%").map(p => ({ s: Math.round(p.s0 + 60), kind: "lotus", pool: p.i, type: "soft", n: 5, call: "5 long glides", done: "All of them", say: "They open for people who are not in a hurry." })),
-  { s: LIP - 240, kind: "night", fall: falls.length - 1, type: "strong", n: 10, call: "10 strong pulls", done: "Hold on to her", say: "The highest step. Don't look down." },
+  ...falls.filter(f => f.great && !f.end).map(f => { const n = f.i === 0 ? 3 : f.bell % 5 === 0 ? 5 : 4; return { s: Math.round(f.s - n * 21 - 34), kind: "leap", fall: f.i, type: "strong", n }; }),
+  ...pools.filter(p => p.mark === "~").map(p => ({ s: Math.round(p.s0 + 230), kind: "mirror", pool: p.i, type: "rest", n: 6, how: "look at the water", seconds: 26 })),
+  ...pools.filter(p => p.cave && p.km > 3).map(p => ({ s: Math.round(p.cave.s0 - 36), kind: "curtain", pool: p.i, type: "even", n: 6 })),
+  ...pools.filter(p => p.mark === "%").map(p => ({ s: Math.round(p.s0 + 60), kind: "lotus", pool: p.i, type: "soft", n: 5 })),
+  { s: LIP - 240, kind: "night", fall: falls.length - 1, type: "strong", n: 10 },
 ].sort((a, b) => a.s - b.s);
 
 /** Near the great edges, the caves and the still pools nothing else should ask for attention. */
@@ -296,27 +295,9 @@ const stair = defineWorld({
   lane: s => { const p = find(s), room = Math.max(2, halfWidth(s) - 1.7), k = p.kind === "K" ? smooth(62, 34, p.s1 - s) : 0, was = p.i && pools[p.i - 1].kind === "K" ? smooth(24, 4, s - p.s0) : 0; return lerp(room, Math.min(room, 3.7), Math.max(k, was)); },
   obstacles: (s0, s1) => islesIn(s0, s1).map(o => ({ s: o.s, x: o.x, side: o.side, kind: "isle", clear: o.r + 4.6, id: o.id })),
   water: [[.62, .90, .78], [.13, .64, .62], [.02, .36, .48]], rise: -.06, horizon: false, view: { high: 4.3, fov: 45 },
-  marks: ["First", "Rope", "Salmon", "Goat", "Lock", "Echo", "Fern", "Noon", "Mirror", "Swift", "Wheel", "Orange", "Thunder", "Gold", "Last"], markWord: "Bell",
+  marks: ["First", "Mirror", "Salmon", "Lock", "Echo", "Thunder", "Green", "Noon", "Swallow", "Wheel", "Orange", "Goat", "Rope", "Gold", "Last"], markWord: "Bell",
   challenges: (s0, s1) => asks.filter(c => c.s >= s0 && c.s < s1),
-  before: [
-    [0, "Over the weir. Below you the water goes down and down, and all of it shines."],
-    [1000, "She hides behind you before every edge. Then she goes over it with you."],
-    [2300, "Someone used to haul something up this stair. The posts still show where the rope ran."],
-    [5000, "The bells are ringing again. From every pool you can already see the next one."],
-    [8500, "The sun is high. She has stopped hiding behind you, except at the very edge."],
-    [12300, "She goes over the edges beside you now. Once she even went first."],
-    [14000, "One step is left, the highest. You cannot see what is under it."],
-  ],
-  beats: [
-    { at: 40, say: "You can still turn round here. After that edge you can't." }, { at: 176, say: "Well. That is decided, then." }, { at: 262, say: "When she is afraid she comes close. Let her." }, { at: 560, say: "Somebody planted all this. It managed without them." },
-    { at: 1148, say: "Look at that post, on the bank." }, { at: 1172, say: "Rope did that. Something heavy, going up, over and over." }, { at: 1720, say: "Let the boat run a little. That is what pools are for." },
-    // what is said about a still pool comes before the call, so it does not ask anybody to stop
-    { at: 2093, say: "Still water. She has never seen herself." }, { at: 2162, say: "In the water she was whole." }, { at: 2548, say: "Go behind it. Everyone wants to, once." }, { at: 3036, say: "The salmon go up. Only the salmon." }, { at: 4345, say: "The goats have seen worse." },
-    { at: 7588, say: "Another post. Whoever it was came every year." }, { at: 8093, say: "She wants to look again." }, { at: 8330, say: "Hear that? She hums when she forgets to be afraid." },
-    { at: 10098, say: "Someone left a boat here, and went on by foot." }, { at: 12045, say: "She looked over first, that time." }, { at: 12608, say: "The last post. The marks are deepest here." },
-    { at: 13093, say: "Once more, before it gets dark." }, { at: 14360, say: "You could have stayed at home. I am glad you didn't." },
-  ],
-  after: { crossing: "dark", say: "Now I can't see either of you." },
+  after: { crossing: "dark" },
 });
 // ---- crystals. Over every great edge they hang in the air, along the way of a good leap.
 /** How high above the water the boat is at s, for a leap of this power (0 to 1) over fall f, and how steeply it goes. */

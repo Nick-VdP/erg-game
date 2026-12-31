@@ -12,10 +12,10 @@ export const LOGS = [345, 3880, 11840].map(at), CHURCH = [2400, 8180, 13060].map
 const SIGHTS = [{ s: 1835 * U, kind: "boat" }, { s: 2815 * U, kind: "bridge", wide: 38 }, { s: 6470 * U, kind: "stairs", side: -1, r: 7.2 }, { s: GATE, kind: "gate" }];
 const stairsAt = q => centre(q.s) + q.side * (q.r + 9.5);
 /** Where the big one stands or walks, in world units: it needs room between the trees. [from, to, from x, to x], x counted from the middle of the channel. */
-export const CROSSES = 1645 * U, WATCHES = 4572 * U, DRINKS = 5972 * U, WALKS = 10236 * U, PARTS = 14520 * U;
-const LANES = [[CROSSES - 5, CROSSES + 5, -90, 90], [CROSSES - 165, CROSSES, -30, 30], [WATCHES - 75, WATCHES + 12, -30, -6], [LIFT - 100, LIFT + 14, -20, 46], [HOLLOW - 185, HOLLOW - 40, -42, 42], [DRINKS - 12, DRINKS + 12, 6, 60], [WALKS - 40, GATE + 90, 8, 60], [PARTS - 130, PARTS + 14, -40, -8], [6470 * U - 110, 6470 * U - 10, -32, -6]];
+export const CROSSES = 1645 * U, WATCHES = 4572 * U, DRINKS = 5903 * U, WALKS = 10236 * U, PARTS = 14520 * U;
+const LANES = [[CROSSES - 5, CROSSES + 5, -90, 90], [CROSSES - 165, CROSSES, -30, 30], [WATCHES - 75, WATCHES + 12, -30, -6], [LIFT - 100, LIFT + 14, -20, 46], [HOLLOW - 185, HOLLOW - 40, -42, 42], [DRINKS - 12, DRINKS + 12, -60, -6], [WALKS - 160, GATE + 90, 8, 60], [PARTS - 130, PARTS + 14, -40, -8], [6470 * U - 110, 6470 * U - 10, -32, -6]];
 /** She is tired here: for a while the wood has to light the way. How dark, 0 to 1. */
-export const tired = s => smooth(9790 * U, 9880 * U, s) * smooth(10440 * U, 10330 * U, s);
+export const tired = s => smooth(9790 * U, 9880 * U, s) * smooth(10510 * U, 10480 * U, s);
 
 // ---- what kind of wood it is, and in which light. [from metre, kind, light]
 const STRETCHES = [
@@ -90,10 +90,11 @@ function room(s, x, r, gap = 6.8, eye = 2.4) {
   for (const [s0, s1, x0, x1] of LANES) if (s > s0 - r && s < s1 + r && x - centre(s) > x0 - r && x - centre(s) < x1 + r) return false;
   for (const q of SIGHTS) if (Math.abs(s - q.s) < 17 + r && (q.side ? Math.abs(x - stairsAt(q)) < q.r + r + 4 : Math.abs(x - centre(q.s)) < (q.wide ?? 22) + r)) return false;
   if (Math.abs(s - VINES) < 5 + r && Math.abs(x - centre(s)) < 17 + r) return false;
+  if (s > OPEN && Math.abs(x - centre(LENGTH) - 8) < 20 + 62 * Math.min(1, (s - OPEN) / 630) + r * .5) return false;      // the last trees leave the view open, wider and wider: the city lies there
   return s < LENGTH - 40;
 }
 export const churchAt = s => ({ s, x: centre(s) + (s === CHURCH[1] ? -1 : 1) * 14.5 });
-const DENSE = { hall: .60, birch: .85, roots: .62, village: .34, glade: .55, lotus: .5, caps: .40, lake: .34, shore: .26 }, FROM = { hall: 26, birch: 30, roots: 22, village: 42, glade: 54, lotus: 58, caps: 38, lake: 62, shore: 34 };
+const OPEN = 14665 * U, DENSE = { hall: .60, birch: .85, roots: .62, village: .34, glade: .55, lotus: .5, caps: .40, lake: .34, shore: .26 }, FROM = { hall: 26, birch: 30, roots: 22, village: 42, glade: 54, lotus: 58, caps: 38, lake: 62, shore: 34 };
 function block(j) {
   const had = blocks.get(j); if (had) return had; if (blocks.size > 1200) blocks.clear();
   const out = [], s0 = j * BLOCK, q = (i, k) => h2(j * 7.31 + i * 3.17, k * 5.7 + i * 1.3);
@@ -204,26 +205,26 @@ function scenery({ B, s0, s1, len }) {
 
 // What the wood asks for, once each, in rowed metres. Mostly rhythm and patience.
 const ASKS = [
-  { m: WAKE, kind: "wake", type: "even", n: 6, call: "6 even strokes", done: "There she is", say: "Still there? Just row. She will hear it." },
-  { m: 930, kind: "moths", type: "soft", n: 4, call: "4 long glides", done: "Let them go", say: "Moths. Leave them be, this time." },
-  { m: 1190, kind: "roots", type: "even", n: 6, call: "6 even strokes", done: "Lit to the end" },
-  { m: 2316, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "They heard you", say: "That was a church. The bell is under water now." },
-  { m: 3340, kind: "flies", type: "soft", n: 5, call: "5 long glides", done: "They remember her", say: "Fireflies follow anyone who is patient." },
-  { m: 4320, kind: "caps", type: "hold", n: 5, call: "5 equal pulls", done: "Breathe in" },
-  { m: 5300, kind: "lift", type: "hold", n: 6, call: "6 equal pulls", done: "Under you go", say: "The way is shut. Row on. Trust me on this." },
-  { m: 5870, kind: "drink", type: "rest", n: 5, call: "Rest. Let it drink", done: "Thank you" },
-  { m: 6926, kind: "hollow", type: "even", n: 8, call: "8 even strokes", done: "All of it", say: "Into the tree. Quietly now." },
-  { m: 7480, kind: "bloom", type: "soft", n: 5, call: "5 long glides", done: "In flower" },
-  { m: 8096, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "Rung clean" },
-  { m: 8630, kind: "vines", type: "strong", n: 4, call: "4 strong pulls", done: "Through" },
-  { m: 9300, kind: "caps", type: "hold", n: 6, call: "6 equal pulls", done: "Breathe in" },
-  { m: 9960, kind: "dark", type: "soft", n: 6, call: "6 long glides", done: "She's back", say: "She is worn out. Let her sleep. Follow the moths." },
-  { m: 10240, kind: "walk", type: "hold", n: 6, call: "6 equal pulls", done: "In step", say: "Our friend again. Keep it company." },
-  { m: 11180, kind: "nave", type: "even", n: 8, call: "8 even strokes", done: "Every last one" },
-  { m: 12340, kind: "lotus", type: "even", n: 10, call: "10 even strokes", done: "All in flower" },
-  { m: 12990, kind: "bell", type: "soft", n: 6, call: "6 long glides", done: "Good night, all" },
-  { m: 13560, kind: "spores", type: "strong", n: 5, call: "5 strong pulls", done: "What a mess", say: "Give those caps a shake. Go on. I won't tell." },
-  { m: 14894, kind: "lanterns", type: "even", n: 10, call: "10 even strokes", done: "Good evening", say: "Lamps, a long way off. They are keeping time with you." },
+  { m: WAKE, kind: "wake", type: "even", n: 6 },
+  { m: 930, kind: "moths", type: "soft", n: 4 },
+  { m: 1190, kind: "roots", type: "even", n: 6 },
+  { m: 2316, kind: "bell", type: "even", n: 8 },
+  { m: 3340, kind: "flies", type: "soft", n: 5 },
+  { m: 4320, kind: "caps", type: "hold", n: 5 },
+  { m: 5300, kind: "lift", type: "hold", n: 6 },
+  { m: 5870, kind: "drink", type: "rest", n: 5, how: "let the animal drink" },
+  { m: 6926, kind: "hollow", type: "even", n: 8 },
+  { m: 7480, kind: "bloom", type: "soft", n: 5 },
+  { m: 8096, kind: "bell", type: "even", n: 8 },
+  { m: 8630, kind: "vines", type: "strong", n: 4 },
+  { m: 9300, kind: "caps", type: "hold", n: 6 },
+  { m: 9960, kind: "dark", type: "soft", n: 6 },
+  { m: 10240, kind: "walk", type: "hold", n: 6 },
+  { m: 11180, kind: "nave", type: "even", n: 8 },
+  { m: 12340, kind: "lotus", type: "even", n: 10 },
+  { m: 12990, kind: "bell", type: "soft", n: 6 },
+  { m: 13560, kind: "spores", type: "strong", n: 5 },
+  { m: 14894, kind: "lanterns", type: "even", n: 10 },
 ].map((c, i) => ({ s: c.m * U, id: i, ...c }));
 
 const wood = defineWorld({
@@ -231,27 +232,10 @@ const wood = defineWorld({
   centre, halfWidth: () => HALF, bank, kept, obstacles, scenery, light,
   water: [[.060, .230, .220], [.020, .110, .140], [.008, .045, .080]], rise: .06, horizon: false,
   view: { dist: 13, high: 3.5, pitch: -.075, fov: 48 },
-  marks: ["Owl", "Widow", "Bell", "Crow", "Stag", "Mirror", "Moth", "Friend", "Crooked", "Black", "King", "Candle", "Ferry", "Amber", "Last"], markWord: "Tree",
-  boost: { name: "Full light", call: "3 big pulls!" },
+  marks: ["Owl", "Fox", "Bell", "Crow", "Deer", "Mirror", "Moth", "Friend", "Crooked", "Black", "King", "Candle", "Boat", "Golden", "Last"], markWord: "Tree",
   places: { LOGS, CHURCH },
   challenges: (s0, s1) => ASKS.filter(c => c.s >= s0 && c.s < s1),
-  before: [
-    [0, "She went out in the fall. It is dark, the trees stand in water, and the only way is on."],
-    [500, "Row evenly and she glows. When she glows, the wood looks back at you."],
-    [2700, "People lived here once. Something bigger than their houses is still walking about."],
-    [5450, "It lifted a tree for you and asked for nothing. You have been afraid of the wrong things."],
-    [7100, "Now you know where the moths take it. They have kept every bit."],
-    [10500, "She slept, and you rowed on in the dark. She knows that now."],
-    [13900, "The trees are getting thinner, and the air smells of smoke and sugar."],
-  ],
-  beats: [
-    { at: 175, say: "Keep that beat. It is all she needs." }, { at: 318, say: "Mind your head." }, { at: 520, say: "Don't worry about the eyes. They are looking at her." },
-    { at: 1016, say: "Odd. That tree was dead a minute ago." }, { at: 1596, say: "Did that tree just move?" },
-    { at: 4180, say: "Don't eat anything in here." }, { at: 4538, say: "It is only looking. So are you." }, { at: 5560, say: "All that size, and it was only helping." }, { at: 5848, say: "It wants to drink." }, { at: 6200, say: "The moths are all going one way." },
-    { at: 7060, say: "Every scrap they ever took. They kept it for her." }, { at: 7240, say: "You chased them off, back on your river. Everyone does." },
-    { at: 10440, say: "You did all that blind. Neither of you stopped." }, { at: 12080, say: "The eyes have stopped hiding. They are used to you." },
-    { at: 13900, say: "That glow ahead is not hers." }, { at: 14470, say: "Our friend stops here. You don't." },
-  ],
+
   after: { crossing: "dark" },
 });
 export default wood;

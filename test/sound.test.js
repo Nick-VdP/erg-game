@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Sound } from "../src/game/sound.js";
-import { Voice, best, lasts, suits } from "../src/game/voice.js";
 import { KIT, LOOPS, VOICED, hertz } from "../src/game/sound/make.js";
 import { EFFECTS, HEARD, NAMES, NEEDS, effect, kitsOf, oarsOf } from "../src/game/sound/effects.js";
 import { LINES, SCALES, SCORES, THEME, allowed, lineNote, pitch, pool } from "../src/game/sound/scores.js";
@@ -21,13 +20,13 @@ test("sound: three modes the menu can show, kept on the phone, and nonsense is i
   assert.equal(s.mode, "full"); s.mode = "own"; s.mode = "loudest"; assert.equal(s.mode, "own"); s.volume = .35; s.volume = "x"; assert.equal(s.volume, .35); s.volume = 7; assert.equal(s.volume, 1);
   const later = new Sound({ store: phone }); assert.equal(later.mode, "own"); assert.equal(later.volume, 1);
 });
-test("sound: the spoken voice has its own switch in each mode, and never speaks in silent", () => {
+test("sound: the storyteller has his own switch in each mode, and never speaks in silent", () => {
   const phone = store(), s = new Sound({ store: phone });
-  assert.equal(s.speech, true); s.mode = "own"; assert.equal(s.speech, false); s.speech = true; s.mode = "silent"; assert.equal(s.speech, false); s.speech = true; assert.equal(s.speaks, false);
+  assert.equal(s.speech, true); s.mode = "own"; assert.equal(s.speech, true); s.mode = "silent"; assert.equal(s.speech, false); s.speech = true; assert.equal(s.speaks, false);
   s.mode = "full"; s.speech = false; const later = new Sound({ store: phone }); assert.equal(later.speech, false); later.mode = "own"; assert.equal(later.speech, true);
 });
 test("sound: broken or missing storage does no harm", () => {
-  for (const bad of [store({ "erg-sound": "{" }), store({ "erg-sound": "null" }), store({ "erg-sound": '{"mode":7,"volume":"loud","speech":3}' }), { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } }, null]) { const s = new Settings(bad); s.keep(); assert.equal(s.mode, "full"); assert.equal(s.volume, .8); assert.deepEqual(s.speech, { full: true, own: false }); }
+  for (const bad of [store({ "erg-sound": "{" }), store({ "erg-sound": "null" }), store({ "erg-sound": '{"mode":7,"volume":"loud","speech":3}' }), { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } }, null]) { const s = new Settings(bad); s.keep(); assert.equal(s.mode, "full"); assert.equal(s.volume, .8); assert.deepEqual(s.speech, { full: true, own: true }); }
 });
 test("sound: before the first tap everything can be called, and nothing is made", () => {
   const s = new Sound({ store: store() }); s.world("city", .5); s.drive(.7); s.recovery(); s.graded({ clean: true, streak: 3 }); s.graded({ clean: false, streak: 0 }); for (const n of s.names) s.play(n); s.near("crowd", 1); s.hum(1); s.quiet(); s.rest(); s.duck(true); s.finale(); s.stop();
@@ -193,40 +192,4 @@ test("pulse: finds the beats of a song, and stays quiet in silence", () => {
   const p = new Pulse(), bins = new Uint8Array(512); let beats = 0, was = 0;
   for (let i = 0; i < 1800; i++) { const t = i / 60, k = t % .5; for (let j = 0; j < 512; j++) bins[j] = j < 4 ? 70 + 150 * Math.exp(-k * 9) : 90 * Math.exp(-j / 90); p.hear(bins, 46.9, 1 / 60); if (p.beat === 1 && was < 1) beats++; was = p.beat; assert.ok(p.beat >= 0 && p.beat <= 1 && p.energy >= 0 && p.energy <= 1); }
   assert.ok(Math.abs(beats - 60) <= 3, `${beats} beats in 30 seconds at 120 a minute`); assert.ok(p.energy > .4); bins.fill(0); for (let i = 0; i < 300; i++) p.hear(bins, 46.9, 1 / 60); assert.ok(p.energy < .1 && p.beat < .01);
-});
-
-// ---- the voice
-class Said { constructor(text) { this.text = text; } }
-function mouth(voices) { const m = { spoken: [], speaking: false, cancelled: 0, voices: voices ?? [{ name: "English United States", lang: "en_US" }, { name: "English United Kingdom", lang: "en_GB" }, { name: "Google UK English Male", lang: "en-GB", localService: false }, { name: "Deutsch", lang: "de-DE" }], getVoices() { return this.voices; }, speak(u) { this.speaking = true; this.spoken.push(u); }, cancel() { this.speaking = false; this.cancelled++; }, end() { this.speaking = false; this.spoken.at(-1).onend(); } }; globalThis.SpeechSynthesisUtterance = Said; return m; }
-const told = (m, sound = { speaks: true, volume: 1, duck() {} }) => { const v = new Voice(sound, m), shown = []; v.show = t => shown.push(t); return { v, shown }; }, run = (v, from, to) => { for (let t = from; t < to; t += .1) v.tick(t); };
-test("voice: picks what lives on the phone, British before American, English in any case, and does without if there is none", () => {
-  assert.equal(best(mouth().voices).name, "English United Kingdom"); assert.equal(best([{ name: "Deutsch", lang: "de-DE" }, { name: "English United States", lang: "en_US" }]).lang, "en_US"); assert.equal(best([{ name: "Deutsch", lang: "de-DE" }]), null); assert.equal(best([]), null); assert.ok(suits({ lang: "fr-FR" }) < 0); assert.ok(suits({ name: "x", lang: "en_GB" }) > suits({ name: "x", lang: "en_US" }));
-  assert.ok(suits({ name: "Microsoft Ryan (Natural)", lang: "en-GB" }) > suits({ name: "Microsoft Hazel", lang: "en-GB" })); assert.ok(suits({ name: "Google UK English Male", lang: "en-GB", localService: false }) > 0, "better than nothing");
-});
-test("voice: old and calm: a little slower and lower than the phone would say it", () => { const m = mouth(), { v } = told(m); v.say("One."); v.tick(0); assert.equal(m.spoken[0].rate, .9); assert.equal(m.spoken[0].pitch, .8); assert.equal(m.spoken[0].lang, "en-GB"); });
-test("voice: lines wait for each other, are always shown, and the music makes room while one is spoken", () => {
-  const m = mouth(), ducks = [], { v, shown } = told(m, { speaks: true, volume: 1, duck: on => ducks.push(on) });
-  v.say("One."); v.say("Two."); v.tick(0); assert.deepEqual(shown, ["One."]); m.spoken[0].onstart(); run(v, 0, 5); assert.equal(m.spoken.length, 1, "still talking"); m.end(); v.tick(7.1); assert.deepEqual(shown, ["One.", "Two."]); assert.deepEqual(ducks, [true, false, true]);
-  m.spoken[1].onstart(); run(v, 7.1, 40); assert.equal(v.talking, null, "a phone that never says it is done does not block the rest"); assert.equal(ducks.at(-1), false);
-});
-test("voice: a slow first start loses nothing: the words stay until they have been said", () => {
-  const m = mouth([]), { v, shown } = told(m); v.say("There she is."); v.tick(0); run(v, 0, 6); assert.equal(m.spoken.length, 1); m.spoken[0].onstart(); assert.deepEqual(shown, ["There she is.", "There she is."]); v.say("Next."); run(v, 6, 8); assert.equal(shown.length, 2); m.end(); run(v, 8, 11); assert.equal(shown.at(-1), "Next.");
-});
-test("voice: one that does not begin, or breaks off, is asked once more; if it fails again only the text goes on, for a while", () => {
-  const m = mouth(), { v, shown } = told(m); v.heard = true; v.say("One."); v.tick(0); m.speaking = false; m.spoken[0].onerror({ error: "audio-busy" }); assert.equal(m.spoken.length, 2, "asked again"); m.spoken[1].onstart(); m.end(); assert.equal(v.talking, null);
-  v.say("Two."); run(v, 5, 14); assert.equal(m.spoken.length, 4); v.say("Three."); run(v, 14, 26); assert.equal(m.spoken.length, 6); v.say("Four."); v.say("Five."); run(v, 26, 40); assert.equal(m.spoken.length, 6, "left alone now"); assert.deepEqual(shown, ["One.", "Two.", "Three.", "Four.", "Five."]); v.say("Six."); v.tick(150); assert.equal(m.spoken.length, 7);
-});
-test("voice: no line waits for a voice that does not come", () => { const m = mouth(), { v, shown } = told(m); v.say("One."); v.say("Two."); run(v, 0, 5); assert.deepEqual(shown, ["One.", "Two."]); });
-test("voice: a phone with voices but no English shows the lines and keeps quiet", () => { const m = mouth([{ name: "Deutsch", lang: "de-DE" }]), { v, shown } = told(m); v.say("One."); v.tick(0); assert.deepEqual(shown, ["One."]); assert.equal(m.spoken.length, 0); });
-test("voice: woken by the tap without a sound, and only if it may speak", () => { const m = mouth(), { v } = told(m); v.wake(); assert.equal(m.spoken[0].volume, 0); m.end(); v.wake(); assert.equal(m.spoken.length, 1); const n = mouth(); told(n, { speaks: false, duck() {} }).v.wake(); assert.equal(n.spoken.length, 0); new Voice(null, null).wake(); });
-test("voice: shown but not spoken when the sound says so, and it stops at once when that changes", () => {
-  const m = mouth(), sound = { speaks: false, volume: 1, duck() {} }, { v, shown } = told(m, sound); v.say("Quiet."); v.tick(0); assert.deepEqual(shown, ["Quiet."]); assert.equal(m.spoken.length, 0);
-  sound.speaks = true; v.say("Loud."); v.tick(9); assert.equal(m.spoken.length, 1); sound.speaks = false; v.tick(9.1); assert.equal(v.talking, null); assert.ok(m.cancelled >= 1);
-});
-test("voice: no more than three lines wait, an urgent one goes first, and hush empties it", () => {
-  const v = new Voice(null, null), shown = []; v.show = t => shown.push(t); for (const t of "abcde") v.say(t); assert.deepEqual(v.queue, ["c", "d", "e"]); v.tick(0); v.say("now", true); v.tick(.1); assert.deepEqual(shown, ["c", "now"]); v.say("x"); v.hush(); v.tick(99); assert.deepEqual(shown, ["c", "now"]); v.say(""); assert.equal(v.queue.length, 0); assert.ok(lasts("Let it run.") > 2);
-});
-test("voice: while he is not in the story nothing is said or shown, and nobody speaks in the deep before she is found", () => {
-  const { v, shown } = told(mouth()); v.away = true; v.say("Psst."); v.say("Now.", true); v.tick(0); assert.deepEqual(shown, []); v.away = false; v.say("Hello again, you."); v.tick(1); assert.equal(shown.length, 1);
-  const deep = WORLDS.find(w => w.id === "deep"); assert.ok(![...deep.beats, ...deep.challenges(0, 15000).map(c => ({ at: c.s / 2, say: c.say }))].some(b => b.say && b.at < 7500));
 });

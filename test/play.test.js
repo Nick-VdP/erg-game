@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { BIG, FILL, FIRST, FULL, POINTS, WAIT, WARM, Play } from "../src/game/play.js";
 import { WORLDS } from "../src/game/worlds/index.js";
+import { ASKS } from "../src/game/lessons.js";
 import { Story } from "../src/game/story.js";
 import { Erg } from "../src/erg.js";
 import { SimErg } from "../src/sim.js";
@@ -120,17 +121,12 @@ for (const w of WORLDS) {
     const whole = w.challenges(0, w.length).map(c => c.s), parts = []; for (let s = 0; s < w.length; s += 137) parts.push(...w.challenges(s, Math.min(w.length, s + 137)).map(c => c.s));
     assert.deepEqual(parts.sort((a, b) => a - b), whole.sort((a, b) => a - b));
   });
-  test(`${w.id}: what it says fits: short lines, in order, inside the world`, () => {
-    for (const b of w.beats) { assert.ok(b.at >= 0 && b.at <= w.metres); if (b.say) assert.ok(b.say.split(/\s+/).length <= 16, b.say); }
-    for (const c of w.challenges(0, w.length)) { assert.ok(["strong", "even", "soft", "hold", "rest"].includes(c.type)); assert.ok(c.n >= 2 && c.n <= 14); assert.ok(c.call.length <= 24, c.call); if (c.say) assert.ok(c.say.split(/\s+/).length <= 20, c.say); }
-    assert.ok(w.before.length && w.before[0][0] === 0); assert.ok(["mist", "white", "dark", "storm"].includes(w.after.crossing));
+  test(`${w.id}: what it asks for fits, and carries no words of its own but where to look`, () => {
+    for (const b of w.beats) { assert.ok(b.at >= 0 && b.at <= w.metres); assert.ok(b.do); assert.deepEqual(Object.keys(b).filter(k => !["at", "do"].includes(k)), []); }
+    for (const c of w.challenges(0, w.length)) { assert.ok(c.type in ASKS && c.type !== "clean", c.type); assert.ok(c.n >= 2 && c.n <= 14); for (const old of ["call", "done", "say"]) assert.ok(!(old in c), `${c.kind}: ${old}`); if (c.how) assert.equal(c.type, "rest", `${c.kind}: how is for rests`); }
+    assert.ok(!("before" in w) && !("boost" in w)); assert.ok(["mist", "white", "dark", "storm"].includes(w.after.crossing));
   });
 }
-test("what the voice says about a challenge comes before the call, except for a rest", () => {
-  const w = { ...WORLDS[0], beats: [], length: 1e6, metres: 5e5, challenges: (a, b) => [{ s: 400, type: "strong", n: 5, say: "one" }, { s: 1000, type: "rest", n: 5, say: "two" }].filter(c => c.s >= a && c.s < b) }, s = new Story(w, 0), seen = [];
-  s.addEventListener("line", e => seen.push(["line", e.detail.say])); s.addEventListener("ask", e => seen.push(["ask", e.detail.say, s.told === e.detail.s])); for (let m = 0; m < 600; m += .7) s.at(m, false);
-  assert.deepEqual(seen, [["line", "one"], ["ask", "one", true], ["ask", "two", false]]);
-});
 test("every challenge is asked, also when the PM5's tenths of a metre land exactly on it", () => {
   for (const w of WORLDS) { const s = new Story(w, 0), asked = []; s.addEventListener("ask", e => asked.push(e.detail.s)); for (let i = 0; i <= w.metres * 10; i += 4) s.at(i / 10, false); assert.deepEqual(asked.sort((a, b) => a - b), w.challenges(0, w.length).map(c => c.s).sort((a, b) => a - b)); }
 });

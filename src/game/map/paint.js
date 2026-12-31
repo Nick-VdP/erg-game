@@ -38,8 +38,14 @@ function outline(g, page, y0, y1) {
 }
 
 /** Paints strip n of a page on a canvas. scale: pixels for one unit; top: how many pixels down the page the canvas begins. rowed: { k, metres } up to where the line of the journey is drawn, or null for all of it. */
-export function paint(canvas, page, n, scale, top, { h, rowed, stars, over }) {
-  const y0 = n * STRIP, y1 = Math.min(TALL, y0 + STRIP), g = canvas.getContext("2d"); g.setTransform(scale, 0, 0, scale, 0, -top); paintOn(g);
+export function paint(canvas, page, n, scale, top, o) { const y0 = n * STRIP, g = canvas.getContext("2d"); g.setTransform(scale, 0, 0, scale, 0, -top); between(g, page, y0, Math.min(TALL, y0 + STRIP), o); }
+/** Paints a piece of a page on a canvas of its own, as if it had been cut out: around the place { page, x, y } on which a picture stands. */
+export function cutting(canvas, { page, x, y, tall = 104 }, o) {
+  const w = 176, tip = y - Math.min(tall, 112) - 12, left = clamp(x - w / 2, 7, WIDE - 7 - w), scale = canvas.width / w, g = canvas.getContext("2d");
+  g.setTransform(scale, 0, 0, scale, -left * scale, -tip * scale); between(g, page, tip, tip + canvas.height / scale, o);
+}
+function between(g, page, y0, y1, { h, rowed, stars, over }) {
+  paintOn(g);
   const hidden = y => mist(h, page, y), gone = y => h && page >= h.page && (page > h.page || (y - h.y) * h.dir > REACH), seen = PIECES[page].filter(p => p.y0 < y1 + 20 && p.y1 > y0 - 20 && !(gone(p.y0) && gone(p.y1)));
   if (!seen.length || (gone(y0) && gone(y1))) return;
   g.save(); outline(g, page, y0 - 30, y1 + 30); g.clip();

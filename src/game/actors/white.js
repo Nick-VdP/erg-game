@@ -4,11 +4,13 @@ import { Builder, R as R0, clamp, h2, hex, lerp, seed, smooth } from "../maths.j
 import { UNITS_PER_METRE as M } from "../course.js";
 import { geometry, named } from "../render.js";
 import { makeBoat } from "../boat.js";
-import white, { BEAM, BIRDS, BOATS, BALLOON, BOLT, CAMP, CAVE, EDGE, END, FALLS, FLAGS, GREAT, HERD, HERE, HOUSES, PODS, SPOUT, SUN, TRUTH, WALL, WHALE, beside, boatsIn, kindAt } from "../worlds/white.js";
+import white, { BEAM, BIRDS, BOATS, BALLOON, BOLT, CAMP, CAVE, EDGE, END, FALLS, FLAGS, GREAT, HERD, HERE, HOUSES, PODS, SPOUT, SUN, WALL, WHALE, beside, boatsIn, kindAt } from "../worlds/white.js";
 import { narwhal, whale as whaleShape } from "../worlds/deep-models.js";
 import * as I from "../worlds/white-models.js";
 import * as Air from "../worlds/storm-models.js";
-const { PAL } = I;
+import { telling as follow } from "./told.js";
+import { CHAPTERS } from "../tale/index.js";
+const { PAL } = I, TOLD = CHAPTERS[5].passages.find(p => p.id === "white-10");      // what is told at the last boat, while the view goes down through the ice
 
 // ---- the ice. Clear and dark where the wind has swept it: cracks that go down like glass walls, bubbles that stopped on their way up, and the sky in it.
 // Patterns repeat every 512 units along the way (n cells), so the world can be moved back by that much unseen.
@@ -93,7 +95,7 @@ export default function (stage) {
   const ice = stage.surfaceMat = raw(iceVS(R), iceFS(R), { transparent: true });
   // the large things are built now, while the world is still fading in, so that nothing has to wait for them later
   const ready = {}, early = (key, n, last, build, jit) => { if (stage.s < last) { seed(n); ready[key] = stage.geo(build, jit); } }; early("bolt", 12, BOLT + 160, B => I.bolt(B, 92), .02); early("cloud", 13, BOLT + 160, I.stormCloud); early("whale", 50, WHALE + 40, whaleShape, .04); early("home", 91, HERE + 480, I.home, .06); const parts = []; early("wave", 16, GREAT + 500, B => I.greatWave(B, "wave", parts), .04); early("ship", 21, GREAT + 500, B => I.greatWave(B, "ship"), .04); early("tunnel", 16, GREAT + 500, B => I.greatWave(B, "tunnel"), .04);
-  let ask = null, quiet = 0;          // the challenge that runs; seconds she has been silent
+  const { told } = follow(stage); let ask = null, quiet = 0;          // the challenge that runs; seconds she has been silent
   const still = s => s > 9150 * M && s < 10480 * M;
 
   // ---- far away
@@ -178,7 +180,7 @@ export default function (stage) {
     dense = toward(dense, (s > 9120 * M && s < 10560 * M ? 0 : Math.max(FALLING[kind], stormy * 1.0, edge * .8)) * (stage.crossing ? .3 : 1), dt * .8); if (s > EDGE + 30) dense = toward(dense, 0, dt * .4); U.uFlakes.value.set(dense, streak, rain, blown);
     U.uFlash.value = struck && struck < 1.6 ? flash * (.6 + .4 * Math.sin(struck * 40)) : 0; near("wind", .5 * edge + .25 * stormy * (struck ? 1 : .3));
   }
-  function strike() { if (struck) return; struck = .001; flash = 1.5; shake = 1; sound("thunder", 1); const x = white.centre(BOLT) - 27; for (let i = 0; i < 60; i++) { const t = Math.random(); stage.drop(x + rnd(-6, 6) * t, Y(BOLT) + 60 * t, stage.z(BOLT) + rnd(-3, 3), rnd(-5, 5), rnd(-2, 6), rnd(-5, 5), rnd(.10, .34), [.82, .80, 1], rnd(1.4, 3), 2, 6); } setTimeout(() => stage.w === white && stage.voice?.say("About time."), 2600); }
+  function strike() { if (struck) return; struck = .001; flash = 1.5; shake = 1; sound("thunder", 1); const x = white.centre(BOLT) - 27; for (let i = 0; i < 60; i++) { const t = Math.random(); stage.drop(x + rnd(-6, 6) * t, Y(BOLT) + 60 * t, stage.z(BOLT) + rnd(-3, 3), rnd(-5, 5), rnd(-2, 6), rnd(-5, 5), rnd(.10, .34), [.82, .80, 1], rnd(1.4, 3), 2, 6); } }
 
   // ---- the harbour: windows light up one by one, and the lamp that stopped in the middle of its turn goes round
   const panes = lots(B => { B.jit = .02; B.box([0, 0, 0], [.92, 1.02, .08], hex("#ffc266"), 0, [2.4, .3, .1]); B.box([0, 0, .05], [.08, 1.02, .06], PAL.cream); B.box([0, 0, .05], [.92, .08, .06], PAL.cream); }, 150, { jit: .02 }), homes = HOUSES.map(h => ({ ...h, x: beside(h.s, h.side, h.d), on: h.s < stage.s ? 1 : 0, wait: 0, y: null }));
@@ -245,21 +247,23 @@ export default function (stage) {
   const scratch = lots(B => { B.jit = .02; seed(3); const p = [[0, 0, .75], [.05, 0, .25], [-.04, 0, -.3], [.03, 0, -.8]]; for (let i = 0; i < 3; i++) { const w = [.05, .085, .07, .015], f = (k, s) => [p[k][0] + s * w[k], 0, p[k][2]]; B.quad(f(i, -1), f(i, 1), f(i + 1, 1), f(i + 1, -1), [.9, .97, 1], [1.1, 0, .5]); } }, 24, { mirror: false }), marks = [];
   function makeTruth() {
     const x = white.path(HERE), look = stage.boat.look ?? {}, twin = makeBoat(R.mat.solid, geometry, look, { empty: true }); twin.set(1.22); R.world.add(twin.group);
-    const cap = fit(twin.group, B => { const n = 9, r = (y, w) => Array.from({ length: n }, (_, k) => [Math.cos(k / n * 6.283) * w, y, .1 + Math.sin(k / n * 6.283) * w]); B.loft([r(.30, .135), r(.36, .13), r(.42, .09), r(.445, .03)], hex(look.cap ?? "#fff8ef"), [1, 1]); B.quad([-.10, .305, .2], [.10, .305, .2], [.07, .30, .36], [-.07, .30, .36], hex(look.brim ?? "#f0503a")); }); fit(twin.group, runners);
+    const cap = fit(twin.group, B => { const n = 9, r = (y, w) => Array.from({ length: n }, (_, k) => [Math.cos(k / n * 6.283) * w, y, .1 + Math.sin(k / n * 6.283) * w]); B.loft([r(.30, .19), r(.38, .20), r(.45, .15), r(.475, .05)], hex("#2f5fe0"), [1, 1]); B.quad([-.15, .31, .25], [.15, .31, .25], [.10, .30, .46], [-.10, .30, .46], hex("#2247b4")); B.ico([.17, .345, .235], .042, 1, 0, hex("#ffd24a"), [.35, .8, 0]); B.tube([[-.17, .345, .235], [-.20, .33, .27], [-.19, .31, .30]], .010, 3, hex("#d8cfc0"), [1, 1]); });      // the cap from the painting in the city: a button on one side, and on the other only a bit of thread
+    fit(twin.group, runners);
     seed(90); const things = stage.mesh(B => { I.placed(B, [WINCH, 0, -(JETTY - HERE)], 0, () => I.windlass(B)); I.placed(B, [5.8, 0, -7], .3, () => I.telescope(B), { size: 1.15 }); I.placed(B, [6.1, 0, -3.5], Math.PI, () => I.staff(B)); B.tube([[10.6, .78, 7.1], [11.3, .30, 7.0], [11.5, .08, 4], [11.1, .08, -2], [10.2, .08, -7.5], [8.7, .5, -10.8], [7.4, 1.65, -12.2]], .075, 5, PAL.rope, [1, 1]); });
-    truth = { twin, cap, things, x, t: -1, again: 0, said: 0, trip: 0, there: 0, near: 0 };
+    truth = { twin, cap, things, x, t: -1, again: 0, trip: 0, there: 0, near: 0 };
   }
   function makeBelow() { const m = stage.mesh(ready.home, { shadow: false, mirror: false }), boat = stage.mesh(I.crossing, { shadow: false, mirror: false, jit: .02 }), hole = stage.mesh(B => { for (let i = 0; i < 12; i++) { const p = (k, r) => [Math.cos(k / 12 * 6.283) * r, .03, Math.sin(k / 12 * 6.283) * r]; B.quad(p(i, 1.05), p(i + 1, 1.05), p(i + 1, 1.45), p(i, 1.45), PAL.clear, [.5, .4, 0]); } }, { shadow: false }); below = { m, boat, hole, wake: 0 }; }
   function dropTruth() { if (truth) { R.world.remove(truth.twin.group); for (const k in truth.twin.parts) truth.twin.parts[k].geometry.dispose(); stage.remove(truth.things); truth = null; } if (below) { for (const k of ["m", "boat", "hole"]) stage.remove(below[k]); below = null; } }
   /** Where along the way your jetty lies. Something so far below seems to come along with whoever does not stop. */
   const homeAt = s => Math.max(JETTY, s + 13);
   function telling(dt) {
-    const s = stage.s, d = HERE - s; if (d > 330 || d < -480) { if (truth || below) dropTruth(); return; } if (!truth) makeTruth(); if (!below && d < 230) makeBelow();
+    const s = stage.s, d = HERE - s; if (d > 330 && d < 900) { const k = clamp(d / 900); halos.add(white.path(HERE) + 5.55, 4.6, stage.z(HERE + 3.5), lerp(3, 13, k), WARM, 1.2 * smooth(900, 640, d) * (1 + .10 * Math.sin(stage.time * 7.3) * Math.sin(stage.time * 3.1))); }      // the last lamp can be seen from far away
+    if (d > 330 || d < -480) { if (truth || below) dropTruth(); return; } if (!truth) makeTruth(); if (!below && d < 230) makeBelow();
     const T = truth, bx = T.x + 8.7, bz = stage.z(HERE - 2), t = stage.time, flick = 1 + .10 * Math.sin(t * 7.3) * Math.sin(t * 3.1); T.twin.group.position.set(bx, .24, bz); T.twin.group.rotation.set(0, .34, .02, "YXZ"); T.things.position.set(T.x, 0, stage.z(HERE));
     lanterns.add(T.x + 5.55, 4.85, stage.z(HERE + 3.5), .1 * Math.sin(t), 0, 0, 1.15, 1.15, 1.15, 1, 1, 1, 1.5 * flick); lanterns.done(); halos.add(T.x + 5.55, 4.45, stage.z(HERE + 3.5), lerp(3, 5, clamp(d / 300)), WARM, 1.0 * flick); halos.add(T.x + 5.55, 4.4, stage.z(HERE + 3.5), 11, WARM, .16 * flick);      // the only light that was already burning
     U.uLamp2.value.set(T.x + 5.5, 4.3, stage.z(HERE + 3.5), 6.5 * flick); U.uLampCol2.value.set(1, .66, .30, .10);
-    if (T.again > 0 && T.t < 0 && stage.speed > 1 && (T.again -= dt) <= 0) T.t = 0;      // a row that begins in the middle of it hears it from the beginning
-    if (T.t >= 0) { T.t += dt; if (T.said < TRUTH.length && T.t >= TRUTH[T.said][0]) stage.voice?.say(TRUTH[T.said++][1]); }
+    if (T.again > 0 && T.t < 0 && stage.speed > 1 && (T.again -= dt) <= 0) { T.t = 0; stage.voice?.tell(TOLD); }      // a row that begins in the middle of it hears it from the beginning
+    if (T.t >= 0 && !(T.t > .65 && T.t < .8 && (told("white-09") || stage.voice?.queue?.[0]?.id === TOLD.id))) T.t += dt;      // whoever comes fast hears first what is still being told: the view waits for the words
     if (!below) return; const [p0, p1] = I.CROSS, hx = T.x + WINCH - (p0[0] - 1.2) * SIZE, far = homeAt(s), hz = stage.z(far); below.m.position.set(hx, HOME_Y, hz); below.m.scale.setScalar(SIZE); below.boat.scale.setScalar(SIZE); below.hole.position.set(T.x + WINCH, .02, stage.z(JETTY));
     // the small light goes over and comes back, and every time somebody up here makes a mark
     const go = T.t > 1 ? 1 : 0; T.trip += dt * go / 2.5; const leg = Math.floor(T.trip), u = ease((T.trip - leg) * 1.18), f = leg % 2 ? 1 - u : u; below.boat.position.set(hx + lerp(p0[0], p1[0], f) * SIZE, HOME_Y + .1, hz + lerp(p0[1], p1[1], f) * SIZE); below.boat.rotation.y = Math.PI / 2; if (leg > T.there && leg <= 20) { T.there = leg; const n = marks.length, g = Math.floor(n / 5), i = n % 5; if (!n || Math.abs(s - T.mark) > 16) T.mark = s + stage.speed * 2; marks.push({ x: T.x - 8.4, s: T.mark - 4 + g * 2.8, i, t: 0 }); sound("scratch", .8, n); }
@@ -300,7 +304,7 @@ export default function (stage) {
 
   // ---- the great wave. You see it from a kilometre away, go through it, and then it finishes what it was doing: the crest
   // breaks off in pieces, from the middle outward, what carried it goes down after them, and the ship that hung in it sails out of the snow
-  let tumble = stage.s > GREAT + 150 ? 99 : 0, split = null; const dust = lots(I.puff, 54, { jit: .03 }), rubble = lots(B => { B.ico([0, 0, 0], [1, .72, 1.15], 0, .24, () => PAL.ice[Math.floor(R0() * 3)], [.16, .7, 0]); B.ico([0, .5, 0], [.86, .34, .95], 0, .2, PAL.snow[0]); }, 22, { shadow: true });
+  let tumble = stage.s > GREAT + 150 ? 99 : 0, split = null, named13 = false; const dust = lots(I.puff, 54, { jit: .03 }), rubble = lots(B => { B.ico([0, 0, 0], [1, .72, 1.15], 0, .24, () => PAL.ice[Math.floor(R0() * 3)], [.16, .7, 0]); B.ico([0, .5, 0], [.86, .34, .95], 0, .2, PAL.snow[0]); }, 22, { shadow: true });
   const FAR = 105, HUNG = [-52, 27, 21], WAY = 1.05;      // how much haze is held back from it far away; where in the wave the ship hangs, and how it lies in the end
   const hung = new Quaternion().setFromEuler(new Euler(.52, .9, -.42, "YXZ")), quat = new Quaternion(), lean = new Euler(0, 0, 0, "YXZ");
   /** The wave as it was built, taken apart into its pieces, with the ice where they broke. */
@@ -343,7 +347,7 @@ export default function (stage) {
     // blocks that skid past on both sides, slower and slower
     rubble.clear(); if (tumble) BLOCKS.forEach((q, i) => { const f = tumble - q.start; if (f <= 0) return; const go = 1 - Math.exp(-f * .55), zz = z + q.from - q.far * go, s = stage.s - (zz - stage.z(stage.s)), xx = Math.min(150, q.x + 14 * go) * q.side; rubble.add(white.path(s) + xx, y + 1.5 + q.r * .28 + 2.2 * Math.max(0, Math.sin(f * 5)) * Math.exp(-f * 1.5), zz, q.turn * go * 3, 0, .16 * (h2(i, 67) - .5), q.r * ease(f * 3)); if (f < 4 && Math.random() < .10) stage.drop(white.path(s) + xx, y + 1.6, zz, rnd(-2, 2), rnd(1, 4), rnd(-7, -1), rnd(.12, .4), [.92, .98, 1], .9, .2, 8); }); rubble.done();
   } });
-  function topple(dt) { if (tumble && tumble < 90) { if (tumble < 2.6 && tumble + dt >= 2.6) { sound("avalanche", 1); shake = 1.6; } if (tumble < 9 && tumble + dt >= 9) { sound("bell", .8, 3); stage.voice?.say("Nine hundred years late. But it got there."); } tumble += dt; if (tumble > 20) { tumble = 90; stage.behind = null; } } else if (!tumble && stage.s > GREAT + 132) { if (stage.s < GREAT + 180) { tumble = .001; stage.behind = 390; sound("groan", 1); } else tumble = 99; } }
+  function topple(dt) { if (tumble && tumble < 90) { if (tumble < 2.6 && tumble + dt >= 2.6) { sound("avalanche", 1); shake = 1.6; } if (tumble < 9 && tumble + dt >= 9) { sound("bell", .8, 3); } tumble += dt; if (tumble > 20 && !(tumble < 34 && told("white-14b"))) { tumble = 90; stage.behind = null; } } else if (!tumble && stage.s > GREAT + 132) { if (stage.s < GREAT + 180) { tumble = .001; stage.behind = 390; sound("groan", 1); } else tumble = 99; } }
 
   // ---- small whales with a horn. They were in the air when it stopped, and they would like to finish
   const leapers = lots(narwhal, 18, { shadow: true }), crowns = lots(B => I.crown(B, [0, 0, 0], 1.7, 1.5), 36), pods = [];
@@ -396,7 +400,7 @@ export default function (stage) {
   // most of what was left stands on the right, where neither the rower nor she is in the way: the view turns to it a little
   const pass = (at, far, near) => smooth(far, far * .6, at - stage.s) * smooth(near - 12, near, at - stage.s), last9 = s => { const k = Math.round((s - 12) / 2000); return k > 0 && k < 10 ? pass(k * 2000 + 12, 90, 6) : 0; };
   function look(dt) {
-    const s = stage.s, d = BIRDS - s, u = EDGE - s, to = { wave: smooth(GREAT - 560, GREAT - 400, s) * smooth(GREAT - 70, GREAT - 120, s), birds: smooth(110, 60, d) * smooth(-90, -50, d), storm: smooth(330, 200, BOLT - s) * smooth(-10, 20, BOLT - s) * (struck > 5 ? 0 : 1), whale: deepOne ? smooth(-70, -45, deepOne.off) * smooth(80, 50, deepOne.off) : 0, truth: truth?.t > .8 && truth.t < 36 && s < HERE + 300 ? 1 : 0, back: backing > .8 ? 1 : 0, fall: tumble > .001 && tumble < 16 ? 1 : 0, sun: smooth(SUN[0] - 60, SUN[0], s) * smooth(SUN[1] + 260, SUN[1] + 120, s), cave: smooth(CAVE[0] - 30, CAVE[0], s) * smooth(CAVE[1], CAVE[1] - 30, s) + smooth(GREAT - 100, GREAT - 50, s) * smooth(GREAT + 104, GREAT + 80, s), edge: smooth(420, 200, u) * (off ? 0 : 1), off: off ? 1 : 0, north: smooth(.35, .8, stage.mood?.north ?? 0) * (deepOne ? 0 : 1), right: Math.max(pass(CAMP + 6, 110, 4), up2 > 0 && up2 < 13 ? 1 : pass(BALLOON, 150, 0) * (up2 > 13 ? 0 : 1), last9(s)) };
+    const s = stage.s, d = BIRDS - s, u = EDGE - s, to = { wave: smooth(GREAT - 560, GREAT - 400, s) * smooth(GREAT - 70, GREAT - 120, s), birds: smooth(110, 60, d) * smooth(-90, -50, d), storm: smooth(330, 200, BOLT - s) * smooth(-10, 20, BOLT - s) * (struck > 5 ? 0 : 1), whale: deepOne ? smooth(-70, -45, deepOne.off) * smooth(80, 50, deepOne.off) : 0, truth: truth?.t > .8 && truth.t < 36 && s < HERE + 420 ? 1 : 0, back: backing > .8 ? 1 : 0, fall: tumble > .001 && (tumble < 16 || tumble < 34 && told("white-14b")) ? 1 : 0, sun: smooth(SUN[0] - 60, SUN[0], s) * smooth(SUN[1] + 260, SUN[1] + 120, s), cave: smooth(CAVE[0] - 30, CAVE[0], s) * smooth(CAVE[1], CAVE[1] - 30, s) + smooth(GREAT - 100, GREAT - 50, s) * smooth(GREAT + 104, GREAT + 80, s), edge: smooth(420, 200, u) * (off ? 0 : 1), off: off ? 1 : 0, north: smooth(.35, .8, stage.mood?.north ?? 0) * (deepOne ? 0 : 1), right: Math.max(pass(CAMP + 6, 110, 4), up2 > 0 && up2 < 13 ? 1 : pass(BALLOON, 150, 0) * (up2 > 13 ? 0 : 1), last9(s)) };
     if (deepOne) to.right = 0;
     for (const k in to) wide[k] = toward(wide[k], to[k], dt * (k === "back" || k === "fall" ? 1.6 : .9)); shake = Math.max(0, shake - dt * .7);
   }
@@ -413,7 +417,10 @@ export default function (stage) {
       const clear = (s > WHALE - 420 && s < WHALE + 460) || (s > HERE - 420 && s < HERE + 500); abyss.visible = clear; abyss.position.set(stage.pos.x, s > HERE - 500 ? -84 : -34, stage.pos.z);
       stage.nextLamp = (stage.nextBig ?? 1e9) < 60 || (s > HERE - 330 && s < HERE + 480);
       if (free(s) && !off) stage.moonAt = beside2; else if (off) stage.moonAt = high; else stage.moonAt = null;
-      moon.dim = clamp(1 - 1.02 / Math.max(.1, moon.bright)); quiet = s > 9150 * M && s < 10470 * M ? 1 : 0; if (!!quiet !== !!stage.quiet) { stage.quiet = !!quiet; const play = stage.play; if (play) { play.boosts = !quiet; if (quiet) { earned = play.charge; play.charge = 0; } else play.charge = Math.max(play.charge, earned); } } stage.hush = (s > 9900 * M && s < 10400 * M) || (s > SUN[0] && s < SUN[1]); if (quiet && s < 10240 * M) stage.sound?.quiet?.();
+      moon.dim = clamp(1 - 1.02 / Math.max(.1, moon.bright)); quiet = s > 9150 * M && s < 10470 * M ? 1 : 0; if (!!quiet !== !!stage.quiet) { stage.quiet = !!quiet; const play = stage.play; if (play) { play.boosts = !quiet; if (quiet) { earned = play.charge; play.charge = 0; } else play.charge = Math.max(play.charge, earned); } } if (quiet && stage.play) stage.play.boosts = false;      // also for a row that begins in the quiet
+      stage.hush = (s > 9900 * M && s < 10400 * M) || (s > SUN[0] && s < SUN[1]) || (s > GREAT - 80 && s < GREAT + 320);
+      if (!named13 && s > GREAT - 400) { named13 = true; if (s < GREAT - 300 && !stage.o?.menu) stage.words?.call(white.markName(13), "place", 4.5, 1); }      // its name while it stands there, not when it is coming down
+      if (quiet && s < 10240 * M) stage.sound?.quiet?.();
       dawn = toward(dawn, dawnTo, dt * .8); weather(dt); lamps(dt); gliding(dt); birds(dt); windows(dt); whale(dt); icefalls(dt); rings(dt); barrier(dt); telling(dt); scratches(dt); sundog(); firstSun(); deer(dt); topple(dt); jump(dt); edge(dt); drips(dt); camp(dt); lookBack(dt); look(dt);
       stage.liftBy = .23 + lift; for (const o of many) if (!o.n && o.mesh.visible) o.done();
     },
@@ -424,8 +431,8 @@ export default function (stage) {
       if (name === "challenge") { ask = d; }
       if (name === "challengeStep") { ringOut(d.type === "rest" ? .4 : 1.2); if (d.kind === "falls") meet("falls"); if (d.kind === "wall") { crackle = 1; sound("crack", .5 + .5 * d.got / d.n); } if (d.kind === "beam") { beamTo += .26; sound("bell", .9, d.got); } if (d.kind === "needles") sound("chime", 1, d.got); if (d.kind === "flowers") sound("chime", .6, d.got); if (d.kind === "bolt") { flash = .5; sound("thunder", .16 + .06 * d.got); } if (d.kind === "sun") { dawnTo = d.got / d.n; sound("bloom", .9, d.got); } if (d.kind === "herd") sound("hoof", .7, d.got); if (d.kind === "north") surge = 1.6; }
       if (name === "challengeDone" || name === "challengeOver") { const won = name === "challengeDone", k = d.kind; if (ask === d) ask = null; if (k === "bolt" && won) strike(); if (k === "beam" && won) { beamGo = 1; sound("bell", 1, 7); } if (k === "herd") { running2 = won || d.got ? .001 : 0; if (running2) sound("herd", 1); } if (k === "sun" && won) { dawnTo = 1; sound("warmth", 1); } if (k === "whale" && won) sound("whale", 1); if (k === "north" && won) surge = 2.4; if (k === "wall" && won) crackle = 1.4; if ((k === "needles" || k === "flowers") && won) { ringOut(2.4); sound("chime", 1, 9); } }
-      if (name === "beat" && d.do === "truth") { if (!truth) makeTruth(); truth.t = 0; stage.words?.call("Let it run", "", 5, 3); }
-      if (name === "enter" && d && d.metres * M > HERE - 44 && d.metres * M < HERE + 90) { if (!truth) makeTruth(); truth.again = 5; }
+      if (name === "beat" && d.do === "truth") { if (!truth) makeTruth(); truth.t = 0; }
+      if (name === "enter" && d && d.metres * M >= HERE - 4 && d.metres * M < HERE + 90) { if (!truth) makeTruth(); truth.again = 4; truth.t = -1; }      // from the beat on: also in a second row, after one that was ended here
       if (name === "boost") surge = 2;
       if (name === "rebase") { for (const f of flock) f.p.z += d; wave.z += d; }
     },

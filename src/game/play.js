@@ -22,7 +22,7 @@ export const FILL = 45, FIRST = 4;     // clean strokes that fill all of them, a
 export const BOOST_SECONDS = 30, POWER_SECONDS = 40, BIG = 1.15, BIG_PULLS = 3;
 export const WARM = 180, APART = 120;  // seconds until a player is warm, and between two moments that ask for strong pulls
 export const WAIT = 16;                // clean strokes after which a full boost comes by itself
-export const POWERS = [{ id: "tailwind", name: "Tailwind", says: "Points ×2" }, { id: "magnet", name: "Magnet", says: "Every crystal comes to you" }, { id: "calm", name: "Still water", says: "A bad stroke costs nothing" }];
+export const POWERS = [{ id: "tailwind", name: "Tailwind", says: "" }, { id: "magnet", name: "Magnet", says: "Every crystal comes to you" }, { id: "calm", name: "Still water", says: "A bad stroke costs nothing" }];
 export const DRINK = 6;                 // seconds without a pull after which boost and power-up stand still
 export const STRONG = 1.12;             // how much stronger than usual a pull has to be in a challenge
 export const LONG = 1.95, LONGEST = 2.6;       // a long, slow recovery is this many times as long as the pull, or more for who does that anyway

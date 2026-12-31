@@ -10,12 +10,12 @@
 //      are some too (SPARE), after a long time in which nothing was asked. None of them wants strong pulls.
 const MIN = 60;
 export const PLANS = [
-  { kind: "free", name: "Free row", says: "As far as you like, as easy as you like.", sizes: [] },
-  { kind: "time", name: "Time", says: "A set number of minutes. Pauses don't count.", sizes: [10, 20, 30, 45], unit: "min" },
-  { kind: "distance", name: "Distance", says: "A set distance, however long it takes.", sizes: [2, 5, 10], unit: "km" },
-  { kind: "easy", name: "Easy", says: "Light pulls and long glides. You could hold a conversation.", sizes: [15, 25, 40], unit: "min" },
-  { kind: "steady", name: "Steady", says: "One even pull after another, a little warmer than easy.", sizes: [15, 25, 40], unit: "min" },
-  { kind: "waves", name: "Waves", says: "One minute strong, one minute easy.", sizes: [4, 6, 8], unit: "waves" },
+  { kind: "free", name: "Free row", says: "As long as you like.", sizes: [] },
+  { kind: "time", name: "Time", says: "You choose the minutes.", sizes: [10, 20, 30, 45], unit: "min" },
+  { kind: "distance", name: "Distance", says: "You choose the distance.", sizes: [2, 5, 10], unit: "km" },
+  { kind: "easy", name: "Easy", says: "Light pulls, slowly forward.", sizes: [15, 25, 40], unit: "min" },
+  { kind: "steady", name: "Steady", says: "Every pull with the same strength.", sizes: [15, 25, 40], unit: "min" },
+  { kind: "waves", name: "Waves", says: "One minute hard, one minute easy.", sizes: [4, 6, 8], unit: "waves" },
 ];
 export const HARD = 1.08;            // how much above the player's own usual pull a strong minute asks for. Strong, never all-out
 export const EASED = .85;            // how far below it a cool-down stroke has to be to earn
@@ -41,10 +41,9 @@ export function parts({ kind, value }) {
 /** How long the whole plan takes: { seconds } or { metres }, or null for a free row. */
 export function expected(p) { const all = parts(p); return !all.length ? null : all[0].metres ? { metres: all[0].metres } : { seconds: all.reduce((a, q) => a + q.seconds, 0) }; }
 
-const WORDS = { warm: "Easy start", easy: "Long and slow", steady: "Steady", hard: "Strong", recover: "Easy", cool: "Ease off" };
-const CALLS = { warm: "Easy to begin", easy: "Long, slow strokes", steady: "Steady now", hard: "Strong, one minute", recover: "Easy now", cool: "Ease off, it pays" };
-const TASKS = { easy: { every: 240, type: "soft", n: 6, call: "6 long glides", done: "Lovely" }, steady: { every: 300, type: "hold", n: 8, call: "8 equal pulls", done: "Like a clock" } };
-export const SPARE = { after: 120, tasks: [TASKS.easy, { type: "hold", n: 6, call: "6 equal pulls", done: "Like a clock" }, { type: "even", n: 8, call: "8 even strokes", done: "In time" }] };      // after so many seconds without a challenge
+const WORDS = { warm: "Easy", easy: "Easy", steady: "Steady", hard: "Hard", recover: "Easy", cool: "Easy" };
+const TASKS = { easy: { every: 240, type: "soft", n: 6 }, steady: { every: 300, type: "hold", n: 8 } };
+export const SPARE = { after: 150, tasks: [TASKS.easy, { type: "hold", n: 6 }, { type: "even", n: 8 }] };      // after so many seconds without a challenge
 
 /**
  * Events, data in detail:
@@ -73,18 +72,18 @@ export class Plan extends EventTarget {
   tick(dt, { metres, rowing, busy, clear }) {
     this.metres = metres;
     if (this.done || !rowing) return;
-    if (!this.began) { this.began = true; if (this.part !== "goal") this.#emit("part", { part: this.part, call: CALLS[this.part] }); }
+    if (!this.began) { this.began = true; if (this.part !== "goal") this.#emit("part", { part: this.part }); }
     this.t += dt; this.task += dt;
     const p = this.now, next = this.parts[this.i + 1];
-    if (next?.part === "hard" && !this.told && this.left <= 10 && !busy) { this.told = true; this.#emit("soon", { call: "Strong in ten" }); }
+    if (next?.part === "hard" && !this.told && this.left <= 10 && !busy) { this.told = true; this.#emit("soon", { call: "Pull hard in ten seconds" }); }
     const task = TASKS[p.part];
     if (task && this.task >= task.every && !busy && clear && this.left > 60) { this.task = 0; this.#emit("ask", { kind: "plan", ...task }); }
     if (this.left > 0 || busy) return;          // a running challenge is finished first
     if (p.part === "hard") { const caught = this.pulls > 0 && this.strong / this.pulls >= .6; if (caught) this.caught++; this.#emit("wave", { wave: p.wave, of: this.choice.value, caught, pay: caught ? PAY.wave : 0 }); }
     this.i++; this.t = 0; this.task = 0; this.told = false; this.strong = this.pulls = 0;
-    if (this.i < this.parts.length) return this.#emit("part", { part: this.part, call: CALLS[this.part] });
+    if (this.i < this.parts.length) return this.#emit("part", { part: this.part });
     this.done = true;
-    const c = this.choice; this.#emit("goal", { call: c.kind === "time" ? `${c.value} minutes!` : c.kind === "distance" ? `${c.value} km!` : "All of it done!", pay: Math.round(this.parts.reduce((a, q) => a + (q.metres ? q.metres / 250 * MIN : q.seconds), 0) / MIN * PAY.minute) });
+    const c = this.choice; this.#emit("goal", { call: c.kind === "time" ? `${c.value} minutes, done` : c.kind === "distance" ? `${c.value} km, done` : "All done", pay: Math.round(this.parts.reduce((a, q) => a + (q.metres ? q.metres / 250 * MIN : q.seconds), 0) / MIN * PAY.minute) });
   }
   /** A finished pull: watts, and the player's own usual pull. */
   stroke(watts, usual) {
@@ -94,10 +93,10 @@ export class Plan extends EventTarget {
     const main = this.watts.slice(3), mean = main.reduce((a, b) => a + b, 0) / (main.length || 1);
     if (main.length && watts <= mean * EASED && this.eased < PAY.easedMost) { this.eased += PAY.eased; this.#emit("eased", { pay: PAY.eased }); }
   }
-  /** What the display shows, or null: { word, left, unit, share, waves, wave }. */
+  /** What the display shows, or null: { word, left, unit, share, waves, wave }, and the whole of it: all its parts, which one this is, for how many seconds, and what comes next. */
   view() {
     const p = this.now;
     if (!p) return null;
-    return { word: WORDS[p.part] ?? "", part: p.part, left: this.left, unit: p.metres ? "m" : "s", share: p.metres ? Math.min(1, (this.metres ?? 0) / p.metres) : Math.min(1, this.t / p.seconds), waves: this.choice.kind === "waves" ? this.choice.value : 0, wave: this.parts.slice(0, this.i).filter(q => q.part === "hard").length };
+    return { word: WORDS[p.part] ?? "", part: p.part, next: this.parts[this.i + 1]?.part ?? null, all: this.parts, i: this.i, since: this.t, left: this.left, unit: p.metres ? "m" : "s", share: p.metres ? Math.min(1, (this.metres ?? 0) / p.metres) : Math.min(1, this.t / p.seconds), waves: this.choice.kind === "waves" ? this.choice.value : 0, wave: this.parts.slice(0, this.i).filter(q => q.part === "hard").length };
   }
 }

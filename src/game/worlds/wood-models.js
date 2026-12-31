@@ -1,6 +1,6 @@
 // What stands in the Drowned Wood, built from flat triangles. Most glows are dark until her light touches them (see uReach in render.js);
 // what shines by itself has its haze held back.
-import { R, add, clamp, h2, hex, lerp, mix3, mul, noise, norm, pick, rr, smooth, sub } from "../maths.js";
+import { R, add, clamp, h2, hex, lerp, mix3, mul, noise, norm, pick, rr, seed, smooth, sub } from "../maths.js";
 
 const list = a => a.map(hex);
 export const C = {
@@ -364,11 +364,31 @@ export function curtain(B, width = 13, len = 13) {
 export function lantern(B) {
   const ring = (y, r) => round(6, a => [Math.cos(a) * r, y, Math.sin(a) * r]); B.loft([ring(-.55, .30), ring(-.2, .52), ring(.25, .50), ring(.55, .28)], [1, 1, 1], [0, 0], [1, 0, 0]); B.loft([ring(.55, .30), ring(.70, .20)], [.10, .08, .07], [1, 1]); B.loft([ring(-.68, .16), ring(-.55, .30)], [.10, .08, .07], [1, 1]);
 }
-/** The first houses of the city, as a shape against its own glow. Their windows answer like everything else in the wood. */
-export function skyline(B, centre, s0, s1, from) {
-  const keep = [0, 0, .10], win = [3.2, 0, .06];
+/**
+ * Lantern City from far away, over the open water at the end of the wood: tower behind tower, dark, the nearest darkest, and
+ * over all of them the one with the hook. The houses of skyline() stand in front of it. c: its middle; z: 0 where those begin.
+ */
+export function farCity(B, c) {
+  still(B); const shade = (k, a = pick(C.tile)) => mul(mix3(C.deep, a, .22), .42 + .16 * k), LAYERS = [[62, 190, 22, 42, .78], [140, 290, 40, 74, .68], [235, 390, 60, 104, .57], [340, 480, 78, 134, .46]];
+  LAYERS.forEach(([far, wide, low, high, held], k) => {
+    const keep = [0, 0, held], peak = u => 1 - .55 * (Math.abs(u) / wide) ** 1.6;
+    for (let u = -wide; u < wide;) {
+      const w = rr(7, 13) * (1 + k * .22), x = c + u + w / 2, z = -far - rr(0, 26), col = shade(k), what = R(), tall = lerp(low, high, R() ** 1.5) * peak(u), h = what < .52 ? tall * .52 : tall * .78; u += w * rr(.72, .98);
+      if (what < .30) { B.box([x, h / 2 - 9, z], [w, h + 18, 8], col, 0, keep); for (let i = 0; i < 3; i++) B.box([x, h + 1 + i * 2, z], [w * (.74 - i * .24), 2.1, 3], col, 0, keep); }      // stepped fronts
+      else if (what < .52) { const q = (a, y) => [a - .1, a + .1].map(e => [x + e * w, y, z]); B.box([x, h / 2 - 9, z], [w, h + 18, 8], col, 0, keep); B.loft([[[x - w * .56, h, z - 4], [x + w * .56, h, z - 4], [x + w * .56, h, z + 4], [x - w * .56, h, z + 4]], [[x - .2, h + w * .8, z - 4], [x + .2, h + w * .8, z - 4], [x + .2, h + w * .8, z + 4], [x - .2, h + w * .8, z + 4]]], col, [0, 1], keep); }      // pointed ones
+      else if (what < .78) { const r = w * .26; B.loft([ring8(x, -18, z, r), ring8(x, h, z, r * .9)], col, [0, 1], keep); B.loft([[1.05, 0], [1.42, .5], [1.2, 1.1], [.6, 1.7], [.2, 2.3], [.03, 3.6]].map(([e, y]) => ring8(x, h + y * r, z, r * e)), col, [0, 0], keep); }      // an onion
+      else { const e = w * .24; B.box([x, h / 2 - 9, z], [e * 2, h + 18, e * 2], col, 0, keep); B.loft([[[x - e * 1.25, h, z - e], [x + e * 1.25, h, z - e], [x + e * 1.25, h, z + e], [x - e * 1.25, h, z + e]], Array.from({ length: 4 }, () => [x, h + w * rr(1.2, 1.7), z])], col, [0, 0], keep); }      // a spire
+    }
+  });
+  const X = c + 34, Zz = -330, keep = [0, 0, .54], col = shade(3); B.loft([[17, -18], [15, 20], [11.5, 40], [8.6, 80], [6.8, 132], [10, 136], [9.8, 140], [5, 141], [3.9, 152]].map(([q, y]) => ring8(X, y, Zz, q)), col, [0, 1], keep);      // the tower with the hook
+  B.tube(Array.from({ length: 11 }, (_, i) => { const a = i / 10 * 3.75; return [X - 16 + Math.cos(a) * 16, 152 + Math.sin(a) * 18, Zz]; }), [3.6, 3.5, 3.4, 3.2, 3.0, 2.9, 2.7, 2.5, 2.1, 1.5, .7], 6, col, [0, 1], keep);
+}
+
+/** The first houses of the city, as a shape against its own glow. Always the same for the same place. panes: a list that gets their windows, [x, y, s, width, height, colour]: the actors draw them, because they wake one after another. */
+export function skyline(B, centre, s0, s1, from, panes = null) {
+  const keep = [0, 0, .42]; still(B);
   for (let s = Math.max(from, s0); s < s1; s += 16) for (const sd of [-1, 1]) for (let row = 0; row < 5; row++) {
-    const far = s - from, x = centre + sd * (16 + row * 11.5 + rr(-2, 2)), lift = row * 2.4 + far * .035, z = -(s - s0) - rr(0, 12), what = R(), col = mix3(mix3(C.deep, pick(C.tile), rr(.2, .5)), C.bark[1], .3), box = (cx, cy, w, h, d, c = col, m = keep) => B.box([x + cx, cy, z], [w, h, d], c, 0, m), lit = (cx, cy, w, h, c = C.amber) => B.box([x + cx, cy, z + 3.1], [w, h, .1], c, 0, win);
+    seed(Math.round(s) * 10 + row * 2 + (sd > 0 ? 1 : 0)); const far = s - from, x = centre + sd * (16 + row * 11.5 + rr(-2, 2)), lift = row * 2.4 + far * .035, z = -(s - s0) - rr(0, 12), what = R(), col = mix3(mix3(C.deep, pick(C.tile), rr(.2, .5)), C.bark[1], .3), box = (cx, cy, w, h, d, c = col, m = keep) => B.box([x + cx, cy, z], [w, h, d], c, 0, m), lit = (cx, cy, w, h, c = C.amber) => panes?.push([x + cx, cy, s0 - z - 3.15, w, h, c]);
     if (what < .10) {      // a tower with an onion on it
       const h = lift + rr(15, 24), r = rr(2.2, 3); B.loft([ring8(x, -2, z, r), ring8(x, h, z, r * .92)], col, [0, 1], keep); B.loft([[1.05, 0], [1.4, .5], [1.2, 1.1], [.6, 1.7], [.2, 2.3], [.03, 3.2]].map(([q, y]) => ring8(x, h + y * r, z, r * q)), mix3(C.slate[0], C.pink, .15), [0, 0], keep); for (const y of [.55, .8]) lit(0, h * y, 1.1, 2.2); continue;
     }

@@ -11,7 +11,7 @@ const PLAN = [
   [5440, "cliffs", "teal"], [6060, "rings", "ice"], [6780, "isles", "gold"], [7380, "under", "violet"], [7960, "ledge", "rose"], [8440, "meadow", "blue"], [9200, "shallows", "mint"], [9640, "reach", "gold"], [10560, "open", "wine"],
   [11060, "moons", "silver"], [12060, "banks", "dusk"], [12900, "open", "deep"], [13250, "dark", "dark"], [14350, "gap", "gap"],
 ].map(([m, kind, light]) => ({ s: m * U, kind, light })), BLEND = 80;
-export const LENGTH = 15000 * U, CALL = 14870 * U, DARK = 13250 * U, HERD = 8470 * U, CHASE = 9940 * U, LAKE = 5040 * U, HARBOUR = 3090 * U, RETURN = 10700 * U, LOOK = 3700 * U, LITTLE = 11716 * U, BANKS = [12060 * U, 12900 * U];
+export const LENGTH = 15000 * U, CALL = 14870 * U, DARK = 13250 * U, HERD = 8470 * U, CHASE = 9940 * U, LAKE = 5040 * U, HARBOUR = 3090 * U, RETURN = 10700 * U, LOOK = 3700 * U, LITTLE = 11720 * U, BANKS = [12060 * U, 12900 * U];
 const place = s => { let i = 0; while (i + 1 < PLAN.length && s >= PLAN[i + 1].s) i++; return i; };
 export const kindAt = s => PLAN[place(s)].kind;
 /** Something that depends on the kind of place, going over from one to the next. */
@@ -41,7 +41,7 @@ const climb = s => .0045 * s + 2.6 * Math.sin(s / 205) + 1.2 * Math.sin(s / 88 +
 const height = s => { let y = climb(s); for (const c of still) y = lerp(climb(c), y, smooth(230, 560, Math.abs(s - c))); return y; };      // level over the lake, and at the end
 /** The landmarks: figures half drawn in stars. */
 export const FIGURES = ["heron", "salmon", "goat", "stag", "moth", "cat", "dragon", "whale", "jelly", "deer", "swan", "rower", "lamp"];
-const NAMES = ["Heron", "Salmon", "Goat", "Stag", "Moth", "Cat", "Dragon", "Whale", "Jellyfish", "Reindeer", "Swan", "Rower", "Lamp", "", "Her Place"];
+const NAMES = ["Heron", "Salmon", "Goat", "Great Animal", "Moth", "Cat", "Dragon", "Whale", "Jellyfish", "Reindeer", "Swan", "Rower", "Lamp", "", "Her Place"];
 /** Where figure i stands: beside the way, on alternate sides, further out where the river is wide. */
 export const figureAt = i => { const s = i * MARK_EVERY * U + 60, side = i % 2 ? 1 : -1, off = { 1: 21, 2: 12, 6: 22, 7: 0, 8: 36, 9: 30, 12: 0, 13: 24 }[i] ?? 22; return { i, s, side, x: centre(s) + side * off, y: height(s) }; };
 const nearFigure = (s, r = 70) => { const i = Math.round((s - 60) / (MARK_EVERY * U)); return i > 0 && i < 14 && Math.abs(s - figureAt(i).s) < r; };
@@ -203,47 +203,33 @@ const otherAt = s => E.PALS[SECOND[PLAN[place(s)].light]];
 
 // ---- what is asked. Gentle nearly all of it: long recoveries, equal pulls, rest. Once, two thirds of the way, she wants to play
 const asks = [
-  [215, "glide", "soft", 3, "3 long glides", "There it goes", "It is still a river. You know what to do with a river."],
-  [870, "wake", "even", 6, "6 even strokes", "Good evening"],
-  [1560, "falls", "hold", 5, "5 equal pulls", "All of it runs"],
-  [2230, "bloom", "soft", 5, "5 long glides", "In flower"],
-  [2925, "comets", "hold", 6, "6 equal pulls", "Off they go", "Comets, tied up for the season. Those knots won't hold."],
-  [LOOK / U - 8, "look", "rest", 5, "Rest. Look down.", "All that way"],
-  [4800, "lake", "soft", 5, "5 long glides", "Round it goes"],
-  [5600, "falls", "even", 6, "6 even strokes", "All of it runs"],
-  [6190, "rings", "hold", 6, "6 equal pulls", "In tune"],
-  [7470, "bloom", "soft", 5, "5 long glides", "In flower"],
-  [HERD / U, "herd", "even", 8, "8 even strokes", "All of them", "You know these. They know you."],
-  [CHASE / U, "chase", "strong", 6, "Catch her! 6 strong", "Side by side", "She isn't running away. She wants to play. Go on."],
-  [11290, "moons", "soft", 5, "5 long glides", "All of her"],
-  [LITTLE / U - 16, "little", "rest", 5, "Rest. Look left.", "Hello, you"],
-  [12330, "bow", "soft", 5, "5 long glides", "They saw you"],
-].map(([m, kind, type, n, call, done, say]) => ({ s: Math.round(m * U), kind, type, n, call, done, say }));
+  [215, "glide", "soft", 3],
+  [870, "wake", "even", 6],
+  [1560, "falls", "hold", 5],
+  [2230, "bloom", "soft", 5],
+  [2925, "comets", "hold", 6],
+  [LOOK / U - 8, "look", "rest", 5, "look down"],
+  [4800, "lake", "soft", 5],
+  [5600, "falls", "even", 6],
+  [6190, "rings", "hold", 6],
+  [7470, "bloom", "soft", 5],
+  [HERD / U, "herd", "even", 8],
+  [CHASE / U, "chase", "strong", 6],
+  [11290, "moons", "soft", 5],
+  [LITTLE / U - 20, "little", "rest", 5, "look left"],
+  [12330, "bow", "soft", 5],
+].map(([m, kind, type, n, how]) => ({ s: Math.round(m * U), kind, type, n, how }));
 /** The last thing the story asks for. It goes on asking until the world ends; what comes of it is in actors/empty-ending.js. */
-export const ASK = { s: CALL, kind: "gap", type: "rest", n: 8, call: "Stop rowing", done: " ", say: "That is far enough.", seconds: 900 };
+export const ASK = { s: CALL, kind: "gap", type: "rest", n: 8, text: "Stop rowing", seconds: 900 };
 asks.push(ASK);
 
 const empty = defineWorld({
   id: "empty", name: "The Empty", metres: 15000, travel: "air", surface: "water", range: 2.2,
   centre, halfWidth, bank, path, waterY: height, dry: s => 1 - flows(s), obstacles, land, paint, scenery, light, reachOut: 26, rise: 0, horizon: false,
   view: { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, free: true },
-  marks: NAMES, markWord: "", boost: { name: "Starwind", call: "3 big pulls!" },
+  marks: NAMES, markWord: "",
   challenges: (s0, s1) => asks.filter(c => c.s >= s0 && c.s < s1),
-  before: [
-    [0, "No more wind, no more weather. Only stars, and somewhere ahead a dark spot, exactly her size."],
-    [1000, "The way goes on as a river. You would not know what else to draw."],
-    [3400, "The rope hangs loose between you now. She could be anywhere, and she is here."],
-    [5400, "Everybody you met on the way is up here too, drawn in stars."],
-    [9300, "The small light beside the dark spot is a lamp. Somebody has stayed up for you."],
-    [11000, "She was a thin little thing once, and afraid of heights."],
-    [13200, "It isn't far now. You could row slower. It would not help."],
-  ],
-  beats: [
-    { at: 20, say: "Mind the first star. It is lower than it looks." }, { at: 100, say: "See the dark spot, among the stars? That is hers." }, { at: 1330, say: "Look at the rope. It hangs loose. She stays anyway." },
-    // before a rest the voice never asks anybody to stop: the call does that
-    { at: LOOK / U - 30, say: "You can see all of it from here." }, { at: 3820, say: "Look how dark it is down there without her." }, { at: 6830, say: "You row more quietly than you used to." }, { at: 9270, say: "The small light up there is mine. I came the long way round." }, { at: 10225, say: "I never once raced her. I was always so careful." },
-    { at: RETURN / U - 20, say: "Look who is back. All by themselves.", do: "return" }, { at: LITTLE / U - 38, say: "On the left. That is how you found her." }, { at: 11966, say: "That one is new." }, { at: 12885, say: "After I let her down to you, my hands stayed shut for a week." }, { at: 14570, say: "There is my lamp. Don't wave. You are rowing." },
-  ],
+  beats: [{ at: RETURN / U - 20, do: "return" }],
   after: { crossing: "dark" },
 });
 empty.level = height;      // nothing runs dry up here: dry() tells where there is no river at all

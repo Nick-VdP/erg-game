@@ -3,6 +3,9 @@
 // once all of it is there, the game opens from it. If that takes longer than PATIENCE, this visit still gets the old copy
 // and the next one the new.
 const SET = "erg-game-set-", WHICH = "erg-game-which", BEFORE = "erg-game", PATIENCE = 3000, TOO_LONG = 240000;
+// What is spoken lies apart. Such a file never changes (its name is made from what it says, and in which voice), so it is kept
+// as soon as it has been asked for once, never asked for again, and no copy waits for it: without it the line is only written.
+const VOICE = "erg-game-voice", SAID = "src/game/voice-lines.js";
 const root = new URL("./", self.location.href).href, WHOLE = root + "whole";      // a note in a copy that has everything
 
 /** The files a file asks for by itself, so that there is no list of files to keep. */
@@ -13,8 +16,8 @@ const asks = (url, text) => [...text.matchAll(LINKS[kind(url)])].map(m => new UR
 // ---- which copy the game opens from
 let now;                                 // its name, or null if there is none yet
 const sets = async () => (await caches.keys()).filter(k => k.startsWith(SET)).sort();
-async function current() {
-  if (now === undefined) now = await (await (await caches.open(WHICH)).match(root))?.text() ?? null;
+async function current() {        // read again whenever it is gone: when this file itself is new, two helpers are at work for a moment, and the older one may just have gone over to another copy
+  for (let i = 0; i < 2 && !(now && await caches.has(now)); i++) now = await (await (await caches.open(WHICH)).match(root))?.text() ?? null;
   return now && await caches.has(now) ? caches.open(now) : null;
 }
 const stored = async url => { try { return await (await current())?.match(url); } catch { return undefined; } };       // whatever is wrong with the copy, there is still the network
@@ -25,8 +28,12 @@ async function change() {
     const set = await caches.open(name); if (name === now || !await set.match(WHOLE)) continue;
     await set.delete(WHOLE); await (await caches.open(WHICH)).put(root, new Response(name)); now = name;
     for (const k of [BEFORE, ...await sets()]) if (k !== name) await caches.delete(k);
+    const list = await (await set.match(root + SAID))?.text(); if (list) { const said = await caches.open(VOICE); for (const q of await said.keys()) if (!list.includes(`"${q.url.slice((root + "voice/").length)}"`)) await said.delete(q); }       // lines that nobody says any more
   }
 }
+
+/** Whatever is wrong with the place where it is kept, a full phone above all, it is heard. */
+async function spoken(url) { const said = await caches.open(VOICE).catch(() => null), had = await said?.match(url).catch(() => null); if (had) return had; const r = await fetch(url); if (r.status === 200) await said?.put(url, r.clone()).catch(() => {}); return r; }
 
 /** Asks for everything the game is made of. first: the page has just loaded it all, so the browser's own copies will do. */
 async function collect(first) {
@@ -69,7 +76,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   const { request } = e, url = new URL(request.url), key = url.origin + url.pathname.replace(/index\.html$/, "");
   if (request.method !== "GET" || !key.startsWith(root)) return;
-  if (request.mode !== "navigate") e.respondWith(stored(key).then(r => r ?? fetch(request)));
+  if (key.startsWith(root + "voice/")) e.respondWith(spoken(key)); else if (request.mode !== "navigate") e.respondWith(stored(key).then(r => r ?? fetch(request)));
   else if (key === root) e.respondWith((async () => {
     await change().catch(() => {}); const news = update(false); e.waitUntil(news);
     if (now) { await Promise.race([news, new Promise(r => setTimeout(r, PATIENCE))]); await change().catch(() => {}); }

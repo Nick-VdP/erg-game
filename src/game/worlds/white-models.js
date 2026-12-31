@@ -133,7 +133,7 @@ function hull(B, { len, beam, deep, bow = .5, stern = .4, fine = 2.2, col, inner
 const bar = (B, a, b, r, col, n = 5) => B.tube([a, b], r, n, col, [1, 1]);
 const thwarts = (B, zs, w, y, col) => zs.forEach(z => B.box([0, y, z], [w, .08, .34], col));
 const oarAt = (B, a, b, col, blade) => { bar(B, a, b, .05, col); const d = norm(sub(b, a)); B.box(add(b, mul(d, .5)), [.09, .3, 1.1], blade || col, Math.atan2(d[0], d[2])); };
-export const KINDS = ["Racing", "Fishing", "Whale", "Skin", "Ferry", "Long", "Reed", "Log", "Nameless"];
+export const KINDS = ["Racing", "Fishing", "Whale", "Skin", "Ferry", "Long", "Grass", "Tree", "Strange"];
 /** One of them, with the thing its rower left in it. */
 export function boat(B, kind) {
   if (kind === 0) {        // a racing shell, sharp as a pencil

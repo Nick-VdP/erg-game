@@ -128,8 +128,8 @@ const KEYS = [
   [3500, { sky: [[1.0, .62, .32], [.92, .60, .44], [.44, .42, .62], [.12, .18, .48]], sun: [.72, .28, -.62], sunCol: [3.7, 1.95, .85], glow: [1, .45, .15], amb: .9, haze: .6, lamp: 1, belly: [.36, .22, .52] }],
   [4100, { sky: [[.98, .64, .50], [.80, .54, .66], [.38, .38, .72], [.10, .16, .50]], sun: [-.80, .30, -.40], sunCol: [3.3, 1.75, 1.15], glow: [.9, .4, .3], amb: .95, haze: .7, lamp: 1.2, belly: [.36, .28, .66] }],
   [4800, { sky: [[1.0, .44, .30], [.82, .36, .44], [.34, .24, .52], [.08, .11, .36]], sun: [-.62, .17, -.76], sunCol: [3.7, 1.45, .75], glow: [1.1, .36, .18], amb: .9, haze: .7, lamp: 1.6, stars: .1, belly: [.27, .17, .46] }],
-  [5400, { sky: [[.92, .52, .20], [.34, .26, .36], [.10, .13, .28], [.04, .05, .16]], sun: [.70, .16, .50], sunCol: [2.6, 1.35, .60], glow: [.4, .2, .05], amb: .8, haze: .9, lamp: 2.2, belly: [.11, .10, .26] }],
-  [5820, { sky: [[.161, .124, .211], [.117, .101, .226], [.08, .08, .22], [.04, .04, .15]], sun: [.5, .6, -.5], sunCol: [.62, .52, .80], glow: [.25, .14, .1], amb: 0.86, haze: 0.94, lamp: 3.4, belly: [.10, .075, .20] }],
+  [5330, { sky: [[.92, .52, .20], [.34, .26, .36], [.10, .13, .28], [.04, .05, .16]], sun: [.70, .16, .50], sunCol: [2.6, 1.35, .60], glow: [.4, .2, .05], amb: .8, haze: .9, lamp: 2.2, belly: [.11, .10, .26] }],
+  [5660, { sky: [[.161, .124, .211], [.117, .101, .226], [.08, .08, .22], [.04, .04, .15]], sun: [.5, .6, -.5], sunCol: [.62, .52, .80], glow: [.25, .14, .1], amb: 0.86, haze: 0.94, lamp: 3.4, belly: [.10, .075, .20] }],
   [6400, { sky: [[.081, .149, .205], [.070, .125, .226], [.05, .09, .21], [.03, .05, .15]], sun: [-.6, .5, -.5], sunCol: [.46, .62, .80], glow: [.1, .16, .2], amb: 0.95, haze: 0.85, lamp: 3.6, belly: [.05, .10, .20] }],
   [7100, { sky: [[.285, .112, .248], [.203, .101, .296], [.11, .08, .28], [.04, .04, .17]], sun: [.7, .3, -.62], sunCol: [1.25, .55, .95], glow: [.5, .14, .3], amb: 0.90, haze: 0.77, lamp: 3.0, belly: [.16, .07, .26] }],
   [7850, { sky: [[.298, .322, .174], [.109, .203, .218], [.05, .13, .20], [.03, .06, .12]], sun: [-.6, .22, .55], sunCol: [1.5, 1.45, .70], glow: [.2, .25, .05], amb: 0.86, haze: 0.85, lamp: 2.8, belly: [.06, .12, .17] }],
@@ -159,58 +159,43 @@ export const mills = at([[1575, 1, 48, 7], [1700, -1, 40, 6], [1790, 1, 52, 9], 
 export const spouts = at([[5150, 1, 92], [5285, -1, 62], [5440, 1, 58], [5620, -1, 84], [7680, -1, 70], [8010, 1, 78]], q => ({ side: q[1], off: q[2] }));
 /** What holds the storm where it is: the anchor on top of it, and a chain that goes up out of sight. */
 export const ANCHOR = 12905 * U;
-export const LIGHTHOUSE = { s: 9075 * U, side: -1, off: 34 }, PIANO = 4205 * U, HAT = 4318 * U, PAPER = 11840 * U, EDDY = [3880 * U, 4450 * U], TOYS = [11480 * U, 12060 * U], GLIDERS = [2385, 13330].map(m => m * U);
+export const LIGHTHOUSE = { s: 9096 * U, side: -1, off: 34 }, PIANO = 4205 * U, HAT = 4334 * U, PAPER = 11840 * U, EDDY = [3880 * U, 4450 * U], TOYS = [11480 * U, 12060 * U], GLIDERS = [2385, 13330].map(m => m * U);
 /** Where great balloon number i hangs. */
 export const balloonAt = i => { const s = i * MARK_EVERY * U + 46, side = i % 2 ? 1 : -1, w = halfWidth(s); return i === 15 ? { s: END + 36, side: 1, x: centre(END) + 24, y: height(END) + 40 } : { s, side, x: centre(s) + side * Math.min(34, w - 9), y: height(s) + (w < 45 ? 3 : 1) }; };
 
-const ask = (m, kind, type, n, call, done, say, more) => ({ s: m * U, kind, type, n, call, done, say, ...more });
+const ask = (m, kind, type, n, more) => ({ s: m * U, kind, type, n, ...more });
 const ASKS = [
-  ask(436, "birds", "soft", 6, "6 long glides", "They like you", "Those birds live on long glides."),
-  ask(790, "lift", "rest", 4, "Stop pulling", "Look down", null, { seconds: 26 }),
-  ask(1262, "arches", "hold", 5, "5 equal pulls", "Threaded"),
-  ask(1735, "mills", "soft", 5, "5 long glides", "They turn for you"),
-  ask(2270, "gliders", "soft", 6, "6 long glides", "Good manners"),
-  ask(2868, "bow", "rest", 4, "Stop pulling", "All the way round", null, { seconds: 26 }),
-  ask(4140, "piano", "soft", 6, "6 long glides", "Play it again"),
-  ask(4650, "lift", "rest", 5, "Stop pulling", "Higher", null, { seconds: 26 }),
-  ask(5852, "door", "strong", 3, "3 strong pulls", "Through!", "It shuts its doors. It has always done that."),
-  ask(6202, "door", "strong", 3, "3 strong pulls", "Through!"),
-  ask(6545, "mills", "hold", 6, "6 equal pulls", "All lamps lit"),
-  ask(7728, "lift", "rest", 4, "Stop pulling", "Over the rain", null, { seconds: 26 }),
-  ask(8332, "door", "strong", 3, "3 strong pulls", "Through!"),
-  ask(8985, "lighthouse", "hold", 5, "5 equal pulls", "It sees you"),
-  ask(9652, "door", "strong", 3, "3 strong pulls", "Through!"),
-  ask(9872, "last", "rest", 4, "Stop pulling", "She has it", null, { seconds: 24 }),
-  ask(10330, "moths", "soft", 6, "6 long glides", "All of it, for her", "The moths came all that way. Look what they are carrying."),
-  ask(11250, "arches", "hold", 5, "5 equal pulls", "Threaded"),
-  ask(11700, "toys", "soft", 5, "5 long glides", "Up they go"),
-  ask(13080, "sprites", "rest", 6, "Stop pulling", "Nobody sees these", null, { seconds: 28 }),
-  ask(13600, "farewell", "soft", 6, "6 long glides", "Goodbye, birds", "Too thin for birds up here. Keep the feathers."),
-  ask(14922, "stars", "rest", 3, "Pull once, then rest", "Listen", null, { each: 4.5, held: true, seconds: 60 }),
+  ask(436, "birds", "soft", 6),
+  ask(790, "lift", "rest", 4, { how: "she lifts you", seconds: 26 }),
+  ask(1262, "arches", "hold", 5),
+  ask(1735, "mills", "soft", 5),
+  ask(2270, "gliders", "soft", 6),
+  ask(2868, "bow", "rest", 4, { how: "look at the rainbow", seconds: 26 }),
+  ask(4140, "piano", "soft", 6),
+  ask(4650, "lift", "rest", 5, { how: "she lifts you", seconds: 26 }),
+  ask(5852, "door", "strong", 3),
+  ask(6202, "door", "strong", 3),
+  ask(6545, "mills", "hold", 6),
+  ask(7728, "lift", "rest", 4, { how: "she lifts you", seconds: 26 }),
+  ask(8332, "door", "strong", 3),
+  ask(8985, "lighthouse", "hold", 5),
+  ask(9652, "door", "strong", 3),
+  ask(9872, "last", "rest", 4, { how: "she opens the door", seconds: 24 }),
+  ask(10330, "moths", "soft", 6),
+  ask(11250, "arches", "hold", 5),
+  ask(11700, "toys", "soft", 5),
+  ask(13080, "sprites", "rest", 6, { how: "look up", seconds: 28 }),
+  ask(13600, "farewell", "soft", 6),
+  ask(14922, "stars", "rest", 3, { text: "Pull once, then rest", each: 4.5, held: true, seconds: 60 }),
 ];
 
 const storm = defineWorld({
   id: "storm", name: "The Storm", metres: 15000, travel: "air", surface: "none", centre, halfWidth, waterY: height, scenery, light, horizon: false, rise: 0, range: 4,
   kept: s => ASKS.some(c => c.type === "rest" && s > c.s - 10 && s < c.s + 110) || s > EDGE - 60,
   view: { dist: 14, high: 1.4, pitch: .075, fov: 48, side: .17, off: 1.2, free: true },
-  marks: ["First", "Harlequin", "Umbrella", "Marigold", "Widow's", "Thunder", "Lantern", "Drowned", "Hollow", "Quiet", "Copper", "Letter", "Frost", "Evening", "Last"], markWord: "Balloon",
-  boost: { name: "Updraft", call: "3 big pulls!" },
+  marks: ["First", "Circus", "Umbrella", "Sunflower", "Sailor's", "Thunder", "Lantern", "Rain", "Wind", "Quiet", "Copper", "Letter", "Frost", "Evening", "Last"], markWord: "Balloon",
   challenges: (s0, s1) => ASKS.filter(c => c.s >= s0 && c.s < s1),
-  before: [      // what the menu says until you have rowed this far
-    [0, "You rowed off the edge of the ice, and you did not fall. The rope points up now."],
-    [1000, "She carries you above the clouds. The less you pull, the higher she takes you."],
-    [3000, "Something very tall stands on the horizon. That is where she is going."],
-    [5800, "You are inside the storm. It is loud, and she does not mind it at all."],
-    [9950, "It is quiet in the eye of the storm. She opened the last door herself."],
-    [12600, "You are on top of the storm. The stars are out, and it is still day."],
-  ],
-  beats: [
-    { at: 18, say: "Look up. That is where the rope goes now." }, { at: 96, say: "Pull to steer. She does the rest." }, { at: 296, say: "This is what she looks at all night." }, { at: 768, say: "She has been waiting to show you something." },
-    { at: 1512, say: "The weather keepers always leave a lamp on. I never asked why." }, { at: 2394, say: "Don't stare. They think you are the strange one." }, { at: 2720, say: "Long way down. You have been to the bottom of that." }, { at: 2846, say: "From below you only ever see half of one." }, { at: 3905, say: "Everything the wind ever took. It has to go somewhere." },
-    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? I always went round. She won't." }, { at: 5806, do: "strike" }, { at: 6158, do: "strike" }, { at: 7455, do: "strike" }, { at: 7478, say: "She used to hide behind you for less than this." }, { at: 8262, do: "strike" }, { at: 8598, do: "strike" }, { at: 9042, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
-    { at: 9425, do: "strike" }, { at: 9790, do: "strike" }, { at: 9850, say: "That last door is hers, not yours." }, { at: 10035, say: "Hear that? Nothing." }, { at: 10528, say: "Down there. Every light you left on." }, { at: 10660, say: "One of those is my kitchen." }, { at: 11815, say: "And that one, from the city. It got here first." },
-    { at: 12710, say: "The top of the storm. I was never up here." }, { at: 12838, say: "An anchor. So that is why it never moved." }, { at: 13925, say: "The highest house there is. And the lamp is on." }, { at: 14500, say: "I could not lift her any more. Now look at the two of you." }, { at: 14898, say: "Three more pulls. After each one, do nothing at all." },
-  ],
-  after: { crossing: "dark" },      // and nobody says anything
+  beats: [5750, 5806, 6158, 7455, 8262, 8598, 9425, 9790].map(at => ({ at, do: "strike" })),
+  after: { crossing: "dark" },
 });
 export default storm;

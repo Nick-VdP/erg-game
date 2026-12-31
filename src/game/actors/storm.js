@@ -5,6 +5,7 @@ import { UNITS_PER_METRE as M } from "../course.js";
 import storm, * as W from "../worlds/storm.js";
 import { door } from "../worlds/storm-clouds.js";
 import * as T from "../worlds/storm-models.js";
+import { telling } from "./told.js";
 const { END, EDGE, floorAt, look, nimbi } = W;
 
 // ---- the paint. Solid things as everywhere; whatever has a height in its cloud (mat.w above 0) is lit like cloud:
@@ -145,12 +146,12 @@ export default function (stage) {
   }
   const larger = (dt, menu) => { grow += ((menu ? 1 : 1.9) - grow) * Math.min(1, dt * .8); stage.moon.grow = grow; };      // in the menu she floats beside you, and must leave room for you
   const looking = () => smooth(W.LOOKOUT[0] - 215, W.LOOKOUT[0] - 90, stage.s) * smooth(W.LOOKOUT[1] + 5, W.LOOKOUT[1] - 120, stage.s);
-  stage.shot = () => { const v = storm.view, l = looking(), n = crossed / 3; return { ...v, dist: v.dist + soar * .42 + 3 * l + 2.5 * n, high: v.high + soar * .36 + 3.2 * l + 4.4 * crossed + 2 * n, pitch: v.pitch - soar * .0055 - .235 * l - .19 * n, fov: v.fov + soar * .35 + 5 * l + 4 * n }; };
+  stage.shot = () => { const v = storm.view, l = looking(), n = crossed / 3; return { ...v, dist: v.dist + soar * .42 + 3 * l + 2.5 * n, high: v.high + soar * .36 + 3.2 * l + 4.4 * crossed + 2 * n, pitch: v.pitch - soar * .0055 - (.235 + .02 * (stage.told ?? 0)) * l - .19 * n, fov: v.fov + soar * .35 + 5 * l + 4 * n }; };
 
   // ---- she is above and ahead, and the boat hangs from her
   const lines = [stage.rope(12, .04, [.72, .56, .36]), stage.rope(12, .04, [.72, .56, .36]), stage.rope(10, .055, [.72, .56, .36])];
-  stage.moon.ropeOn = false; let grow = 1;
-  stage.moonAt = out => { const t = stage.time; out.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, -1.5 + Math.sin(t * .31) * .5).setY(stage.pos.y + 7.1 + Math.sin(t * .9) * .25 + .8 * lull); };
+  stage.moon.ropeOn = false; let grow = 1, shove = 0; const shoved = new Vector3();      // shove: how far she has gone over to the lighthouse
+  stage.moonAt = out => { const t = stage.time; out.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, -1.5 + Math.sin(t * .31) * .5).setY(stage.pos.y + 7.1 + Math.sin(t * .9) * .25 + .8 * lull); if (shove > 0) out.lerp(shoved, shove); };
   function ropes(menu) {
     const m = stage.moon, g = stage.boat.group, t = stage.time, wild = .5 + here.wall + .5 * here.rain; g.rotation.z += Math.sin(t * .8) * .03 * wild + Math.sin(t * 9) * .035 * shake; g.rotation.x += Math.sin(t * .63 + 1) * .02 + .05 * lull; g.updateMatrixWorld();
     c.lerpVectors(stage.pos, m.pos, menu ? .5 : .42); c.y += .3; const p = m.pulse, light = { glow: [1, .85, .5], strands: m.strands };
@@ -201,7 +202,7 @@ export default function (stage) {
   // the moths: all this way behind her light, and now they bring some
   const swarm = Array.from({ length: 60 }, (_, i) => ({ i, a: i * 2.4, r: 2.6 + (i % 7) * .62, h: (i % 9) * .55 - 2.2, v: .5 + (i % 5) * .13, full: 1, give: 0 })); let come = 0;
   function mothsOf(dt) {
-    const want = smooth(10195 * M, 10325 * M, stage.s) * smooth(10900 * M, 10790 * M, stage.s); come += (want - come) * Math.min(1, dt); bright = Math.max(0, bright - dt * (stage.s > 10900 * M ? .02 : 0)); moths.clear(); if (stage.metres > 10640 && stage.metres < 10650) for (const f of swarm) if (f.full) deliver(f.i % 6);
+    const want = smooth(10150 * M, 10262 * M, stage.s) * smooth(10900 * M, 10790 * M, stage.s); come += (want - come) * Math.min(1, dt); bright = Math.max(0, bright - dt * (stage.s > 10900 * M ? .02 : 0)); moths.clear(); if (stage.metres > 10640 && stage.metres < 10650) for (const f of swarm) if (f.full) deliver(f.i % 6);
     if (come > .01) { const p = stage.moon.pos, t = stage.time; let shown = 0; for (const f of swarm) {
       f.a += dt * f.v; if (f.give > 0) f.give = Math.max(0, f.give - dt * .55); const dive = f.give > 0 ? Math.sin(f.give * Math.PI) : 0; if (f.give > 0 && f.give < .5 && f.full) { f.full = 0; stage.halos.add(p.x, p.y, p.z, 9, [1, .85, .5], .5); }
       const r = lerp(f.r + 1.5 + (1 - come) * 46, 1.9, dive), y = p.y + f.h * (1 - dive) + Math.sin(t * 1.7 + f.a * 3) * .3 - (1 - come) * 34, x = p.x + Math.cos(f.a) * r, z = p.z + Math.sin(f.a) * r * .8 + (1 - come) * 20; moths.add(x, y, z, .55, -f.a, .1, .2 * Math.sin(f.a * 2), t * 21 + f.i, 0, .75, .5 + f.full, 1); if (f.full && f.i % 2 === 0 && shown++ < 30) halos.add(x, y - .1, z, .9, [1, .78, .4], .55 * come);
@@ -254,7 +255,15 @@ export default function (stage) {
   let note = 0;
   const one = (s, build, tick, o = {}) => stage.along((s0, s1) => (s >= s0 && s < s1 ? [{ s, i: 0 }] : []), { ahead: 300, make: () => { seed(Math.round(s)); return solid(build, o); }, tick, ...o });
   one(W.PIANO, T.piano, (m, p, d) => { const t = stage.time; note *= .97; m.position.set(storm.path(p.s) - 8.5 - .06 * Math.max(0, d), storm.waterY(p.s) + 1.6 + Math.sin(t * .5) * .7, stage.z(p.s)); m.rotation.set(.22 + .1 * Math.sin(t * .4), 2.5 + t * .10, .16 + .1 * Math.sin(t * .33) + note * .08); m.scale.setScalar(1.9 + .1 * note); });
-  one(W.HAT, T.LOST.hat, (m, p, d) => { const t = stage.time, near = smooth(70, 6, Math.abs(d)); m.position.set(storm.path(p.s) + lerp(9, 3.4, near), storm.waterY(p.s) + 2.6 + Math.sin(t) * .3, stage.z(p.s)); m.rotation.set(.35 + .2 * Math.sin(t * .8), t * .9, .25); m.scale.setScalar(1.5); halos.add(m.position.x, m.position.y + .4, m.position.z, -3.4, [1, .85, .6], .4 * near); });
+  let caught = 0;
+  one(W.HAT, T.LOST.hat, (m, p, d, dt) => {
+    const t = stage.time, near = smooth(70, 6, Math.abs(d)); if (d < 9 && (caught || d > -20)) caught += dt;
+    if (caught) {      // with the oar, and then it lies at the bow for a while
+      const g = stage.boat.group; g.updateMatrixWorld(); const k = smooth(0, .9, caught), j = smooth(1.5, 2.6, caught); a.set(storm.path(p.s) + 3.4, storm.waterY(p.s) + 2.6, stage.z(p.s)).lerp(stage.boat.blade(1, b), k).lerp(c.set(0, .52, -2.55).applyMatrix4(g.matrixWorld), j); a.y += Math.sin(j * Math.PI) * 1.8;
+      m.position.copy(a); m.rotation.set(lerp(.35, .10, j), lerp(t * .9, .4, j), lerp(.25, .06, j)); m.scale.setScalar(lerp(lerp(1.5, .9, k), .46, j)); return;
+    }
+    m.position.set(storm.path(p.s) + lerp(9, 3.4, near), storm.waterY(p.s) + 2.6 + Math.sin(t) * .3, stage.z(p.s)); m.rotation.set(.35 + .2 * Math.sin(t * .8), t * .9, .25); m.scale.setScalar(1.5); halos.add(m.position.x, m.position.y + .4, m.position.z, -3.4, [1, .85, .6], .4 * near);
+  }, { behind: 1100 });
   // toy balloons, let go of by every child there ever was; and one paper light that came by itself
   const toys = keep(R.instances(stage.geo(T.toy, .02), 120)); toys.material = paint.inst; toys.userData.noMirror = true; R.world.add(toys); let puffed = 0; const COLOURS = [[1, .22, .2], [1, .62, .12], [.98, .86, .30], [.24, .72, .70], [.42, .40, .95], [1, .45, .66], [.95, .95, .95]];
   function party(dt) {
@@ -274,12 +283,22 @@ export default function (stage) {
 
   // ---- the lighthouse in the hollow of the storm: its beam goes round, and finds you
   const beam = many(quad, 2, { at: 4, to: 4 }, paint.beam, R.fx); let sweep = 0, found = 0;
-  one(W.LIGHTHOUSE.s, T.lighthouse, (m, p, d, dt) => {
-    const L = W.LIGHTHOUSE, t = stage.time, x = storm.centre(L.s) + L.side * L.off, y = storm.waterY(L.s) - 12 + Math.sin(t * .35) * 1.2, z = stage.z(L.s), q = asked("lighthouse"); if (d < -50) found = 0; else if (q) found = Math.max(found, q.got / q.n * .8); m.position.set(x, y, z); m.rotation.set(.03 * Math.sin(t * .4), .4, .035 * Math.sin(t * .31)); m.scale.setScalar(1.15);
+  const { told, since } = telling(stage);
+  // the lightning she does not move aside for: to the left of her, to the right of her, just as it is told
+  const NEAR = [["to the left", -23, 36], ["to the right", 17, 54], ["did not even", -30, 60]]; let bolted = 0;
+  function besideHer() { if (!told("storm-08")) { bolted = 0; return; } const q = NEAR[bolted]; if (q && since("storm-08", q[0]) > 0 && strike(q[2], stage.pos.x + stage.right.x * q[1] + stage.ahead.x * q[2] - storm.centre(stage.s + q[2]), 18, 1.25, { reach: 44, line: 62 })) { bolted++; shake = Math.max(shake, .5); } }
+  let lhs = W.LIGHTHOUSE.s, aside = 1, push = 0, free = 0;
+  one(W.LIGHTHOUSE.s, T.lighthouse, (m, p, d0, dt) => {
+    // while it is told how she found it, it drifts along beside you. She goes over, gives it a push and then another one, and it sets off
+    const nudge = since("storm-08b", "pushed"), again = since("storm-08b", "once more"), now = told("storm-08b"); if (now && since("storm-08b", "to move") < 0) push = 1; else if (push && !free) free = .01; if (free) free += dt;
+    if (push) lhs = Math.max(lhs, Math.min(stage.s + 46, lhs + dt * (stage.speed + 22)), free ? lhs + dt * (stage.speed + 11 * smooth(0, 5, free)) : 0); const d = lhs - stage.s; aside += ((push ? 0 : 1) - aside) * Math.min(1, dt * .5);
+    const jolt = now ? Math.exp(-(((nudge - .3) / .5) ** 2)) + Math.exp(-(((again - .3) / .5) ** 2)) : 0; shove = now ? smooth(-3, -.6, nudge) * smooth(3.4, 1.0, again) : Math.max(0, shove - dt * .7);
+    const L = W.LIGHTHOUSE, t = stage.time, x = storm.centre(lhs) + L.side * lerp(24.5, L.off, aside) - 1.8 * jolt, y = storm.waterY(lhs) - 12 + Math.sin(t * .35) * 1.2, z = stage.z(lhs), q = asked("lighthouse"); if (d < -50) found = 0; else if (q) found = Math.max(found, q.got / q.n * .8); m.visible = d < 330; m.position.set(x, y, z); m.rotation.set(.03 * Math.sin(t * .4), .4, .035 * Math.sin(t * .31) + .05 * jolt); m.scale.setScalar(1.15);
+    shoved.set(x + 8.6 - 3.0 * jolt, y + 20 + Math.sin(t * .9) * .3, z + 3);
     const mine = Math.atan2(stage.pos.x - x, stage.pos.z - z); let off = ((mine - sweep) % 6.283 + 9.425) % 6.283 - 3.1416; sweep += dt * lerp(.75, 0, found) + off * Math.min(1, dt * 2 * found * found); const top = y + 22.3;
     for (let i = 0; i < 2; i++) { const w = sweep + i * 3.1416, long = 150; beam.userData.at.at.setXYZW(i, x, top, z, 1); beam.userData.at.to.setXYZW(i, x + Math.sin(w) * long, top - (i ? 0 : 14 * found), z + Math.cos(w) * long, (.55 + .5 * found) * smooth(-40, 0, d)); }
-    beam.userData.show(d > -40 ? 2 : 0); halos.add(x, top, z, 9, [1, .84, .5], .9); const e = 70; if (!flashes.some(f => f.i === 3)) { U.uBolt.value[3].set(x + Math.sin(sweep) * e, top - 6, z + Math.cos(sweep) * e, .32); U.uBoltR.value.w = 30; }
-  }, { behind: 90, drop: () => { beam.userData.show(0); U.uBolt.value[3].w = 0; } });
+    beam.userData.show(d > -40 && d < 330 ? 2 : 0); if (d > 330 || d < -60) return; halos.add(x, top, z, 9, [1, .84, .5], .9); const e = 70; if (!flashes.some(f => f.i === 3)) { U.uBolt.value[3].set(x + Math.sin(sweep) * e, top - 6, z + Math.cos(sweep) * e, .32); U.uBoltR.value.w = 30; }
+  }, { behind: 760, drop: m => { stage.remove(m); shove = 0; beam.userData.show(0); U.uBolt.value[3].w = 0; } });
 
   // ---- the way you came, far below in the eye of the storm
   const mid = (W.LOOKOUT[0] + W.LOOKOUT[1]) / 2, PAST = mid - 60;
@@ -325,7 +344,7 @@ export default function (stage) {
   return {
     tick(dt, o) {
       Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 1, 9, .36, 370 * smooth(0, 2.8, crossed)); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
-      larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
+      larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); besideHer(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
       stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); if (crossed > 2.3) stage.sound?.quiet?.(); stage.sound?.near?.("rain", .8 * here.rain); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
     },
     event(name, q) {
@@ -333,6 +352,8 @@ export default function (stage) {
       else if (name === "challengeStep") answers[q.kind]?.(q, q.got);
       else if (name === "challengeDone") { if (q.kind === "door" || q.kind === "last") { won = W.doors(q.s, q.s + 200)[0]?.i ?? -1; sound(q.kind === "last" ? "shimmer" : "thunder", .8); burst(40, 1.6); } if (q.kind === "bow") closing = 1; if (q.kind === "lighthouse") found = 1; if (q.kind === "birds") plumes = 1; if (q.kind === "stars") stage.sound?.quiet?.(); }
       else if (name === "challengeOver") { if (q.kind === "bow") closing = Math.max(closing, .5); if (q.kind === "birds") plumes = 1; }
+      else if (name === "rebase") shoved.z += q;
+      else if (name === "enter" && stage.s < W.LIGHTHOUSE.s - 40) { lhs = W.LIGHTHOUSE.s; aside = 1; push = free = 0; }      // a new row may begin just behind the place where it is told of, and then it is told again
       else if (name === "beat" && q.do === "strike") { const side = h2(q.at, 1) < .5 ? -1 : 1, s = stage.s + 105; strike(105, side * (storm.halfWidth(s) + 3), 14, 1.25, { reach: 46, line: 62 }); shake = Math.max(shake, .5); }
     },
     dispose() { page?.removeProperty("--call"); lines.forEach(r => r.dispose()); mine.forEach(m => stage.remove(m)); stage.moon.grow = 1; U.uBolt.value.forEach(q => q.set(0, 0, 0, 0)); stage.sound?.near?.("wind", 0); stage.sound?.near?.("rain", 0); stage.sound?.hum?.(0); },

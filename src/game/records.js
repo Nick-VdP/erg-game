@@ -35,7 +35,7 @@ export const RECORDS = [
   { id: "5000", name: "5,000 m", low: true, of: r => r.bests?.[5000], say: fine },
   { id: "half", name: "30 minutes", of: r => r.bests?.half, say: m => `${count(m)} m` },
   { id: "far", name: "Longest row", of: r => r.metres, say: m => `${count(m)} m`, soft: true },
-  { id: "streak", name: "Clean streak", of: r => r.best, say: n => `${n} strokes`, soft: true },
+  { id: "streak", name: "Clean strokes in a row", of: r => r.best, say: n => `${n} strokes`, soft: true },
   { id: "score", name: "Points a minute", of: r => (r.seconds >= 300 ? r.score / r.seconds * 60 : undefined), say: count, soft: true },
 ];
 /** The best of every kind: { id: { value, at } }. */
@@ -60,21 +60,21 @@ export function remark(row, earlier) {
   if (!last) return "Your first row. From here on you are only compared with yourself.";
   const p = pace(row), dp = Math.round(p - pace(last)), dr = Math.round((row.rate || 0) - (last.rate || 0)), rated = row.rate && last.rate, m = perStroke(row), ms = before.map(perStroke);
   const seconds = Math.abs(dp), strokes = Math.abs(dr);
-  if (rated && seconds <= 1 && dr <= -1) return `Same pace as last time, with ${word(strokes)} stroke${s(strokes)} a minute fewer.`;
+  if (rated && seconds <= 1 && dr <= -1) return `The same pace as last time, with ${word(strokes)} stroke${s(strokes)} a minute less.`;
   if (rated && dp <= -2 && dr <= 0) return `${Word(seconds)} seconds faster per 500 m than last time, without rowing more strokes.`;
   if (m > Math.max(...ms) + .15 && m > 4) return `Every stroke carried you ${m.toFixed(1)} m, further than in any of your last rows.`;
-  if (row.clean >= 80 && row.clean > Math.max(...before.map(r => r.clean))) return `${row.clean}% of your strokes were clean, the most in a while.`;
+  if (row.clean >= 80 && row.clean > Math.max(...before.map(r => r.clean))) return `${row.clean}% of your strokes were clean, more than in your last rows.`;
   const d = unpack(row);
   if (d && d.metres.length >= 12) {
     const h = d.metres.length >> 1, a = mean(d.metres.slice(0, h)), b = mean(d.metres.slice(-h)), gap = Math.round((d.step * 500) / b - (d.step * 500) / a);
-    if (gap <= -3) return `You finished ${word(-gap)} seconds faster per 500 m than you began. That is good pacing.`;
-    if (gap >= 7) return "You started faster than you finished. A softer first five minutes makes the rest easier.";
+    if (gap <= -3) return `You finished ${word(-gap)} seconds faster per 500 m than you began. That is a good way to row.`;
+    if (gap >= 7) return "You began faster than you finished. If the first five minutes are easier, the rest is easier too.";
   }
-  if (p > mean(before.map(pace)) + 6) return "An easy one. Rows like this are what make the hard ones possible.";
-  if (rated && dr >= 2 && seconds <= 2) return `Same pace as last time with ${word(strokes)} more strokes a minute. A longer slide forward would save them.`;
+  if (p > mean(before.map(pace)) + 6) return "An easy row. Easy rows make you strong for the hard ones.";
+  if (rated && dr >= 2 && seconds <= 2) return `The same pace as last time, with ${word(strokes)} more strokes a minute. Go forward more slowly.`;
   if (dp <= -2) return `${Word(seconds)} seconds faster per 500 m than last time.`;
   if (row.metres > last.metres * 1.15) return `${count(row.metres - last.metres)} m further than last time.`;
-  return row.clean < 55 ? "Try one, two, three on the way forward. Clean strokes come from the pause." : "Steady work, much like last time. That is how it builds.";
+  return row.clean < 55 ? "Count to three on the way forward. That makes your strokes clean." : "Much like last time. That is how you get better.";
 }
 
 /** One value for every row, for a trend: the last n rows long enough to say something. */

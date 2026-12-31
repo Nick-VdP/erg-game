@@ -3,7 +3,7 @@
 //
 // The city has its own way of shining (see the paint in actors/city.js). What shines by itself is drawn inside shine(),
 // which says at what moment it wakes. What stands near a lamp gets the warmth of it in bake(). Both go dark together.
-import { R, add, clamp, cross, hex, lerp, mix3, mul, norm, pick, rr, sub } from "../maths.js";
+import { R, add, clamp, cross, h2, hex, lerp, mix3, mul, norm, pick, rr, sub } from "../maths.js";
 import * as M from "../models.js";
 
 export const TOP = 1.15;              // height of the quays above the water
@@ -274,17 +274,46 @@ export function furnace(B, w = 13) {
 export function glassware(B, p, turn) {      // a rack of glass bowls, blown today
   within(B, set(p[0], p[1], p[2], turn), () => { for (const x of [-1.5, 1.5]) B.box([x, 1.2, 0], [.1, 2.4, .7], C.wood[1]); for (let j = 0; j < 3; j++) { B.box([0, .25 + j * .85, 0], [3, .07, .7], C.wood[0]); for (let i = 0; i < 5; i++) if (R() < .85) { const c = pick(C.glass), r = rr(.17, .27), k = [-1.15 + i * .58, .3 + j * .85, 0]; shine(B, R(), () => (R() < .5 ? B.ico(add(k, [0, r, 0]), r, 0, 0, c, [rr(.7, 1.6), 0, .2]) : turned(B, k, [[r * .6, 0], [r, r], [r * .35, r * 1.8], [r * .45, r * 2.3]], 5, c, [1, 1], [rr(.7, 1.6), 0, .2]))); } } });
 }
-/** A painting on a house wall: the last time she was here. Local measure. */
-export function mural(B, w = 15, h = 13) {
-  const Y = TOP + 1.2, q = (u, y, v = -.06) => [u * w / 2, Y + y * h, v], night = hex("#26356f"), paint = (pts, col, v, g = 0) => { const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]), go = () => B.fan(pts.map(p => q(...p, v)), q(...c, v), col, g ? [g, 0, .3] : undefined); g ? shine(B, .25, go) : go(); };
-  slab(B, -w / 2 - .5, w / 2 + .5, TOP, Y + h + 1, 0, 8, C.wall[6]); for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) B.quad(q(-1 + i / 3, j / 5), q(-1 + (i + 1) / 3, j / 5), q(-1 + (i + 1) / 3, (j + 1) / 5), q(-1 + i / 3, (j + 1) / 5), mix3(night, C.wall[7], .12 * j + .1 * R()));
-  const T = [[.30, .0], [.62, .0], [.56, .45], [.54, .72], [.40, .72], [.38, .45]]; paint(T, hex("#c9724f"), -.10); paint([[.40, .72], [.54, .72], [.53, .9], [.44, .98], [.18, .98], [.02, .9], [.03, .84], [.18, .91], [.40, .91]], hex("#c9724f"), -.11);      // the tower and its hook
-  for (const [u, y] of [[.43, .2], [.5, .3], [.44, .4], [.49, .55]]) paint([[u, y], [u + .05, y], [u + .05, y + .06], [u, y + .06]], C.lamp[0], -.13, 1.6);
-  const moon = [-.0, .60]; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, d = [Math.cos(a), Math.sin(a) * w / 2 / h]; paint([[moon[0] + d[0] * .42, moon[1] + d[1] * .42], [moon[0] + Math.cos(a + .12) * .62, moon[1] + Math.sin(a + .12) * .62 * w / 2 / h], [moon[0] + Math.cos(a - .12) * .62, moon[1] + Math.sin(a - .12) * .62 * w / 2 / h]], C.gold, -.09); }
-  paint(Array.from({ length: 16 }, (_, i) => [moon[0] + Math.cos(i / 16 * 6.283) * .34, moon[1] + Math.sin(i / 16 * 6.283) * .34 * w / 2 / h]), C.moon, -.12, 1.15); paint([[-.01, .93], [.01, .93], [.01, .82], [-.01, .82]], C.dark, -.12);
-  for (let i = 0; i < 12; i++) { const u = -.97 + i * .165, y = .17 + .02 * Math.sin(i * 5), k = C.wall[(i * 3) % 10]; if (u > .2 && u < .66) continue; paint([[u - .06, .0], [u + .06, .0], [u + .035, y - .04], [u - .035, y - .04]], k, -.12); paint(Array.from({ length: 6 }, (_, j) => [u + Math.cos(j / 6 * 6.283) * .034, y + Math.sin(j / 6 * 6.283) * .034 * w / 2 / h]), hex("#e2a077"), -.13); for (const s of [-1, 1]) paint([[u + s * .03, y - .06], [u + s * .085, y + .06], [u + s * .065, y + .065]], k, -.12); }
-  paint([[-1, .0], [.3, .0], [.3, .035], [-1, .035]], C.wall[3], -.14); paint([[-.72, .035], [-.40, .035], [-.34, .075], [-.78, .075]], C.trim, -.15); paint([[-.6, .075], [-.53, .075], [-.54, .135], [-.59, .135]], C.wall[0], -.15);      // and, small, a rower with a rope that goes nowhere
-  for (const u of [-.8, 0, .8]) { const p = q(u, -.12, -1.2); lamppost(B, [p[0], TOP, p[2] + .4], 2.0, -1, .2); }
+/**
+ * The painting on a house wall: what happened the last time she was here. Read from left to right, in three pictures that
+ * can be told apart from a boat: in the evening a rower brings her, and is given a house; she hangs on the hook, and has gone
+ * grey; at night somebody cuts the rope and takes her away. Whoever looks twice sees that both times it is the same cap.
+ */
+export function mural(B, w = 22, h = 14) {
+  const Y = TOP + 1.1, q = (x, y, v) => [x, Y + y, v], colour = l => l.map(hex), poly = (pts, col, v, g = .5) => { const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]); shine(B, .2, () => B.fan(pts.map(p => q(...p, v)), q(...c, v), col, [g, 0, .3])); };
+  const disc = (x, y, r, col, v, g, n = 14) => poly(Array.from({ length: n }, (_, i) => [x + Math.cos((i + .5) / n * 6.283) * r, y + Math.sin((i + .5) / n * 6.283) * r]), col, v, g), line = (a, b, t, col, v, g) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, n = [-dy / l * t, dx / l * t]; poly([[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]], col, v, g); };
+  const L = -w / 2, R0 = w / 2, A = -4.3, Z = 4.5, sky = (x0, x1, cols, g) => { const m = Math.round((x1 - x0) / 1.7), n = cols.length; for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = lerp(x0, x1, i / m), b = lerp(x0, x1, (i + 1) / m), y0 = h * j / n, y1 = h * (j + 1) / n, c = mix3(cols[j], cols[Math.min(n - 1, j + 1)], R() * .5); shine(B, .2, () => { B.tri(q(a, y0, -.06), q(b, y0, -.06), q(b, y1, -.06), c, [g, 0, .3]); B.tri(q(a, y0, -.06), q(b, y1, -.06), q(a, y1, -.06), mix3(c, cols[j], R()), [g, 0, .3]); }); } };
+  slab(B, L - .6, R0 + .6, TOP, Y + h + .5, 0, 7, C.wall[6]); for (const [y, t] of [[-.75, .75], [h, .5]]) B.quad(q(L - .5, y, -.07), q(R0 + .5, y, -.07), q(R0 + .5, y + t, -.07), q(L - .5, y + t, -.07), C.trim); slab(B, L - 1.1, R0 + 1.1, Y + h + .5, Y + h + 1.0, -.7, 7.4, C.roof[4]);
+  sky(L, A, colour(["#ffbf63", "#ffa85a", "#f78a55", "#e86f5c", "#cf5d6c"]), .62); sky(A, Z, colour(["#3f8fa8", "#3a78a4", "#365f98", "#334c88", "#303d76"]), .50); sky(Z, R0, colour(["#141d4a", "#10183f", "#0d1335", "#0a0f2c", "#080c24"]), .34);
+  for (let i = 0; i < 15; i++) disc(lerp(Z + .5, R0 - .4, h2(i, 3)), lerp(6.4, h - .5, h2(i, 4)), .05 + .07 * h2(i, 5), C.moon, -.08, 2.2, 5);
+  poly([[L, 0], [A, 0], [A, .9], [L, .9]], hex("#2f8f96"), -.20, .5); poly([[Z, 0], [R0, 0], [R0, .9], [Z, .9]], hex("#1d3a74"), -.20, .45);      // the water
+  // she, always with the same face; round: how far her light goes, as long as she has any
+  const face = (x, y, r, col, spot, rim, g, round) => { disc(x, y, round, rim, -.11, round > r * 1.2 ? .9 : g * .7, 16); disc(x, y, r, col, -.12, g, 16); for (const [a, b, c] of [[-.36, .36, .20], [.34, .18, .27], [-.12, -.43, .22], [.43, -.46, .12], [-.55, -.18, .11]]) disc(x + a * r, y + b * r, c * r, spot, -.13, g * .9, 9); };
+  // the same rower twice: same boat, same cap, same button
+  const cap = hex("#2f5fe0"), skin = hex("#eaa57c"), red = hex("#d8452f"), cream = hex("#fff0d2"), gold = hex("#ffd24a"), rower = (x, k, knife) => {
+    const p = (a, b) => [x + a * k, .35 + b * k], P = (pts, col, v, g) => poly(pts.map(e => p(...e)), col, v, g), l = (a, b, t, col, v, g) => line(p(...a), p(...b), t * k, col, v, g);
+    P([[-3.0, 1.35], [-2.1, .1], [2.1, .1], [3.0, 1.35]], red, -.18, .62); P([[-3.12, 1.3], [3.12, 1.3], [3.04, 1.62], [-3.04, 1.62]], cream, -.19, .7);
+    if (!knife) { l([-.5, 3.0], [-2.7, .2], .09, cream, -.21, .7); poly([[-2.55, .55], [-2.95, .1], [-3.35, -.35], [-2.75, -.2]].map(e => p(...e)), red, -.22, .7); }      // his oar
+    P([[-1.2, 1.6], [.9, 1.6], [.9, 2.3], [-1.2, 2.1]], hex("#3b3f63"), -.14, .5); P([[-.15, 1.6], [1.35, 1.6], [1.1, 4.0], [.05, 4.0]], cream, -.15, .62);
+    disc(...p(.5, 4.75), .74 * k, skin, -.16, .7, 10); l([.45, 3.65], knife ? [-1.15, 4.0] : [-.75, 2.95], .19, skin, -.17, .7);
+    P([[-.42, 5.0], [1.38, 5.0], [1.5, 5.75], [1.1, 6.15], [-.05, 6.15], [-.52, 5.75]], cap, -.19, 1.0); P([[-.35, 4.92], [-1.45, 4.72], [-1.38, 5.02], [-.3, 5.3]], hex("#2247b4"), -.20, .9); disc(...p(.04, 5.52), .33 * k, gold, -.21, 3.4, 8);
+    if (knife) P([[-1.0, 3.8], [-1.3, 4.15], [-2.35, 5.5], [-1.75, 5.3]], hex("#f4fbff"), -.20, 2.4);
+  };
+  // evening: he brings her
+face(-9.25, 8.7, 1.62, C.moon, hex("#ffd48a"), hex("#ffc46a"), 2.0, 2.35); line([-9.25, 7.1], [-10.0, 2.0], .07, gold, -.11, .9); rower(-7.35, 1.02);
+  // and is given a house, with a blue door and a hook beside it
+  poly([[-4.6, 0], [-1.7, 0], [-1.7, 3.7], [-4.6, 3.7]], hex("#f2c25c"), -.15, .6); poly([[-4.95, 3.6], [-1.35, 3.6], [-3.15, 5.7]], red, -.16, .6); poly([[-3.9, 0], [-2.7, 0], [-2.7, 2.3], [-3.9, 2.3]], cap, -.17, .8); poly([[-3.65, 2.75], [-2.95, 2.75], [-2.95, 3.35], [-3.65, 3.35]], C.lamp[2], -.17, 1.8); line([-2.35, 2.1], [-1.95, 2.1], .06, gold, -.17, 1.4); line([-1.98, 2.1], [-1.98, 1.6], .06, gold, -.17, 1.4);
+  // the tower, and she on its hook, grey
+  const clay = hex("#d9734c"), dull = hex("#a3a7ba"); poly([[2.0, 0], [4.35, 0], [3.95, 6], [2.35, 6]], clay, -.12, .55); poly([[2.35, 6], [3.95, 6], [3.7, 12.2], [2.6, 12.2]], hex("#c9643f"), -.12, .55); for (let i = 0; i < 6; i++) { const x = i % 2 ? 3.3 : 2.75; poly([[x, 1.2 + i * 1.8], [x + .42, 1.2 + i * 1.8], [x + .42, 2.0 + i * 1.8], [x, 2.0 + i * 1.8]], C.lamp[2], -.13, 1.9); }
+  for (const [a, b] of [[[3.15, 12.1], [2.6, 13.2]], [[2.65, 13.15], [1.2, 13.4]], [[1.25, 13.4], [.2, 12.7]], [[.22, 12.75], [.1, 11.8]]]) line(a, b, .22, gold, -.14, 1.1); line([.1, 11.9], [.1, 10.8], .07, C.dark, -.13, .3);
+  face(.1, 7.9, 2.8, dull, hex("#858aa2"), hex("#6b7090"), .60, 3.05);
+  for (const [i, x] of [-.95, .15, 1.25].entries()) { const y = 2.05 + .15 * (i % 2), k = C.wall[[3, 7, 2][i]]; poly([[x - .5, 0], [x + .5, 0], [x + .32, y], [x - .32, y]], k, -.17, .6); disc(x, y + .32, .36, skin, -.18, .7, 8); for (const s of [-1, 1]) line([x + s * .28, y - .15], [x + s * .8, y + 1.2], .10, k, -.17, .6); }
+  // night: somebody takes her away. The other half of the rope is still on the tower
+  line([4.0, 11.9], [4.75, 11.6], .06, gold, -.14, 1.0); line([4.75, 11.6], [4.9, 9.4], .07, gold, -.14, 1.0); for (const e of [-.22, 0, .22]) line([4.9, 9.45], [4.9 + e, 8.95], .035, gold, -.14, 1.0);
+  face(6.15, 8.2, 1.38, dull, hex("#858aa2"), hex("#6b7090"), .75, 1.55); line([6.1, 6.8], [5.35, 2.0], .07, gold, -.11, .8); rower(7.95, .98, true);
+  // it is an old wall: here and there the plaster has come off
+  for (const [x, y, r] of [[-10.6, 12.9, .8], [-5.6, 13.3, .55], [-4.3, 10.6, .45], [4.55, 6.6, .4], [10.6, 11.9, .7], [9.6, 13.5, .5], [-10.8, 4.6, .4], [-1.6, 13.5, .45]]) poly(Array.from({ length: 7 }, (_, i) => { const a = i / 7 * 6.283, e = r * (.65 + .6 * h2(i, x * 3)); return [clamp(x + Math.cos(a) * e * 1.3, L, R0), clamp(y + Math.sin(a) * e, 0, h)]; }), mix3(C.wall[6], C.stone[0], .35), -.24, .16);
+  for (const u of [-8, -2.7, 2.7, 8]) { const p = q(u, 0, -1.5); lamppost(B, [p[0], TOP, p[2]], 1.5, -1, .2, .5); }
 }
 export function pavilion(B, p, r = 3, col = C.roof[2]) { turned(B, p, [[r * 1.15, 0], [r * 1.15, .35]], 8, C.stone[1], [0, 1]); for (const q of ringAt(8, r * .92, .35)) column(B, add(p, q), .13, .1, 3.2, 5, C.trim, [0, 0]); turned(B, p, [[r * 1.2, 3.5], [r * 1.15, 3.8], [r * .55, 5.0], [.1, 6.6]], 8, () => mix3(col, C.dark, R() * .2), [1, 1]); for (const q of ringAt(8, r * 1.1, 3.5, 0, 0, 0)) lantern(B, add(p, q), .2, 0, pick(C.paper), R() * .5, .1, 2.4); shine(B, .1, () => B.ico(add(p, [0, 2.7, 0]), .5, 1, 0, C.lamp[2], [2.4, 0, .3])); warm(B, add(p, [0, 2.4, 0]), 4); }
 /** A raft with a garden on it. */

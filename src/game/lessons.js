@@ -6,8 +6,11 @@ const CLEAN = 5, STROKES = 24, ROWS = 3;     // clean strokes that show it was u
 const LATER = 1.06, OVER = 1.22;             // the mark lies a little later than the rule asks for, and the line goes on a little beyond it
 const REST = 7;                              // seconds between two things that are explained
 const NAME = id => `learnt:${id}`;
-/** What a challenge wants, said below its call the first two times. */
-export const HOW = { strong: "A little harder than usual", soft: "Slide forward slowly", even: "Keep one beat", hold: "Each as strong as the last" };
+/** What the row asks for: always the same few words beside the same sign. how: said below them the first two times. */
+export const ASKS = {
+  strong: { text: "Pull hard", how: "a little harder than before" }, soft: { text: "Slowly forward", how: "take your time before the next pull" }, even: { text: "Same rhythm", how: "every stroke takes the same time" },
+  hold: { text: "Same strength", how: "pull as hard as the last time" }, rest: { text: "Stop and rest", how: "" }, clean: { text: "3 clean strokes", how: "" },
+};
 
 export class Lessons {
   /** seen(): the object in which is kept what was shown (journey.seen). */
@@ -35,7 +38,7 @@ export class Lessons {
   line({ pulling, since, drive, long }) {
     if (!this.beat && !(long && this.fresh("glide", 3))) return null;
     const reach = (this.beat ? 1.5 : long) * LATER, pull = 1 / (1 + reach * OVER), mark = pull * (1 + reach), share = pulling ? pull * Math.min(1, since / drive) : Math.min(1, pull * (1 + since / drive)), now = !pulling && share >= mark;
-    return { word: pulling || now ? "Pull" : "Slowly forward", part: pulling ? "pull" : now ? "now" : "slide", share, pull, mark, ...(this.beat ? { n: CLEAN, got: this.got, text: this.hint || `${CLEAN} clean strokes`, hint: !!this.hint } : { n: 0 }) };
+    return { word: pulling || now ? "Pull" : "Slowly forward", part: pulling ? "pull" : now ? "now" : "slide", share, pull, mark, ...(this.beat ? { n: CLEAN, got: this.got, text: this.hint || "Learn one clean stroke", hint: !!this.hint } : { n: 0 }) };
   }
   /** A few words beside something on the display, which glows meanwhile. */
   point(at, text, seconds = 6) { this.tip = { at, text, left: seconds }; this.rest = REST; }

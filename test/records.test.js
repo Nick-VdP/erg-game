@@ -27,11 +27,11 @@ test("records are found inside rows; a first row breaks none; a first time over 
 });
 test("the sentence after a row is one sentence, about this row, and never a reproach", () => {
   assert.match(remark(row(), []), /first row/); assert.match(remark(row({ metres: 100 }), [row()]), /still counts/);
-  assert.equal(remark(row({ rate: 20 }), [row()]), "Same pace as last time, with two strokes a minute fewer.");
+  assert.equal(remark(row({ rate: 20 }), [row()]), "The same pace as last time, with two strokes a minute less.");
   assert.match(remark(row({ seconds: 1450 }), [row()]), /^Five seconds faster per 500 m than last time, without/);
   assert.match(remark(row({ strokes: 480, seconds: 1550 }), [row()]), /Every stroke carried you 10.4 m/);
-  assert.match(remark(row({ seconds: 1600, strokes: 600 }), [row()]), /An easy one/);
-  assert.match(remark(row({ rate: 23, ...pack({ step: 10, metres: [...Array(60).fill(36), ...Array(60).fill(32)], rate: Array(120).fill(23), watts: Array(120).fill(130) }) }), [row()]), /started faster/);
+  assert.match(remark(row({ seconds: 1600, strokes: 600 }), [row()]), /An easy row/);
+  assert.match(remark(row({ rate: 23, ...pack({ step: 10, metres: [...Array(60).fill(36), ...Array(60).fill(32)], rate: Array(120).fill(23), watts: Array(120).fill(130) }) }), [row()]), /began faster/);
   for (let i = 0; i < 300; i++) { const r = row({ seconds: 1300 + i, rate: 18 + i % 9, clean: i % 100, strokes: 400 + i }), s = remark(r, [row(), row()]); assert.ok(s.length < 100 && !/undefined|NaN/.test(s), s); }
 });
 test("totals and trends leave out what is too short to say anything", () => { assert.equal(totals([row(), row()]).metres, 10000); assert.equal(trend([row(), row({ metres: 90 })], pace).length, 1); });

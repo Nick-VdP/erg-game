@@ -182,10 +182,13 @@ export default function (stage) {
     ahead: 170, behind: 20, make: f => { const p = pools[f.i], side = p.open ? -p.open : f.i % 2 ? 1 : -1, n = 2 + Math.floor(h2(f.i, 72) * 3); return Array.from({ length: n }, (_, i) => { const s = f.s - 4 - 7 * h2(f.i, i + 73), d = 3.2 + 2.2 * i, c = stair.centre(s), x = c + side * (stair.halfWidth(s) + d); return { x, s, y: stair.land(x, s) + .02, turn: -side * (1.1 + .9 * h2(f.i, i + 74)), size: i === n - 1 && n > 2 ? .75 : 1.25, c: Math.floor(h2(f.i, i + 75) * 3) }; }); },
     tick(q, _, far) { const come = smooth(168, 142, far); for (const [i, g] of q.entries()) { const hop = landed < 1.4 && hit > .5 ? Math.max(0, Math.sin((landed - i * .13) * 5.2)) * smooth(1.3, .8, landed) : 0; goats[g.c].add(g.x, g.y + hop * 1.1, stage.z(g.s), g.turn + Math.sin(stage.time * .3 + i * 2) * .15, g.size * come, { pitch: Math.max(0, Math.sin(stage.time * .7 + i * 2.4)) * -.10 + hop * .3 }); } },
   });
-  // salmon: the only ones that go up. Not beside the viewer, where one would fill the picture
-  stage.along((s0, s1) => fallsIn(s0, s1).filter(f => !f.end && (f.bell === 3 || h2(f.i, 76) < .34)).map(f => ({ ...f, id: f.i })), {
-    ahead: 150, behind: 60, make: f => f,
-    tick(f, _, d) { if (d < -5) return; for (let i = 0; i < 8; i++) { const t = t01(.36, i, f.i + 80) * 1.5; if (t > 1) continue; const side = i % 2 ? 1 : -1, u = lerp(TONGUE + 1.6, f.half - .8, h2(i, f.i + 81)), q = lerp(5.5, -4.2, t), y = lerp(-f.drop, 0, t) + Math.sin(Math.PI * t) * 5.2 - .3, up = (f.drop + 5.2 * Math.PI * Math.cos(Math.PI * t)) / 9.7; fish.add(f.x + side * u, f.top + y, stage.z(f.s + q), Math.PI, 2.3, { pitch: Math.atan(up), roll: Math.sin(stage.time * 9 + i) * .35 }); if (t > .92 || t < .06) mist.add(f.x + side * u, f.top + (t > .5 ? .2 : -f.drop + .2), stage.z(f.s + q), .8, .5, i); } },
+  // salmon: the only ones that go up. Between the third bell and the gardens they are as long as the boat, and jump at every fall. Not beside the viewer, where one would fill the picture
+  stage.along((s0, s1) => fallsIn(s0, s1).filter(f => !f.end && (f.bell === 3 || (f.s > 6000 && f.s < 6600) || h2(f.i, 76) < .34)).map(f => ({ ...f, id: f.i })), {
+    ahead: 330, behind: 60, make: f => f,
+    tick(f, _, d) {
+      const big = f.s >= 5900 && f.s < 6600; if (d < (big ? 5 : -5) || d > (big ? 300 : 150)) return; const size = big ? 6.4 * smooth(5, 16, d) * smooth(300, 250, d) : 2.3, high = big ? 9.5 : 5.2, far = big ? 1.9 : 1;
+      for (let i = 0; i < (big ? 6 : 8); i++) { const t = t01(big ? .25 : .36, i, f.i + 80) * 1.5; if (t > 1) continue; const side = i % 2 ? 1 : -1, u = lerp(TONGUE + (big ? 2.4 : 1.6), f.half - .8, h2(i, f.i + 81)), q = lerp(5.5, -4.2, t) * far, y = lerp(-f.drop, 0, t) + Math.sin(Math.PI * t) * high - .3 * far, up = (f.drop + high * Math.PI * Math.cos(Math.PI * t)) / (9.7 * far); fish.add(f.x + side * u, f.top + y, stage.z(f.s + q), Math.PI, size, { pitch: Math.atan(up), roll: Math.sin(stage.time * (big ? 5 : 9) + i) * .35 }); if (t > .92 || t < .06) mist.add(f.x + side * u, f.top + (t > .5 ? .2 : -f.drop + .2), stage.z(f.s + q), .8 * far, .5, i); }
+    },
   });
   function wings(dt) {
     const t = stage.time, { pos } = stage, kind = poolAt(stage.s + 30).kind, want = kind === "C" || (next?.bell && next.s - stage.s < 160) ? 1 : 0; high += (want - high) * Math.min(1, dt * .5);
@@ -227,17 +230,21 @@ export default function (stage) {
   const image = new Mesh(moon.mesh.geometry, R.raw(`in vec3 position; in vec3 nrm; in vec4 col; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND} flat out vec3 vN; flat out float vC; out vec3 vP; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; p.x+=.05*sin(p.z*5.+uTime*1.3)+.03*sin(p.z*11.-uTime*2.1); vP=p; vN=normalize(mat3(modelMatrix)*nrm); vC=col.r*1.275; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     `precision highp float; flat in vec3 vN; flat in float vC; in vec3 vP; out vec4 o; uniform vec3 uCam,uMoonCol; uniform float uSees; void main(){ float f=max(dot(normalize(vN),normalize(uCam-vP)),0.); o=vec4(uMoonCol*vec3(1.,.74,.40)*vC*uSees*smoothstep(.02,.35,f)*(.62+.3*f),1.); }`, { blending: AdditiveBlending, transparent: true, depthWrite: false, depthFunc: GreaterDepth }));
   R.U.uSees = { value: 0 }; image.frustumCulled = false; image.visible = false; R.fx.add(image);
+  const POOLS = ["stair-04", "stair-10", "stair-15"];      // while one of these is told her image stays in the water
   let glass = 0, looking = null, sees = 0, stays = 0;
   function mirror(dt) {
     const p = poolAt(stage.s), still = p.mark === "~" ? smooth(p.s0 + 60, p.s0 + 150, stage.s) * smooth(p.s1 - 40, p.s1 - 110, stage.s) : 0; glass += (still - glass) * Math.min(1, dt * .8); if (glass > .01) R.U.uCalm.value = Math.min(R.U.uCalm.value, 1 - .97 * glass);
-    stays = Math.max(0, stays - dt); const want = looking ? smooth(.3, 2.5, looking.got) : stays > 0 ? 1 : 0; sees += (want - sees) * Math.min(1, dt * (want ? 1.2 : .6)); image.visible = sees > .02;
+    stays = p.mark !== "~" ? 0 : Math.max(stays - dt, POOLS.some(id => stage.voice?.now?.passage.id.startsWith(id)) ? 1.5 : 0); const want = looking ? smooth(.3, 2.5, looking.got) : stays > 0 ? 1 : 0; sees += (want - sees) * Math.min(1, dt * (want ? 1.2 : .6)); image.visible = sees > .02;
     if (image.visible) { const y = 2 * stair.waterY(stage.s) - moon.pos.y; R.U.uSees.value = sees; image.position.set(moon.pos.x, y, moon.pos.z); image.rotation.copy(moon.mesh.rotation); image.scale.setScalar(moon.size * moon.shown * lerp(1, 1.7, sees)); }
   }
 
   // ---- the last and highest step: every hard pull brings the night up from below
-  let night = 0, last = null, fallen = false; seed(77); const bank = stage.mesh(S.nightfall, { mat: far, shadow: false, mirror: false });
+  let foresee = 0;      // the view opens while the end of the stair is told of
+  let night = 0, last = null, fallen = false; seed(77); const bank = stage.mesh(S.nightfall, { mat: far, shadow: false, mirror: false }); seed(77); const foot = stage.mesh(B => S.nightfall(B, true), { mat: far, shadow: false, mirror: false }); foot.visible = false;
   function dusk(dt) {
+    foresee += ((stage.voice?.now?.passage.id.startsWith("stair-11") && stage.metres > 9700 ? 1 : 0) - foresee) * Math.min(1, dt * .7);
     const q = stage.s - LIP, want = q > -260 ? Math.max(last ? .94 * Math.sin(last.got / last.n * 1.571) : 0, .6 * smooth(-150, 0, q), smooth(-14, 22, q)) : 0; night += (want - night) * Math.min(1, dt * 1.1); R.U.uNight.value = night; if (q > -4 && q < 30 && !fallen) { fallen = true; stage.sound?.play?.("leap", 1); stage.sound?.play?.("dark", 1); }
+    const far = smooth(9560, 9700, stage.metres) * smooth(-20, -330, q); foot.visible = far > 0; if (far) { const c = R.camera.position; foot.position.set(c.x + valleySide * 130, stage.w.waterY(stage.s) - lerp(130, 20, far), c.z - 760); foot.scale.setScalar(lerp(.6, 1, smooth(9600, 14600, stage.metres))); }      // from the ninth bell on it lies at the foot of the stair, small and far away
     bank.visible = q > -520; if (bank.visible) bank.position.set(falls.at(-1).x, falls.at(-1).top - lerp(150, 58, smooth(0, .55, night)), stage.z(LIP));
     if (night > .001) { const out = smooth(6, 34, q); moon.dim = out; moon.lampOn = 1 - out; } else moon.dim = .3 * shyness;
   }
@@ -247,8 +254,8 @@ export default function (stage) {
   const v = new Vector3(), shot = {}; let shyness = 0, lee = -1;
   stage.moonAt = (out, dt) => {
     if (stage.eye) { const c = (stage.eye.x - stage.pos.x) * stage.right.x + (stage.eye.z - stage.pos.z) * stage.right.z; lee += ((c > 0 ? -1 : 1) - lee) * Math.min(1, dt * 1.6); }      // she keeps to the side where she does not hide the rower
-    const { pos, ahead, right } = stage, size = moon.size, t = stage.time, bob = Math.sin(t * 1.1) * .13 + Math.sin(t * .63 + 2) * .08, brave = smooth(9200, 12500, stage.metres), low = Math.max(sees, looking ? .5 : 0);
-    if (stage.still > 3 || looking || stays > 0) { const y = stage.yaw ?? 0, l = lerp(2.9, 3.7, low); out.set(pos.x - Math.cos(y) * l, pos.y + lerp(2.1, 1.5, low) + bob * (1 - low * .6), pos.z + Math.sin(y) * l).addScaledVector(ahead, low * 1.6); return; }
+    const { pos, ahead, right } = stage, size = moon.size, t = stage.time, bob = Math.sin(t * 1.1) * .13 + Math.sin(t * .63 + 2) * .08, brave = smooth(9200, 12500, stage.metres) * smooth(14780, 14700, stage.metres), low = Math.max(sees, looking ? .5 : 0);
+    if (stage.still > 3 || looking || stays > 0) { const y = stage.yaw ?? 0, l = lerp(2.9, 3.7, low); out.set(pos.x - Math.cos(y) * l, pos.y + lerp(2.1, 1.5, low) + bob * (1 - low * .6), pos.z + Math.sin(y) * l).addScaledVector(ahead, low * (1.6 + 3.4 * (stage.told ?? 0))); return; }
     const turned = Math.abs((stage.yaw ?? 0) - stair.heading(stage.s + 13) - (shot.side ?? .23)), near = Math.max(dive, leap ? 1 : 0, smooth(.12, .4, turned)), shy = near * (1 - brave), bold = near * brave, back = 5.7 + size, tremble = shy * .05, joy = hit > .5 ? Math.exp(-landed * .9) * hit : 0; shyness = shy; moon.bright += night * .8 + joy * 1.1;
     out.copy(pos).addScaledVector(ahead, -back + shy * (back - 1.3) + bold * (back + 5.6)).addScaledVector(right, (Math.sin(t * .37) * .35 + .7 * lee) * (1 - near) - shy * 1.55 - bold * .4);
     out.y = pos.y + (Math.abs(lee) - 1) * 1.3 * (1 - near) + lerp(1.75 + size * .4, lerp(2.5, 2.9, brave), near) + bob * (1 - shy); out.x += Math.sin(t * 31) * tremble; out.y += Math.sin(t * 37) * tremble;
@@ -263,8 +270,8 @@ export default function (stage) {
     const f = next, grand = f && f.great ? 1 : 0, here = poolAt(stage.s), k = dive * (1 - swing) * (stage.calm ? .5 : 1), foot = here.kind === "C" ? 10 : here.kind === "K" ? 12 : 14.5, base = .23 + .09 * Math.sin(stage.s / 380 + 1.2), tilt = clamp(stage.pitch * .6, -.3, .3), cave = here.cave ? smooth(here.cave.s0 - 20, here.cave.s0 + 6, stage.s) * smooth(here.cave.s1 + 22, here.cave.s1 + 6, stage.s) : 0, peer = Math.max(sees, looking ? .4 : 0), up = f?.bell && !f.end ? smooth(190, 130, f.s - stage.s) * (1 - k) * (f.s > stage.s ? 1 : 0) * (1 - swing) : 0;
     const past = f ? smooth(-9, 3, stage.s - f.s) : 0;
     const under = belled * swing;      // after a gate it looks up from low over the water, over the rower and between the plates of the display, to the bell that is still ringing
-    shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(lerp(7.1, 4.6, past), lerp(10.8, 7, past), grand), k), lerp(4.6, 2.1, belled), swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(lerp(13.6, 11.6, past), lerp(16.6, 11.6, past), grand), k), foot + 3 * belled, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.23, -.28, grand), k) - k * tilt * .6, lerp(-.20, .25, belled) - tilt, swing) - peer * .12 + up * .085;
-    shot.fov = lerp(45, 50, Math.max(k, swing, up)) + 16 * under; shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * lerp(2.35, 2.98, belled), swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
+    shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(lerp(7.1, 4.6, past), lerp(10.8, 7, past), grand), k), lerp(4.6, 2.1, belled), swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(lerp(13.6, 11.6, past), lerp(16.6, 11.6, past), grand), k), foot + 3 * belled, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.23, -.28, grand), k) - k * tilt * .6, lerp(-.20, .25, belled) - tilt, swing) - peer * (.12 + .06 * (stage.told ?? 0)) + up * .085;
+    shot.fov = lerp(45, 50, Math.max(k, swing, up)) + 16 * under + 9 * foresee; shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * lerp(2.35, 2.98, belled), swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
     return shot;
   };
 
@@ -283,8 +290,8 @@ export default function (stage) {
       if (name === "challengeStep" && d === asked) R.U.uEcho.value = 230;
       if (name === "challengeStep") { const ring = d.kind === "leap" && falls[d.fall].bell; if (ring) stage.sound?.play?.("gatebell", .2 + .06 * d.got, ring); stage.sound?.play?.(...({ leap: ["fountain", .5 + .1 * d.got], night: ["dusk", 1, d.got], mirror: ["bloom", .5, d.got], curtain: ["fountain", .6], lotus: ["bloom", .9, d.got] }[d.kind] ?? ["drip", .5])); }
       if (name === "challengeDone" && ["mirror", "curtain", "lotus"].includes(d.kind)) stage.sound?.play?.("warmth", .9);
-      if ((name === "challengeDone" || name === "challengeOver") && d.kind === "mirror") { looking = null; stays = name === "challengeDone" ? 4 : 0; }
+      if ((name === "challengeDone" || name === "challengeOver") && d.kind === "mirror") { looking = null; stays = name === "challengeDone" ? 16 : 0; }
     },
-    dispose() { for (const m of [...valley, crown, bank]) stage.remove(m); for (const q of flocks) q.dispose(); for (const q of [mist, spray]) q.dispose(); rainbow.removeFromParent(); bowGeo.dispose(); rainbow.material.dispose(); image.removeFromParent(); for (const m of [falling, fallingM, far, image.material]) m.dispose(); moon.dim = 0; moon.lampOn = 1; },
+    dispose() { for (const m of [...valley, crown, bank, foot]) stage.remove(m); for (const q of flocks) q.dispose(); for (const q of [mist, spray]) q.dispose(); rainbow.removeFromParent(); bowGeo.dispose(); rainbow.material.dispose(); image.removeFromParent(); for (const m of [falling, fallingM, far, image.material]) m.dispose(); moon.dim = 0; moon.lampOn = 1; },
   };
 }

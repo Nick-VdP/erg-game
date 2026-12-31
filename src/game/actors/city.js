@@ -1,8 +1,9 @@
 // Lantern City: the lights that wake with your strokes, the crowd, fireworks, flowers, the towers, and the night it all goes out.
+import { CHAPTERS } from "../tale/index.js";
 import { AdditiveBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, PlaneGeometry, Quaternion, Vector2, Vector3, Vector4 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { CHUNK, MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import city, { BREAK, CHILD, DRAGONS, END, GLOBE, RACES, beside, crowd, look, lots, operas, towerAt } from "../worlds/city.js";
+import city, { BREAK, CHILD, DRAGONS, END, GLOBE, PLACES, RACES, beside, crowd, look, lots, operas, towerAt } from "../worlds/city.js";
 import * as T from "../worlds/city-models.js";
 
 // ---- the city's own paint. Like the usual one, but what shines wakes, breathes and goes dark together.
@@ -59,6 +60,7 @@ const sinkVS = R => `in vec3 position; uniform mat4 viewMatrix,projectionMatrix;
 const sinkFS = `precision highp float; in vec2 vU; uniform vec4 uSink; uniform float uSinkD,uTime; out vec4 o; void main(){ vec2 u=vU+vec2(sin(vU.y*17.+uTime*2.3),sin(vU.x*15.-uTime*1.9))*.007*(1.+uSinkD*.12); float r=length(u)*(5.5+uSinkD*.5), a=atan(u.y,u.x); float ball=smoothstep(.98,.80,r), k=clamp(uSinkD/10.,0.,1.);
   vec3 near=vec3(1.5,1.28,.92), far=vec3(.06,.42,.50), c=mix(near,far,pow(k,.55)); float ray=.72+.28*sin(a*9.+uTime*.7)*sin(a*5.-uTime*.5); o=vec4(uSink.w*c*(ball*1.1+.62*exp(-r*1.05)*ray+.20*exp(-r*.42))*(1.-length(vU)*length(vU)),1.); }`;
 
+const CUT = CHAPTERS[3].passages.at(-1);      // told while the last pulls are pulled
 export default function (stage) {
   const { R, halos } = stage, U = R.U, a = new Vector3(), b = new Vector3(), m4 = new Matrix4(), q4 = new Quaternion(), q5 = new Quaternion(), q6 = new Quaternion(), k3 = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0), side = new Vector3(1, 0, 0), START = stage.s;
   Object.assign(U, { uCity: { value: new Vector4(40, .3, -60, 0) }, uBlast: { value: new Vector4(0, 40, 0, 0) }, uBlastCol: { value: new Vector3(1, .6, .3) }, uPulse: { value: new Vector4(0, 0, 0, 0) }, uCheer: { value: new Vector2(0, .6) }, uSink: { value: new Vector4(0, 0, 0, 0) }, uSinkD: { value: 0 } });
@@ -180,6 +182,8 @@ export default function (stage) {
     const X = heart.position.x - 24.2, z = heart.position.z + 8, y = lerp(92, 19, low); a.set(X, 107, z); b.set(X + Math.sin(stage.time * .7) * 1.2 * low, y + 5, z); chain.set(a, b, 0); hook.position.set(b.x, y, z); hook.scale.setScalar(5); if (dark < 0) halos.add(b.x, y - 8, z + 2, 16, [1, .75, .35], .35 * low); hook.rotation.y = .25 * Math.sin(stage.time * .4);
   }
 
+  const told = id => !!stage.voice?.now?.passage.id.startsWith(id);       // is this passage told now, or the end of it once more?
+
   // ---- racing crews: four boats that row beside you, stroke for stroke, and raise their oars when it is over
   seed(80); const hulls = instances(B => T.racer(B, [1, 1, 1]), 4), crews = instances(B => T.crew(B), 16), sweeps = instances(B => T.sweep(B), 16);
   const RACERS = [[-9.2, 26, T.C.wall[0]], [9.4, 20, T.C.wall[3]], [-14.4, 12, T.C.wall[4]], [14.6, 32, T.C.wall[1]]].map(([x, s, c], i) => ({ x, off: -70 - i * 9, at: s, c, i })); let salute = 0;
@@ -187,7 +191,7 @@ export default function (stage) {
     const r = RACES.find(q => stage.s > q[0] - 20 && stage.s < q[1] + 160); if (!r) { if (hulls.count) for (const m of [hulls, crews, sweeps]) shown(m, 0); for (const q of RACERS) q.off = -70 - q.i * 9; salute = 0; return; }
     const over = stage.s > r[1], win = wish?.kind === "race" ? wish.got / wish.n : won > 0 ? 1 : 0, u = stage.u, pull = u < 1 ? u * u * (3 - 2 * u) : 1 - (u - 1) ** 2 * (3 - 2 * (u - 1)); salute += ((over || stage.time < won + 8 ? 1 : 0) - salute) * Math.min(1, dt * 1.6); let n = 0;
     for (const q of RACERS) {
-      const want = over ? -90 : q.at - win * 17 + 3 * Math.sin(stage.time * .33 + q.i * 2); q.off += clamp((want - q.off) * .35, -9, 11) * dt; const s = stage.s + q.off, x = city.centre(s) + q.x, turn = -Math.atan(city.centre(s + 1) - city.centre(s - 1)) / 2 * 1; a.set(x, stage.level(s) + .05 + .04 * Math.sin(stage.time * 1.7 + q.i), stage.z(s)); q4.setFromAxisAngle(up, turn); k3.setScalar(1.12); put(hulls, q.i, a, q4, k3, q.c);
+      const want = q.at - win * 17 + 3 * Math.sin(stage.time * .33 + q.i * 2); q.off += over ? -.5 * stage.speed * dt : clamp((want - q.off) * .35, -9, 11) * dt; const s = stage.s + q.off, x = city.centre(s) + q.x, turn = -Math.atan(city.centre(s + 1) - city.centre(s - 1)) / 2 * 1; a.set(x, stage.level(s) + .05 + .04 * Math.sin(stage.time * 1.7 + q.i), stage.z(s)); q4.setFromAxisAngle(up, turn); k3.setScalar(1.12); put(hulls, q.i, a, q4, k3, q.c);
       const c = Math.cos(turn), sn = Math.sin(turn), place = (v, X, Y, Z) => v.set(a.x + (X * c + Z * sn) * 1.12, a.y + Y * 1.12, a.z + (-X * sn + Z * c) * 1.12);
       for (let i = 0; i < 4; i++, n++) {
         const z = -2.6 + i * 1.9, sd = i % 2 ? 1 : -1, row = 1 - salute; place(b, 0, .30, z + lerp(.34, -.34, pull) * row); q5.setFromAxisAngle(side, lerp(.42, -.42, pull) * row).premultiply(q4); k3.setScalar(1); put(crews, n, b, q5, k3, q.c);
@@ -236,30 +240,29 @@ export default function (stage) {
   }
 
   // ---- a child's paper lantern, let go at the quay. It takes you for its own and follows, all the way to the end
-  seed(84); const toy = keep(stage.mesh(B => T.paperBoat(B), { mat: paint.solid, shadow: false })), at = { s: CHILD + 2, x: 0, v: 0, y: 0, follows: START > CHILD, off: 5.4, near: 0 }; toy.visible = false; if (at.follows) { at.s = START - 2; at.x = city.path(START) + 4.5; }
+  seed(84); const toy = keep(stage.mesh(B => T.paperLight(B, [1.5, .82, .42]), { mat: paint.solid, shadow: false })), at = { s: CHILD + 2, x: 0, v: 0, y: 0, follows: START > CHILD, off: 5.4, near: 0 }; toy.visible = false; if (at.follows) { at.s = START - 2; at.x = city.path(START) + 4.5; }
   function child(dt) {
     const s = stage.s; toy.visible = s > CHILD - 220; if (!toy.visible) return; if (!at.follows && s > CHILD - 3) at.follows = true;
     if (!at.follows) { at.s = CHILD + 2; at.x = city.centre(at.s) - city.halfWidth(at.s) + 1.6; } else {      // hard pulls leave it behind; when you go easily it catches up
       const loud = wish?.type === "strong" ? 1 : 0, want = s - (loud ? 11 : 2) + Math.sin(stage.time * .4) * 1.2, wide = Math.min(city.halfWidth(s) - 2.2, 5.6); at.s += gone ? dt * 1.6 * Math.exp(-(stage.time - gone) * .5) : (stage.speed + clamp((want - at.s) * .6, -5, 6)) * dt; at.x += (city.path(at.s) + wide - at.x) * Math.min(1, dt * .7);
     }
-    toy.position.set(at.x, .06 + .05 * Math.sin(stage.time * 1.9), stage.z(at.s)); toy.rotation.set(.05 * Math.sin(stage.time * 1.5), city.heading(at.s) + .3 * Math.sin(stage.time * .5), .06 * Math.sin(stage.time * 1.2)); const on = gone ? smooth(gone + 10.5, gone + 9, stage.time) : 1; toy.material = on > .1 ? R.mat.solid : paint.solid;      // the last light of all to go out
-    halos.add(at.x, 1.15, toy.position.z, 1.3, [1, .62, .28], .46 * on * (.9 + .1 * Math.sin(stage.time * 7)));
+    toy.scale.setScalar(1.1); toy.position.set(at.x, 1.7 + .3 * Math.sin(stage.time * .9), stage.z(at.s)); toy.rotation.set(.05 * Math.sin(stage.time * 1.5), city.heading(at.s) + .3 * Math.sin(stage.time * .5), .06 * Math.sin(stage.time * 1.2)); const on = gone ? smooth(gone + 10.5, gone + 9, stage.time) : 1; toy.material = on > .1 ? R.mat.solid : paint.solid;      // the last light of all to go out
+    halos.add(at.x, toy.position.y + .6, toy.position.z, 1.9, [1, .62, .28], .46 * on * (.9 + .1 * Math.sin(stage.time * 7)));
   }
 
-  // ---- the glassblowers' moon: it grows with even pulls, floats for a breath, and breaks
+  // ---- the glassblowers' moon: it grows with even pulls, and floats up until you are past it
   seed(85); const globe = keep(stage.mesh(B => { T.shine(B, 0, () => B.ico([0, 0, 0], 1, 2, .015, hex("#ffe0b0"), [.85, 0, .3])); for (let i = 0; i < 6; i++) { const q = i / 6 * 6.283; B.sway = 0; T.shine(B, 0, () => B.tube(Array.from({ length: 9 }, (_, k) => { const e = -1.45 + k / 8 * 2.9; return [Math.cos(q + e * .6) * Math.cos(e) * 1.02, Math.sin(e) * 1.02, Math.sin(q + e * .6) * Math.cos(e) * 1.02]; }), .03, 3, T.C.glass[i], [0, 0], [1.6, 0, .3])); } }, { mat: paint.solid, shadow: false })); globe.visible = false; let swell = 0, lift = 0;
   function glass(dt) {
-    const d = GLOBE - stage.s; globe.visible = d < 260 && d > -60 && lift >= 0; if (!globe.visible) return; const want = wish?.kind === "globe" ? wish.got / wish.n : lift > 0 ? 1 : swell; swell += (want - swell) * Math.min(1, dt * 1.6); if (lift > 0) lift += dt;
-    const p = beside(GLOBE, -1)(0, -4.4), y = 2.4 + 3.4 * swell + (lift > 0 ? 5 * (1 - Math.exp(-lift * .5)) : 0); a.set(p[0], y, stage.z(p[1])); globe.position.copy(a); globe.scale.setScalar(.4 + 3.3 * swell * (1 + .03 * Math.sin(stage.time * 5))); globe.rotation.y = stage.time * .3; halos.add(a.x, a.y, a.z, 4 + 9 * swell, [1, .72, .4], .5);
-    if (lift > 5) { for (let i = 0; i < 160; i++) { const e = Math.acos(1 - 2 * (i + .5) / 160), g = i * 2.4; one(petals, a.x, a.y, a.z, stage.time, Math.sin(e) * Math.cos(g) * 6, Math.cos(e) * 6 + 1, Math.sin(e) * Math.sin(g) * 6, 5, T.C.glass[i % 6], .16, 1, 7); } sound("shatter", .8); lift = -1; }
+    const d = GLOBE - stage.s; globe.visible = d < 260 && d > -60; if (!globe.visible) return; if (lift === 0 && wish?.kind !== "globe" && told("city-12")) lift = .01; const want = wish?.kind === "globe" ? wish.got / wish.n : lift > 0 ? 1 : swell; swell += (want - swell) * Math.min(1, dt * 1.6); if (lift > 0) lift += dt;
+    const p = beside(GLOBE, -1)(0, -4.4), y = 2.4 + 3.4 * swell + (lift > 0 ? .6 * (1 - Math.exp(-lift * .12)) : 0); a.set(p[0], y, stage.z(p[1])); globe.position.copy(a); globe.scale.setScalar(.4 + 3.3 * swell * (1 + .03 * Math.sin(stage.time * 5))); globe.rotation.y = stage.time * .3; halos.add(a.x, a.y, a.z, 4 + 9 * swell, [1, .72, .4], .5);
   }
 
   // ---- the night it all goes out
-  let gone = START > BREAK ? stage.time - 99 : 0, voice = 0, sighed = false; const sink = keep(many(quad, 1, {}, paint.sink, R.fx)), loose = stage.rope(16, .030, [.74, .58, .36]), drop = new Vector3(), fall = new Vector3(); sink.geometry.instanceCount = 1; sink.visible = false; sink.renderOrder = 9; let wet = 0, deep = 0, left = 0;
+  let gone = START > BREAK ? stage.time - 99 : 0, sighed = false; const sink = keep(many(quad, 1, {}, paint.sink, R.fx)), loose = stage.rope(16, .030, [.74, .58, .36]), drop = new Vector3(), fall = new Vector3(); sink.geometry.instanceCount = 1; sink.visible = false; sink.renderOrder = 9; let wet = 0, deep = 0, left = 0;
   if (gone) { stage.quiet = true; stage.moon.present = stage.moon.shown = 0; stage.moon.ropeOn = false; }
   function snap() {      // it breaks while you pull, on the hardest pull of all
     gone = stage.time; left = stage.s; stage.behind = 140; drop.copy(stage.moon.pos); fall.set(0, 1.6, 0).addScaledVector(stage.ahead, stage.speed * .5); stage.moon.ropeOn = false; stage.burst(a.copy(stage.pos).addScaledVector(stage.ahead, -4.5).setY(1), [1, .85, .6], 40, 5); sound("snap", 1); wish = null; cheer = .15; beat = 0;
-    const p = play(); if (p) { p.challenge = null; p.boost = 0; p.charge = 0; p.boosts = false; p.power = null; } stage.quiet = true; stage.voice?.hush?.(); if (stage.voice) stage.voice.away = true; stage.words?.clear?.(); stage.sound?.quiet?.();
+    const p = play(); if (p) { p.challenge = null; p.boost = 0; p.charge = 0; p.boosts = false; p.power = null; } stage.quiet = true; stage.voice?.hush(); stage.words?.clear?.(); stage.sound?.quiet?.();
   }
   function night(dt) {
     if (!gone || stage.time - gone > 60) return; const t = stage.time - gone;
@@ -272,12 +275,21 @@ export default function (stage) {
     dark = t < 1.6 ? -60 : -8 + 22 * (t - 1.6) + 15 * (t - 1.6) ** 2; if (dark > 900) dark = 900; if (t > 1.5 && t < 4 && !sighed) { sighed = true; sound("dark", 1); }      // every light in the city, from near to far
     U.uCheer.value.set(0, 0);
   }
-  // A sentence that is never finished: it begins two pulls before the last, long enough to be heard, and the rope takes the voice with it.
-  let warned = gone > 0; const warn = () => { if (!warned) { warned = true; stage.voice?.say?.("Listen to me. That rope is older than you think, and I", true); } };
+  // A sentence that is never finished: it begins after the second pull, and the rope takes the voice with it.
+  let warned = gone > 0; const warn = () => { if (!warned) { warned = true; stage.voice?.tell(CUT, true); } };
+  // over the gardens it is dark enough to see the sky, and the place in it where she belongs, as big as the fireflies' picture
+  const SKY = [7650, 12600].map(m => ({ s: m * UNITS_PER_METRE, yaw: city.heading(m * UNITS_PER_METRE + 13) + .17 })), WALL = PLACES.find(p => p.kind === "mural").s;
+  // The view opens for what is told of high up: that place, and for the rest after it; the glass moon; the painting. The words lie over the lower part of the picture, so it has to be wider, not only higher
+  const PLAIN = { fov: 46, high: 3.9, pitch: -.105, turn: 0 }, UP = { fov: 60, high: 2.7, pitch: .13, turn: 0 }, GLASS = { fov: 54, high: 3.5, pitch: -.06, turn: 0 }, PAINTED = { fov: 57, high: 3.2, pitch: -.02, turn: .26 }, sight = { ...PLAIN }; let gaze = 0, open = false;
+  function hole(dt) {
+    const q = SKY.find(q => Math.abs(stage.s - q.s) < 700), d = q ? stage.s - q.s : 0, k = q ? smooth(-420, -250, d) * smooth(620, 480, d) : 0, up = q && !gone && (wish?.kind === "glide" || told("city-10") || told("city-14")) ? 1 : 0; gaze += (up - gaze) * Math.min(1, dt * .9); if (gaze < .002 && !up) gaze = 0;
+    const want = gone ? PLAIN : up ? UP : told("city-12") && stage.s < GLOBE - 10 && stage.s > GLOBE - 200 ? GLASS : told("city-15") && stage.s < WALL + 4 && stage.s > WALL - 180 ? PAINTED : PLAIN; open = want !== PLAIN; for (const f in PLAIN) { sight[f] += (want[f] - sight[f]) * Math.min(1, dt * .9); if (Math.abs(sight[f] - want[f]) > (f === "fov" ? .15 : .004)) open = true; } sight.side = .23 + .09 * Math.sin(stage.s / 380 + 1.2) + sight.turn;
+    if (!k) { U.uHole.value.w = 0; return; } const e = .30; U.uHole.value.set(-Math.sin(q.yaw) * Math.cos(e), Math.sin(e), -Math.cos(q.yaw) * Math.cos(e), .089 * k);
+  }
   const still = t => smooth(1.2, 6, t);
-  stage.tweak = m => { if (!gone) return m; const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.hero = lerp(m.hero, .20, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
+  stage.tweak = m => { if (!gone) { if (gaze > 0) { m.stars = lerp(m.stars, 1.9, gaze); m.sky = m.sky.map(c => c.map(v => v * lerp(1, .62, gaze))); } return m; } const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.hero = lerp(m.hero, .20, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
   // The camera stays with her for a while; the boat glides on without her.
-  stage.shot = () => { if (!gone) return wish?.kind === "last" ? { pitch: -.085, fov: 49 } : fires ? { pitch: -.045, fov: 50 } : null; const t = stage.time - gone, back = smooth(10, 14, t); return t > 15 ? null : { dist: lerp(13 + (stage.s - left) + 9 * smooth(0, 3, t), 13, back), high: lerp(3.9 + 4 * smooth(.2, 3.5, t), 3.9, back), pitch: lerp(-.105 - .15 * smooth(.3, 2.6, t) - .07 * smooth(5, 9, t), -.105, back), side: .16, fov: 48 }; };
+  stage.shot = () => { if (!gone) return wish?.kind === "last" ? { pitch: -.085, fov: 49 } : open ? sight : fires ? { pitch: -.045, fov: 50 } : null; const t = stage.time - gone, back = smooth(10, 14, t); return t > 15 ? null : { dist: lerp(13 + (stage.s - left) + 9 * smooth(0, 3, t), 13, back), high: lerp(3.9 + 4 * smooth(.2, 3.5, t), 3.9, back), pitch: lerp(-.105 - .15 * smooth(.3, 2.6, t) - .07 * smooth(5, 9, t), -.105, back), side: .16, fov: 48 }; };
   let fires = 0;
 
   // ---- what every loud pull gets you
@@ -294,7 +306,7 @@ export default function (stage) {
     else if (d.kind === "quiet") { faded = Math.max(loss(), faded - .17); beat = .5; if (n > 1) release(3, 8, 40); sound("gift", .8, n); }
     else if (d.kind === "glide") { sound("gift", .8, n); release(16); faded = Math.max(loss(), faded - .13); }
     else if (d.kind === "race") { rocket(165, spot().over() * .7, 24, n % 2, .1, undefined, .85); }
-    else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === d.n - 2) warn(); }
+    else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === 2) warn(); }
   }
   /** The furnaces answer: fire out of the arches, sparks from every chimney. */
   function forge(n) {
@@ -316,7 +328,7 @@ export default function (stage) {
   return {
     tick(dt) {
       const last = RACES.some(q => stage.s > q[0] - 20 && stage.s < q[1] + 160); if (!last) won = -99; fires += ((wish?.kind === "fire" ? 1 : 0) - fires) * Math.min(1, dt); if (fires < .02) fires = 0;
-      lamps(dt); she(dt); lists(); flash(dt); far(dt); race(dt); dragon(dt); ferry(); catwalk(); child(dt); glass(dt); night(dt); up2(sparks); up2(petals); if (!gone && stage.s > BREAK - 34) warn(); if (!gone && stage.s > END - 45) snap();
+      lamps(dt); she(dt); lists(); flash(dt); far(dt); race(dt); dragon(dt); ferry(); catwalk(); child(dt); glass(dt); hole(dt); night(dt); up2(sparks); up2(petals); if (!gone && stage.s > BREAK - 34) warn(); if (!gone && stage.s > END - 45) snap();
     },
     event(name, d) {
       if (name === "drive") { if (!gone && ((wish?.kind === "last" && wish.got >= wish.n - 1) || stage.s > BREAK)) return snap(); goal = Math.max(goal, stage.s + lerp(27, 62, smooth(0, 110 * UNITS_PER_METRE, stage.s))) + 7; pulse = 0; beat = Math.max(beat, .5); if (gone) stage.sound?.quiet?.(); }
@@ -328,6 +340,6 @@ export default function (stage) {
       else if (name === "mark") { beat = 1.4; pulse = 0; cheer = Math.min(1, cheer + .4); }
       if (name === "rebase") for (const m of [sparks, petals]) m.position.z += d;
     },
-    dispose() { for (const m of mine) stage.remove(m); chain.dispose(); loose.dispose(); stage.landMat = null; U.uMoonCol.value.set(1.35, 1.16, .84); if (gone) stage.quiet = false; if (stage.voice) stage.voice.away = false; },
+    dispose() { U.uHole.value.w = 0; for (const m of mine) stage.remove(m); chain.dispose(); loose.dispose(); stage.landMat = null; U.uMoonCol.value.set(1.35, 1.16, .84); if (gone) stage.quiet = false; },
   };
 }

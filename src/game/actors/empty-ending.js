@@ -17,7 +17,7 @@ const ease = x => smooth(0, 1, x);
 /** gap: { dir, size }. earth: the plate. Returns { t, tick, event, moonAt, shot, hands }. */
 export function makeEnding(stage, { gap, earth }) {
   const { R, halos } = stage, a = new Vector3(), b = new Vector3(), c = new Vector3(), end = new Vector3(), from = new Vector3(), eye = new Vector3(), w = [0, 0, 0, 0];
-  let t = stage.ending === "tide" ? LIGHT - 2 : -1, back = t > 0, going = !back, asked = false, pulls = 0, dry = false, near = 90, calm = 0, fit = back, lit = false, front = 1.03, set = false, home = false, closer = 0;
+  let t = stage.ending === "tide" ? LIGHT - 2 : -1, back = t > 0, going = !back, asked = false, pulls = 0, near = 90, calm = 0, fit = back, lit = false, front = 1.03, set = false, home = false, closer = 0;
 
   // ---- the last landing place, and who has been waiting there
   let pier = null; const PIER = CALL + 96, lampAt = new Vector3();
@@ -46,9 +46,9 @@ export function makeEnding(stage, { gap, earth }) {
     if (k > .5) { const U = R.U; U.uLamp2.value.set(lampAt.x - .4, lampAt.y, lampAt.z + .3, 4.6 * f); U.uLampCol2.value.set(1, .66, .30, .10); }
   }
 
-  /** The rope slips free. early: she did not wait any longer. */
-  function free(early) {
-    if (t >= 0) return; t = 0; const p = stage.play; if (early) stage.voice?.say("Well. One of you had to."); if (p) { p.challenge = null; p.boosts = false; p.charge = 0; p.boost = 0; p.power = null; }
+  /** The rope slips free: because you have stopped, or because she did not wait any longer. */
+  function free() {
+    if (t >= 0) return; t = 0; const p = stage.play; if (p) { p.challenge = null; p.boosts = false; p.charge = 0; p.boost = 0; p.power = null; }
     stage.quiet = true; stage.bare = true; stage.keep?.("tide"); stage.sound?.play("slip", 1); from.copy(stage.moon.pos);
   }
 
@@ -103,21 +103,22 @@ export function makeEnding(stage, { gap, earth }) {
     tick(dt) {
       if (home) return; const m = stage.s / UNITS_PER_METRE, p = stage.play, menu = stage.o?.menu;
       if (menu && t >= 0 && going) again(); if (m < 14100 && t < 0) { if (pier) drop(); lampStar(); return; }
-      const strokes = p?.strokes ?? 0; if (back && !going && !menu && strokes >= 2) { going = true; if (p) p.boosts = false; stage.quiet = stage.bare = true; stage.voice?.say("Where were we. Ah, yes. Look down."); }
+      const strokes = p?.strokes ?? 0; if (back && !going && !menu && strokes >= 2) { going = true; if (p) p.boosts = false; stage.quiet = stage.bare = true; }
       if (t < 0 && !asked && stage.s >= CALL && pulls >= 3 && p && !p.challenge) p.ask({ ...ASK });      // the row began right here
-      if (t < 0 && asked && p && p.resting > 4.4 && (near < 13 || p.resting > 8)) free(false);
+      if (t < 0 && asked && p && p.resting > 4.4 && (near < 13 || p.resting > 8)) free();
       if (t >= 0 && going && (t > .1 || near < 13 || (wait += dt) > 5)) t += dt;
       if (t >= 0 && t < LIGHT && going) { stage.sound?.quiet(); if (t < FITS) stage.hum(.5 + .3 * smooth(SECOND, FITS, t)); }
       if (t >= SECOND && !climbs) { climbs = true; stage.sound?.play("ascend", 1); }
       if (t >= FITS && !fit) { fit = true; stage.sound?.play("fit", 1); } if (t >= LIGHT && !lit) { lit = true; stage.hum(0); stage.sound?.finale(PACE); }
-      closer += ((asked && near < 24 || t >= 0 ? 1 : 0) - closer) * Math.min(1, dt * .7); if (asked && (p?.resting ?? 0) > 1.2) stage.bare = true;      // nothing on the screen but the picture
+      closer += ((asked && near < 24 || t >= 0 ? 1 : 0) - closer) * Math.min(1, dt * .7); if (t < 0 && !menu && m > 14555) stage.bare = asked && (p?.resting ?? 0) < 3.6 ? "note" : true;      // nothing on the screen but the picture
       if (t < LIGHT + 4) landing(dt); else if (pier) drop(); lampStar(); over(dt);
       if (t >= HOME && !home) { home = true; stage.homeward?.(); }
     },
     event(name, d) {
-      if (name === "challenge" && d.kind === "gap") { asked = true; pulls = 0; } if (name === "drive" && t < 0 && stage.s > CALL - 1) { pulls++; if (asked && pulls === 6 && !dry) { dry = true; stage.voice?.say("She can wait. She is better at it than you."); } if (asked && pulls >= 26) free(true); }
-      if (name === "end" && t < 0) free(true);
-      if (name === "challengeDone" && d.kind === "gap" && t < 0) free(false);
+      if (name === "challenge" && d.kind === "gap") { asked = true; pulls = 0; } if (name === "drive" && t < 0 && stage.s > CALL - 1) { pulls++; if (asked && pulls >= 26) free(); }
+      if (name === "enter" && t < 0) { asked = false; pulls = 0; }      // the last row was ended right here: it is asked for once more
+      if (name === "end" && t < 0) free();
+      if (name === "challengeDone" && d.kind === "gap" && t < 0) free();
       if (name === "rebase") { eye.z += d; from.z += d; }
     },
     dispose() { if (pier) drop(); stage.hum(0); stage.quiet = stage.bare = false; },

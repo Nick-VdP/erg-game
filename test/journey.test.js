@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BROKEN, COPY, FRESH, KEY, Keeper, VERSION, anew, end, migrate, settle, slim, whereabouts } from "../src/game/journey.js";
+import { fullness } from "../src/game/draw.js";
+import { Story } from "../src/game/story.js";
+import { BROKEN, COPY, FRESH, KEY, Keeper, TELLING, VERSION, anew, end, migrate, settle, slim, whereabouts } from "../src/game/journey.js";
 import { Curves, Log, fastest, metresAt, pack, thin, unpack, unpackCurve } from "../src/game/log.js";
 import { WORLDS } from "../src/game/worlds/index.js";
 import { readFileSync } from "node:fs";
@@ -103,4 +105,15 @@ test("a save of every version there has been still opens with everything in it, 
     const lost = k.lostRow(j.rows); assert.equal(!!lost, !!kept["erg-row"], name); if (lost) { const m = j.metres; settle(j, lost, lengths); assert.equal(j.rows.length, was.rows.length + 1); assert.ok(Math.abs(j.metres - m - lost.metres) < 2, name); }
     assert.equal(k.save(j), true); const again = new Keeper(s, lengths).load(); assert.deepEqual([again.metres, again.total, again.rows.length], [j.metres, j.total, j.rows.length], name); const at = whereabouts(again); assert.deepEqual([at.world, at.visit], [0, false], name);
   }
+});
+test("whoever set out before the story was told anew is asked once whether to begin again", () => {
+  assert.equal(FRESH().telling, TELLING); assert.equal(migrate({ version: 3, world: 0, metres: 0, rows: [] }, LENGTHS).telling, TELLING, "nothing rowed yet: nothing to ask");
+  const old = migrate({ version: 3, world: 0, metres: 560, rows: [row(0)] }, LENGTHS); assert.equal(old.telling, 0); old.telling = TELLING; assert.equal(migrate(JSON.parse(JSON.stringify(old)), LENGTHS).telling, TELLING);
+});
+test("whoever stops before she has come up begins at the beginning again, and nobody loses a passage that had only just begun", () => {
+  const j = migrate(FRESH(), LENGTHS); j.world = 0; j.metres = 60; assert.equal(whereabouts(j).metres, 0); j.metres = 100; assert.equal(whereabouts(j).metres, 100); j.world = 1; j.metres = 60; assert.equal(whereabouts(j).metres, 60);
+  const told = [], s = new Story({ beats: [], challenges: () => [], length: 2000, metres: 1000 }, 110, [{ id: "a", at: 80 }, { id: "b", at: 100 }, { id: "c", at: 130 }]); s.addEventListener("passage", e => told.push(e.detail.id)); s.at(111, false); s.at(131, false); s.at(140, false); assert.deepEqual(told, ["b", "c"]);
+});
+test("she never jumps from one size to another, is thinner at the end of the city than at its beginning, and whole at the end", () => {
+  for (let m = 10; m <= 120000; m += 10) assert.ok(Math.abs(fullness(m / 120000) - fullness((m - 10) / 120000)) < .002, String(m)); assert.ok(fullness(59900 / 120000) < fullness(45000 / 120000) - .05); assert.ok(fullness(1) === 1 || Math.abs(fullness(1) - 1) < 1e-9); assert.equal(fullness(67500 / 120000).toFixed(2), fullness(59900 / 120000).toFixed(2));
 });

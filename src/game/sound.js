@@ -17,6 +17,8 @@ import { Songs } from "./sound/songs.js";
 
 const LIDDED = new Set(["water", "brook", "canal", "hull"]);       // water opens with every pull, and closes again
 const OARED = new Set(["drive", "recovery"]);      // all that is left of the row's own sounds when it is bare
+const VOICE = .8, ALONE = 1.25, ROOM = .5, WET = .3;        // how loud a spoken line is; a little louder over a player's own music, which cannot step back; what is left of the game's music under it; and how much of the room it has
+const LOUDEST = .12;          // a waterfall, a crowd or a storm may be this loud while somebody tells something
 const HOLD = .02;             // seconds the row's own signals wait, to see whether the world answers by itself
 
 export class Sound {
@@ -43,7 +45,7 @@ export class Sound {
   /** 0 to 1. Only the game: Spotify keeps its own. */
   get volume() { return this.settings.volume; }
   set volume(v) { if (!Number.isFinite(+v)) return; this.settings.volume = clamp(+v); this.settings.keep(); this.#levels(.05); }
-  /** The switch for the spoken voice. Kept apart for each mode: on with the game's music, off at first over the player's own. Lines are always shown. */
+  /** The switch for the storyteller. Kept apart for each mode, and on at first in both. What is told is always shown. */
   get speech() { return this.mode !== "silent" && this.settings.speech[this.mode]; }
   set speech(on) { if (this.mode === "silent") return; this.settings.speech[this.mode] = !!on; this.settings.keep(); }
   get speaks() { return this.on && this.speech && this.volume > 0; }
@@ -79,6 +81,7 @@ export class Sound {
     // the end of the line: a gentle press, then a curve that cannot go above -1 dB, whatever comes
     const curve = new Float32Array(4097); for (let i = 0; i < curve.length; i++) { const x = (i / 2048 - 1) * 1.6, a = Math.abs(x); curve[i] = Math.sign(x) * (a < .7 ? a : .7 + .19 * Math.tanh((a - .7) / .19)); }
     const lid = c.createWaveShaper(); lid.curve = curve; lid.connect(c.destination); const after = gain(.4, lid), press = c.createDynamicsCompressor(); press.threshold.value = -12; press.knee.value = 10; press.ratio.value = 6; press.attack.value = .004; press.release.value = .22; press.connect(after);
+    this.mouth = gain(0, lid);       // the voice goes past the press, so that a loud moment never pushes it down
     this.master = gain(0, press); this.music = gain(0, this.master); this.fx = gain(1, this.master); this.halls = gain(1, this.music);        // everything with a note; everything without; and what the rooms give back
     this.bedLid = c.createBiquadFilter(); this.bedLid.type = "lowpass"; this.bedLid.frequency.value = 700; this.bedLid.Q.value = .3; this.bedLid.connect(this.fx);
     const near = gain(.3), far = gain(.2); this.shelf = new Shelf(c);
@@ -98,7 +101,7 @@ export class Sound {
   #wants(s, full) { const key = `${this.place} ${full}`; return this.wants.get(key) ?? this.wants.set(key, kitsOf([...HEARD[this.place] ?? [], ...(s.life ?? []).map(l => l[0])], full)).get(key); }
   #levels(slow) {
     if (!this.ctx) return; const t = this.ctx.currentTime, to = (p, v, s = slow) => p.setTargetAtTime(v, t, s), low = this.ducked, full = this.mode === "full";
-    to(this.master.gain, this.on && !this.hushed && this.mode !== "silent" ? this.volume ** 1.6 * 1.25 : 0); to(this.music.gain, full ? (low ? .42 : 1) * SCORES[this.id].level : 0, low ? .12 : Math.max(slow, .4)); to(this.fx.gain, low ? .66 : 1); if (this.songGain) to(this.songGain.gain, low ? .5 : 1, low ? .12 : .4);
+    to(this.master.gain, this.on && !this.hushed && this.mode !== "silent" ? this.volume ** 1.6 * 1.25 : 0); to(this.mouth.gain, this.on && !this.hushed && this.speech ? this.volume ** 1.6 * VOICE * (full ? 1 : ALONE) : 0, Math.min(slow, .1)); to(this.music.gain, full ? (low ? ROOM : 1) * SCORES[this.id].level : 0, low ? .13 : Math.max(slow, .7)); to(this.fx.gain, low ? .5 : 1, low ? .13 : Math.max(slow, .5)); if (this.songGain) to(this.songGain.gain, low ? .5 : 1, low ? .12 : .4);
   }
   // Hidden: fade, then sleep. Seen again: wake where it was. The audio clock stands still meanwhile, so nothing piles up.
   #hide() { this.songs.hold(true); this.hushed = true; this.#levels(.03); clearTimeout(this.timer); this.timer = setTimeout(() => { if (document.hidden) this.ctx.suspend(); }, 200); }
@@ -111,7 +114,16 @@ export class Sound {
   get #plays() { return this.mode === "full" && this.ctx.currentTime >= this.stillUntil; }
   /** No pull for a while. The water settles; the music has its own patience, because in some worlds resting is the point. */
   rest() { if (this.ctx) this.#flow(420, .55, 1.2); }
-  duck(on) { this.ducked = on; this.#levels(.3); }
+  duck(on) { this.ducked = on; if (this.band) this.band.under = on; this.#levels(.3); for (const [name, b] of this.beds) if (b.src) this.#set(name, b, on ? .2 : 1); }
+  /** The clock of the sound, in seconds; and how much later than that something is heard: a headset without a wire can take a fifth of a second. */
+  get clock() { return this.ctx?.currentTime; }
+  get late() { const l = this.given ? 0 : this.ctx?.outputLatency; return l > 0 ? Math.min(.4, l) : 0; }
+  /** Something spoken (a decoded buffer), after so many seconds, from so many seconds into it. In the game's own music it stands in the same room as the instruments. Returns what stops it. done: called when it has been said, or stopped. */
+  speak(buffer, after = 0, done = () => {}, from = 0) {
+    const c = this.ctx; if (!c || !this.speaks) return null; const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime; src.buffer = buffer; src.connect(g).connect(this.mouth);
+    if (this.mode === "full" && this.band) { const wet = c.createGain(); wet.gain.value = WET; g.connect(wet).connect(this.band.near); }
+    src.onended = done; src.start(t + after, from); return () => { const n = c.currentTime; g.gain.setTargetAtTime(0, n, .012); src.stop(n + .15); };        // never cut off in the middle of a wave
+  }
   /** The music leans back for a moment, because something else matters more. */
   #lean([to, seconds]) { const until = this.ctx.currentTime + seconds; if (this.band.ending || this.leans && this.leans.to < to && this.leans.until > until - 1) return; this.leans = { to, until }; this.band.lean(to, this.ctx.currentTime, .14); }
 
@@ -129,7 +141,7 @@ export class Sound {
     if (seconds) { b.level = Math.max(level, b.stays); b.until = t + seconds; } else { b.stays = level; if (b.until === Infinity || level > b.level) { b.level = level; b.until = level > 0 ? Infinity : t; } }
     if (b.src) this.#set(name, b, .6); else this.#roll(name, b);
   }
-  #set(name, b, slow) { b.gain.gain.setTargetAtTime((this.nothing ? 0 : b.level) * (LIDDED.has(name) ? this.tide : 1) * (name === "hull" ? .30 + .85 * clamp(this.speed / 4.2) : 1), this.ctx.currentTime, slow); if (name === "hull") b.src.playbackRate.setTargetAtTime(.82 + .07 * Math.min(5, this.speed), this.ctx.currentTime, slow); }
+  #set(name, b, slow) { b.gain.gain.setTargetAtTime((this.nothing ? 0 : this.ducked ? Math.min(b.level, Math.max(LOUDEST, SCORES[this.id].bedLevel)) : b.level) * (LIDDED.has(name) ? this.tide : 1) * (name === "hull" ? .30 + .85 * clamp(this.speed / 4.2) : 1), this.ctx.currentTime, slow); if (name === "hull") b.src.playbackRate.setTargetAtTime(.82 + .07 * Math.min(5, this.speed), this.ctx.currentTime, slow); }
   #roll(name, b) { if (this.mode === "silent" || !this.shelf.find(name, 0)) return; const c = this.ctx, t = c.currentTime; b.src = c.createBufferSource(); b.src.buffer = this.shelf.buffer; b.src.loop = true; b.gain = c.createGain(); b.gain.gain.setValueAtTime(0, t); this.#set(name, b, .8); b.src.connect(b.gain).connect(LIDDED.has(name) ? this.bedLid : this.fx); b.src.start(t, Math.random() * 5); }
   #ground() { const s = SCORES[this.id], own = this.mode === "own" ? .75 : 1; for (const [name, b] of this.beds) if (name !== s.bed && name !== s.near && !(name === "hull" && s.hull)) { b.stays = 0; b.until = Math.min(b.until, this.ctx.currentTime); } this.#bed(s.bed, s.bedLevel * own); if (s.near) this.#bed(s.near, s.nearLevel * own); if (s.hull) this.#bed("hull", s.hull * own); }
   #flow(hz, level, slow) { const t = this.ctx.currentTime; this.bedLid.frequency.setTargetAtTime(hz, t, slow); this.tide = level; for (const [name, b] of this.beds) if (b.src && LIDDED.has(name)) this.#set(name, b, slow); }
@@ -208,7 +220,7 @@ export class Sound {
 
   /** Once per frame, in the menu too. play: the rules while a row is on, null otherwise. progress: how far through the world, 0 to 1. speed: metres a second. */
   tick(dt, play = null, progress = this.progress, speed = play ? 3.5 : 0) {
-    this.idle = play ? 0 : this.idle + dt; this.progress = progress;
+    this.idle = play || this.ducked ? 0 : this.idle + dt; this.progress = progress;
     if (!!play !== this.rowing) { this.rowing = !!play; if (play && this.mode === "own") this.songs.play(); else if (!play) this.songs.pause(); }
     const own = this.mode === "own", c = this.ctx;
     if (own && this.songs.playing && this.ear) { this.ear.getByteFrequencyData(this.bins); this.pulse.hear(this.bins, c.sampleRate / 1024, dt); } else { const b = this.band, music = b && this.mode === "full"; this.pulse.feel(play ? (music ? .15 + .85 * b.heat : .2 + .8 * Math.min(1, this.streak / 20)) * (play.resting > 6 ? .2 : 1) : 0, Math.max(this.kick, music ? b.pulse * .8 : 0), dt); this.kick = 0; }

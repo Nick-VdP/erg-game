@@ -34,9 +34,9 @@ const halfWidth = s => blend(WIDE, s) + .7 * (noise(s / 40, 5) - .5) + 32 * basi
 const at = (m, side, kind, r, o) => ({ s: m * U, side, kind, r, ...o });
 export const PLACES = [
   at(268, 0, "gate", 5), at(905, 0, "tunnel", 60), at(1125, -1, "church", 14), at(1330, 1, "square", 15), at(1545, 1, "canal", 6), at(1755, -1, "canal", 6), at(2030, 1, "canal", 6),
-  at(2730, 0, "gate", 5), at(2985, -1, "square", 13), at(3620, -1, "palms", 17), at(4395, -1, "church", 14), at(4940, -1, "opera", 33), at(5520, -1, "mural", 23), at(5400, 1, "canal", 6), at(6530, -1, "light", 12), at(6790, -1, "canal", 6),
+  at(2730, 0, "gate", 5), at(2985, -1, "square", 13), at(3620, -1, "palms", 17), at(4395, -1, "church", 14), at(4940, -1, "opera", 33), at(5520, -1, "square", 15), at(5400, 1, "canal", 6), at(6530, -1, "light", 12), at(6790, -1, "canal", 6),
   at(7170, 1, "canal", 6), at(7330, -1, "square", 15), at(7840, -1, "palms", 17), at(8190, 0, "gate", 5), at(8480, 1, "square", 13), at(8900, 1, "canal", 6), at(9140, -1, "canal", 6), at(9540, -1, "opera", 33),
-  at(11100, -1, "light", 12), at(11330, -1, "canal", 6), at(11560, 1, "canal", 6), at(11920, -1, "church", 14), at(12260, -1, "canal", 6), at(12700, -1, "palms", 17), at(12990, 0, "gate", 5), at(13230, -1, "square", 13), at(13615, -1, "mural", 23), at(13850, 1, "canal", 6), at(14385, 0, "moon", 0),
+  at(11100, -1, "light", 12), at(11330, -1, "canal", 6), at(11560, 1, "canal", 6), at(11920, -1, "church", 14), at(12260, -1, "canal", 6), at(12700, -1, "palms", 17), at(12990, 0, "gate", 5), at(13230, -1, "square", 13), at(13645, -1, "mural", 30), at(13850, 1, "canal", 6), at(14385, 0, "moon", 0),
 ];
 const places = (s0, s1) => PLACES.filter(p => p.s + p.r > s0 && p.s - p.r < s1);
 export const operas = (s0, s1) => PLACES.filter(p => p.kind === "opera" && p.s >= s0 && p.s < s1).map(p => ({ ...p, i: p.s }));
@@ -104,7 +104,7 @@ function streets(B, s0, index) {
       const n = [0, 7, 6, 5][row];
       for (let i = 0; i < n; i++) {
         const s = s0 + (i + .5) * CHUNK / n, r = k => h2(index * 3.1 + i * 7.7 + row * 17 + side, k), v = quay(s, side) + 10.5 + (row - 1) * 12 + r(1) * 2; if (nearTower(s, 11) && row < 3) continue;
-        if (places(s, s).some(p => (p.side === side) && ((["opera", "church", "palms", "light"].includes(p.kind) && row < 3) || (p.kind === "canal" && Math.abs(s - p.s) < 9)))) continue;
+        if (places(s, s).some(p => (p.side === side) && ((["opera", "church", "palms", "light", "mural"].includes(p.kind) && row < 3) || (p.kind === "canal" && Math.abs(s - p.s) < 9)))) continue;
         const y = hill(s, side, row), f = frame(s, side, s0); seed(index * 911 + i * 13 + row * 101 + side); const o = { w: CHUNK / n * (.8 + .3 * r(2)), d: 8, floors: 3 + Math.floor(r(3) * 3.2), fh: 3.6, y, wall: T.C.wall[Math.floor(r(4) * 10)], shape: ["gable", "hip", "gable", "flat"][Math.floor(r(5) * 4)], detail: row === 1 ? 1 : 0, wake: .1 };
         B.tf = p => f([p[0], p[1], p[2] + v]); T.house(B, { ...o, from: row === 1 ? Math.max(0, o.floors - 3) : 0 }); if (r(6) < .06) T.onion(B, [0, y + o.floors * 3.6, 4], 3, pick([C.gold, C.wall[3], C.wall[2]]), 10); B.tf = null;
       }
@@ -138,7 +138,7 @@ function things(B, s0) {
   // what hangs across the water
   const L = look(s0 + CHUNK / 2);
   for (let j = Math.ceil(s0 / 5.6); j * 5.6 < s0 + CHUNK; j++) {
-    const s = j * 5.6, kind = kindAt(s), r = h2(j, 7); if (under(s) || BRIDGES.some(b => Math.abs(b.s - s) < 5)) continue; seed(j * 13 + 5);
+    const s = j * 5.6, kind = kindAt(s), r = h2(j, 7); if (under(s) || PLACES.some(p => p.kind === "mural" && s > p.s - 96 && s < p.s + 14) || BRIDGES.some(b => Math.abs(b.s - s) < 5)) continue; seed(j * 13 + 5);
     if (kind === "market") across(B, s, s0, 9.6 + 1.6 * r, 1.5 + r, 12, { r: .4, kinds: r < .25 ? [3, 0] : [0, 1, 2], warm: .55, t: u => .15 + .8 * Math.abs(u - .5) });
     else if (kind === "back" && r < .5) { const a = frame(s, -1, s0)([0, 7.2 + r * 5, quay(s, -1) - .1]), b = frame(s + rr(-4, 4), 1, s0)([0, 7.4 + r * 4, quay(s, 1) - .1]); T.washing(B, a, b, .8, 9 + Math.floor(r * 8)); }
     else if (kind === "back" && r > .86) across(B, s, s0, 8.4, 1.2, 6, { r: .28, kinds: [0, 3], cols: [C.moon, C.paper[2]], warm: .5 });
@@ -177,7 +177,7 @@ function pieces(t) {
     else if (p.kind === "opera") { B.tf = back(5.2); T.opera(B); B.tf = null; within(B, o => f([o[0], o[1], o[2] - 7.4]), () => within(B, T.set(0, 0, 0, .55, .86), () => T.shell(B))); }
     else if (p.kind === "palms") { B.tf = back(q - 3); T.palmhouse(B); }
     else if (p.kind === "light") { B.tf = back(1); T.lighthouse(B, [0, 0, 2]); }
-    else if (p.kind === "mural") { B.tf = back(q); within(B, T.set(9, 0, 9, .98), () => T.mural(B)); T.tub(B, [-6, TOP, 9], 4.2, true); T.tub(B, [-14, TOP, 8], 3.6, true); for (const u of [-17, -4]) T.lamppost(B, [u, TOP, .5], 3.4); for (let i = 0; i < 3; i++) within(B, T.set(-16 + i * 7, 0, 15), () => T.house(B, { w: 6.8, floors: 4, fh: 3.4, wall: pick(C.wall), shape: pick(ROOFS), shutter: pick(C.wall) })); }
+    else if (p.kind === "mural") { B.tf = back(q); within(B, T.set(3, 0, 8.2, .72), () => T.mural(B)); for (let i = 0; i < 9; i++) within(B, T.set(i < 5 ? -27 + i * 6.7 : 15.5 + (i - 5) * 6.7, 0, i < 5 ? 19 : 0), () => T.house(B, { w: 6.6, floors: 3 + i % 2, fh: 3.4, wall: pick(C.wall), shape: pick(ROOFS), shutter: pick(C.wall) })); }      // an open square, so that the wall is seen from far off
     else if (p.kind === "square") { B.tf = back(q); T.fountain(B, [0, TOP, 3.2]); for (const u of [-10, -6, 6, 10]) T.tub(B, [u, TOP, 1.5 + Math.abs(u) * .3], 3.6, true); for (const u of [-1, 1]) { within(B, T.set(u * 12, 0, 8, u * .5), () => T.house(B, { w: 9, d: 7, floors: 4, fh: 3.6, wall: pick(C.wall), shape: pick(["step", "bell"]), shop: 1, awning: pick(C.wall), balcony: 2 })); } within(B, T.set(0, 0, 12), () => T.house(B, { w: 13, d: 8, floors: 4, fh: 4.2, wall: pick(C.noble), shape: "flat", arch: 1, arcade: 1, balcony: 2, jet: 0 })); for (let i = 0; i < 5; i++) T.strung(B, [Math.cos(i * 1.257) * 9, 8.5, 4 + Math.sin(i * 1.257) * 6], [0, 11.5, 4], 1.2, 7, { warm: .4, r: .3 }); }
     else if (p.kind === "canal") {      // a side canal, seen in passing
       B.tf = f; const n = 9; for (let i = 0; i < n; i++) { const a = 1 + i * 6, b = a + 6; B.quad([-3.6, -.02, a], [3.6, -.02, a], [3.6, -.02, b], [-3.6, -.02, b], [.012, .035, .085], [0, .9, 0]); T.shine(B, .2 + R() * .6, () => { for (let k = 0; k < 3; k++) { const u = rr(-2.8, 2.8), v = rr(a, b), h = rr(.8, 2.4); B.quad([u - .16, .02, v - h], [u + .16, .02, v - h], [u + .1, .02, v + h], [u - .1, .02, v + h], pick(C.lamp), [rr(.25, .6), 0, 0]); } }); for (const e of [-1, 1]) { B.quad([e * 3.6, -.5, a], [e * 3.6, -.5, b], [e * 3.6, TOP, b], [e * 3.6, TOP, a], pick(C.stone)); B.quad([e * 3.6, TOP, a], [e * 3.6, TOP, b], [e * 5, TOP, b], [e * 5, TOP, a], pick(C.pave)); } }
@@ -259,61 +259,44 @@ function light(s) {
 }
 
 // ---- what the city asks for. Its own wishes are hard pulls with threefold points; the quiet streets ask for the opposite
-const ASKS = [      // [metre, kind, type, n, call, done, what the voice says]
-  [282, "wake", "strong", 5, "5 strong: triple score", "The whole market!", "They hang up lanterns when there is no moon. Wake them."],
-  [1125, "show", "strong", 5, "5 strong: triple score", "They love you!"],
-  [1790, "quiet", "soft", 5, "5 long glides", "There she is", "Watch what she does when it is quiet."],
-  [2290, "forge", "strong", 6, "Feed the fire! 6 strong", "What a blaze!"],
-  [2880, "dragon", "even", 6, "Drums! 6 even strokes", "It dances!", "That dragon only dances if you keep time."],
-  [3440, "quiet", "soft", 5, "5 long glides", "Listen"],
-  [4085, "race", "strong", 8, "Race them! 8 strong", "First!", "They like to race here. You don't have to win."],
-  [4890, "aria", "even", 6, "6 even strokes", "Bravo!"],
-  [5085, "show", "strong", 5, "Encore! 5 strong pulls", "Bravissimo!"],
-  [5600, "quiet", "soft", 5, "5 long glides", "There she is"],
-  [6020, "fire", "strong", 7, "7 strong: triple score", "What a night!"],
-  [7110, "show", "strong", 6, "6 strong: triple score", "More! More!"],
-  [7650, "glide", "rest", 6, "Rest. Look up.", "All of them"],
-  [8330, "dragon", "even", 8, "Drums! 8 even strokes", "It dances!"],
-  [8960, "quiet", "soft", 5, "5 long glides", "There she is"],
-  [9480, "aria", "even", 6, "6 even strokes", "Bravo!"],
-  [9690, "show", "strong", 7, "Encore! 7 strong pulls", "Bravissimo!"],
-  [9980, "globe", "hold", 6, "6 equal pulls", "A moon of glass!", "They blow moons out of glass here."],
-  [10560, "fire", "strong", 8, "8 strong: triple score", "What a night!"],
-  [11360, "quiet", "soft", 6, "6 long glides", "There she is"],
-  [11805, "race", "strong", 9, "Race them! 9 strong", "Champion!"],
-  [12600, "glide", "rest", 6, "Rest. Look up.", "All of them"],
-  [13720, "quiet", "soft", 6, "6 long glides", "Almost"],
-].map(([m, kind, type, n, call, done, say]) => ({ s: m * U, kind, type, n, call, done, say, points: type === "strong" ? 1500 : undefined }));
+const ASKS = [      // [metre, kind, type, n, how: said below the sign, every time]
+  [282, "wake", "strong", 5],
+  [1125, "show", "strong", 5],
+  [1790, "quiet", "soft", 5],
+  [2290, "forge", "strong", 6],
+  [2880, "dragon", "even", 6],
+  [3440, "quiet", "soft", 5],
+  [4085, "race", "strong", 8],
+  [4890, "aria", "even", 6],
+  [5085, "show", "strong", 5],
+  [5600, "quiet", "soft", 5],
+  [6020, "fire", "strong", 7],
+  [7110, "show", "strong", 6],
+  [7650, "glide", "rest", 6, "look up"],
+  [8330, "dragon", "even", 8],
+  [8960, "quiet", "soft", 5],
+  [9480, "aria", "even", 6],
+  [9690, "show", "strong", 7],
+  [9980, "globe", "hold", 6],
+  [10560, "fire", "strong", 8],
+  [11360, "quiet", "soft", 6],
+  [11805, "race", "strong", 9],
+  [12600, "glide", "rest", 6, "look up"],
+  [13720, "quiet", "soft", 6],
+].map(([m, kind, type, n, how]) => ({ s: m * U, kind, type, n, how, points: type === "strong" ? 1500 : undefined }));
 export const LAST = END - 322, BREAK = END - 96;      // the last wish of the city, and where the rope has to break at the latest
-ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, call: "7 strong: triple score", done: " ", points: 0, seconds: 90 });
+ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, points: 0, seconds: 90 });
 /** Where the racing crews row beside you, and where the paper dragon walks along: [from, to], in units. */
-export const RACES = [[4030, 4430], [11745, 12200]].map(r => r.map(m => m * U)), DRAGONS = [[2840, 3170], [8290, 8690]].map(r => r.map(m => m * U));
+export const RACES = [[4030, 4262], [11745, 12200]].map(r => r.map(m => m * U)), DRAGONS = [[2840, 3170], [8290, 8690]].map(r => r.map(m => m * U));
 export const CHILD = 2662 * U, GLOBE = 10103 * U;
 
 const city = defineWorld({      // lane: under the bridges the viewer keeps to the middle, where the arch is high
   id: "city", lane: 4.4, name: "Lantern City", metres: 15000, centre, halfWidth, scenery, light, horizon: false, rise: .07,
   kept: s => s > END - 330 || PLACES.some(p => (p.kind === "tunnel" || p.kind === "gate" || p.kind === "opera") && Math.abs(s - p.s) < p.r),
   water: [[.10, .16, .24], [.030, .070, .150], [.010, .024, .070]], view: { pitch: -.105, fov: 46 },
-  marks: ["Cat", "Bell", "Clock", "Swan", "Fiddler's", "Mirror", "Salt", "Baker's", "Curtain", "Ember", "Rope", "Star", "Flag", "Candle", "Hook"], markWord: "Tower",
-  boost: { name: "Encore", call: "3 big pulls!" },
+  marks: ["Bell", "Cat", "Clock", "Swan", "Violin", "Salt", "Mirror", "Flower", "Bread", "Glass", "Rope", "Star", "Flag", "Candle", "Hook"], markWord: "Tower",
   challenges: (s0, s1) => ASKS.filter(c => c.s >= s0 && c.s < s1),
-  before: [        // what the menu says until you have rowed this far
-    [0, "A whole city, half asleep. It is afraid of the dark, so it learned to make lanterns."],
-    [1000, "They have seen her now. Every window on the grand canal is open."],
-    [3300, "They cheer when you pull hard. She does not like the noise. You do, a little."],
-    [5800, "Every evening there is music for you. No one has asked where you are taking her."],
-    [8800, "They have offered you a house on the water. With a hook beside the door."],
-    [11700, "She is quieter every evening. The city is louder. You sleep very well here."],
-    [14000, "Tomorrow they want to thank you, at the great tower. They say to bring her."],
-  ],
-  beats: [
-    { at: 18, say: "Quiet. They are asleep." }, { at: 78, say: "There. A window. One more pull." }, { at: 640, say: "Paper moons. Everybody has one." }, { at: 890, say: "Enjoy the quiet. It gets loud after this." },
-    { at: 978, do: "hello" }, { at: 1030, say: "You woke a whole city. Try to look innocent." }, { at: 1430, say: "Don't bow. You are rowing." }, { at: 1585, say: "See the big tower? A lamp post. They forgot the lamp." },
-    { at: CHILD / U + 14, say: "A child let go of a light. It is following you." }, { at: 3640, say: "No clapping in here. Hear her?" }, { at: 4434, say: "Oars up. That is how rowers clap." }, { at: 5310, say: "She has gone dim. I can see it from here." },
-    { at: 5497, say: "Look at the painting. The small one, with half a rope." }, { at: 6480, say: "Best score of your life, I expect." }, { at: 6840, say: "You could stay. They would name a bridge after you." }, { at: 7628, say: "Nothing to pull for in here." }, { at: 8120, say: "They clap for you. She pays for it." },
-    { at: 10128, say: "Pretty. Not her." }, { at: 11240, say: "It takes her longer to come back now." }, { at: 13590, say: "They had her here once. They took very good care of her." },
-    { at: 14110, say: "That hook is for her. They have polished it." }, { at: 14330, say: "Their paper moon is brighter than her now." }, { at: 14640, say: "I know what it is like. Wanting to keep her." },
-  ],
-  after: { crossing: "dark" },      // and nobody says anything
+  beats: [{ at: 978, do: "hello" }],
+  after: { crossing: "dark" },
 });
 export default city;

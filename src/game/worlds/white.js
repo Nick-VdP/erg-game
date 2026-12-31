@@ -163,53 +163,32 @@ function light(s) {
 
 // ---- what this place asks for. Few strokes, and long ones; only once does it want force.
 const asks = [
-  [130, "glide", "soft", 3, "3 long glides", "Like that", "See how far the light runs after one pull."],
-  [1608, "bolt", "hold", 5, "5 equal pulls", "At last", "That lightning never landed. Help it down."],
-  [2432, "beam", "even", 6, "6 even strokes", "Round it goes", "That lamp stopped in the middle of its turn."],
-  [3440, "north", "soft", 5, "5 long glides", "All yours", "The sky moves when you do."],
-  [WHALE / U, "whale", "rest", 8, "Rest. Look down.", "It came to see"],
-  [4590, "falls", "hold", 5, "5 equal pulls", "It runs"],
-  [5270, "flowers", "soft", 4, "4 long glides", "They noticed", "Go by slowly. They have never been looked at."],
-  [6350, "wall", "strong", 5, "5 strong pulls", "Open", "The ice has shut the way. You may knock."],
-  [7310, "needles", "even", 6, "6 even strokes", "In tune"],
-  [YARD / U, "yard", "rest", 11, "Rest. Look back.", "All of them"],
-  [SUN[0] / U, "sun", "hold", 5, "5 equal pulls", "Good morning", "It has been night here for years. That is long enough."],
-  [11650, "herd", "soft", 4, "4 long glides", "There they go"],
-  [12830, "tunnel", "soft", 5, "5 long glides", "Not a sound", "It thinks it is still falling. Go through quietly."],
-  [13440, "falls", "hold", 6, "6 equal pulls", "All of it runs"],
-  [EDGE / U - 78, "edge", "soft", 3, "3 long glides", "Let it run", "Take three. Then keep your hands still."],
-].map(([m, kind, type, n, call, done, say]) => ({ s: Math.round(m * U), kind, type, n, call, done, say, ...(kind === "edge" ? { seconds: 120 } : {}) }));
-/** What is said at the empty boat. Only the actors know when: it waits for you to look. */
-export const TRUTH = [[5, "That is your river down there."], [11, "See the light go across? That was you. Every evening."], [18.5, "She was never lost. I let her down to you."], [26, "I got too old to lift her. You never missed a day."]];
-const NAMES = [...I.KINDS.map(k => `${k} Boat`), "Empty Boat", "First Sun", "Three Suns", "Great Wave", "Last Ridge", "The Edge"];
+  [130, "glide", "soft", 3],
+  [1608, "bolt", "hold", 5],
+  [2432, "beam", "even", 6],
+  [3440, "north", "soft", 5],
+  [WHALE / U, "whale", "rest", 8, "look down"],
+  [4590, "falls", "hold", 5],
+  [5270, "flowers", "soft", 4],
+  [6350, "wall", "strong", 5],
+  [7310, "needles", "even", 6],
+  [YARD / U, "yard", "rest", 11, "look back"],
+  [SUN[0] / U, "sun", "hold", 5],
+  [11650, "herd", "soft", 4],
+  [12830, "tunnel", "soft", 5],
+  [13440, "falls", "hold", 6],
+  [EDGE / U - 78, "edge", "soft", 3],
+].map(([m, kind, type, n, how]) => ({ s: Math.round(m * U), kind, type, n, how, ...(kind === "edge" ? { seconds: 120 } : {}) }));
+const NAMES = [...I.KINDS.map(k => `${k} Boat`), "Empty Boat", "First Sun", "Three Suns", "Great Wave", "Last Hill", "The Edge"];
 
 const white = defineWorld({
   id: "white", name: "The White", metres: 15000, travel: "ice", surface: "ice",
   centre, halfWidth, waterY, dry, kept, land, paint, scenery, light,
   water: [[.30, .66, .78], [.05, .24, .42], [.008, .045, .12]], rise: .02, horizon: false, view: { dist: 13.5, high: 4.3, pitch: -.13, fov: 45 },
-  marks: NAMES, markWord: "", boost: { name: "North wind", call: "3 big pulls!" },
+  marks: NAMES, markWord: "",
   challenges: (s0, s1) => asks.filter(c => c.s >= s0 && c.s < s1),
-  before: [
-    [0, "Through the ice, and out on top of it. Your boat stands on runners now. One pull goes a long way."],
-    [1000, "Somewhere behind you the birds are flying again. It is less quiet than it was."],
-    [3000, "Boats stand in the ice, each with the end of a rope. None of those ropes broke."],
-    [6000, "The boats are getting older. All of them towed the same thing."],
-    [9000, "It has gone very quiet. Someone was here not long ago."],
-    [10050, "She was never lost. The last one to tow her grew too old, and let her down to the one who rowed every day."],
-    [11000, "The sun is up. It is the same ice, and you are the same two."],
-    [13900, "The ice ends somewhere ahead. Beyond it there is only sky."],
-  ],
-  beats: [
-    // what is said about a boat, or before a rest, comes ahead of the call and never asks anybody to stop
-    { at: 294, say: "Everything here stays as it was left." }, { at: 344, say: "Until she comes by." }, { at: 974, say: "A good boat. Somebody got out and never came back." }, { at: 2210, say: "They went home for supper. It is still on the table." },
-    { at: 2980, say: "See the rope? Cut, not broken. The rest of it went on." }, { at: 3908, say: "There is somebody under you." }, { at: 4974, say: "A ferry. The same water, back and forth, every day. Imagine." },
-    { at: 6976, say: "That one is made of grass. It towed her too." }, { at: 8458, say: "Rowers sit facing backwards. It has its uses." }, { at: 8976, say: "I never found out what that is. It has a rope." },
-    { at: 9140, say: "I will be quiet for a while." }, { at: HERE / U - 20, do: "truth" },
-    { at: 10190, say: "I should have asked you. You would have said no." }, { at: 10330, say: "You can be angry. I would be." }, { at: 10560, say: "I looked for someone strong. Then I looked for someone who keeps coming back." },
-    { at: 11330, say: "That empty boat was mine. I went on by foot." }, { at: 11978, say: "Three suns. Only one of them means it." }, { at: 12330, say: "That is not a hill." }, { at: 13300, say: "It was my rope for fifty years. My voice got into it." },
-    { at: 13978, say: "This is the last of the ice. After it, nothing." }, { at: 14480, say: "That is the edge. I was afraid of it every single time." },
-  ],
-  after: { crossing: "storm" },      // and nobody says anything
+  beats: [{ at: HERE / U - 2, do: "truth" }],
+  after: { crossing: "storm" },
 });
 white.level = waterY;      // nothing runs dry here: dry() tells how much snow lies on the ice
 white.markName = i => NAMES[(i - 1) % NAMES.length];
