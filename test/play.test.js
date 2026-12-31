@@ -38,7 +38,7 @@ test("clean strokes fill the boost, and three strong pulls let it go once", () =
   row(p, 2, { power: 120 * BIG + 5 }); assert.equal(boost.length, 0);
   row(p, 1, { power: 120 * BIG + 5 }); assert.equal(boost.length, 1);
   assert.equal(p.charge, 0); assert.ok(p.multiplier >= 2);
-  p.tick(31); assert.equal(p.boost, 0);
+  for (let i = 0; i < 31; i++) { p.resting = 0; p.tick(1); } assert.equal(p.boost, 0);
 });
 test("the strong pulls the game asks for do not raise what counts as even", () => {
   const p = new Play(); p.time = WARM + 1;
@@ -56,7 +56,7 @@ test("a big crystal needs three clean strokes in a row, then runs out", () => {
   const p = new Play();
   assert.equal(p.pass({ big: true, kind: 0 }), false);
   row(p, 3); assert.equal(p.pass({ big: true, kind: 0 }), true);
-  assert.equal(p.power, "tailwind"); p.tick(41); assert.equal(p.power, null);
+  assert.equal(p.power, "tailwind"); for (let i = 0; i < 41; i++) { p.resting = 0; p.tick(1); } assert.equal(p.power, null);
 });
 test("the first stroke, which comes without timing, and a stroke without power do no harm", () => {
   const p = new Play();
@@ -147,4 +147,10 @@ test("a real first row plays through", { skip: !existsSync(real) }, () => {
   for (const l of readFileSync(real, "utf8").trim().split("\n")) { const [t, id, h] = l.split(" "); erg.feed(parseInt(id, 16), Uint8Array.from(h.match(/../g), x => parseInt(x, 16)), +t); }
   assert.equal(p.strokes, 14);
   console.log(`real row: ${p.clean} of ${p.strokes} clean, best streak ${p.best}, score ${p.score}: ${graded.map(g => (g.clean ? "clean" : g.even ? "rushed" : "uneven")).join(" ")}`);
+});
+test("a boost and a power-up wait while the player drinks", () => {
+  const p = new Play(); row(p, 8); p.boost = 20; p.power = "magnet"; p.powerLeft = 20; p.drive(1000); p.recovery(1001); p.resting = 0;
+  for (let i = 0; i < 600; i++) p.tick(.1);                    // a minute without a pull
+  assert.ok(p.boost > 13 && p.boost < 15 && p.powerLeft > 13, `${p.boost} and ${p.powerLeft}`);
+  p.drive(1062); for (let i = 0; i < 50; i++) p.tick(.1); assert.ok(p.boost < 10);
 });

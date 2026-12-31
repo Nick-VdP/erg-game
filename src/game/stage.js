@@ -14,8 +14,8 @@ import { Halos, Moon, Rope } from "./moon.js";
 const AHEAD = 500, BEHIND = 46, BACK = 512;
 export const TINT = [[1, .62, .16], [1, .32, .62], [.25, .95, .85]];
 
-/** The nearest place to x at s that is over the water, a little away from the bank. A world without banks close by can say how far from the middle that is: lane. */
-const overWater = (w, x, s) => { const c = w.centre(s), room = w.lane ?? Math.max(2, w.halfWidth(s) - 1.7); return c + clamp(x - c, -room, room); };
+/** The nearest place to x at s that is over the water, a little away from the bank. A world without banks close by can say how far from the middle that is: lane, a number or a function of s. */
+const overWater = (w, x, s) => { const c = w.centre(s), room = typeof w.lane === "function" ? w.lane(s) : w.lane ?? Math.max(2, w.halfWidth(s) - 1.7); return c + clamp(x - c, -room, room); };
 
 export class Stage {
   constructor(R) {
@@ -64,7 +64,7 @@ export class Stage {
   enter(index, metres) {
     for (const a of this.sources) for (const [k, t] of a.live) this.#leave(a, k, t);
     this.safely(() => this.actors?.dispose?.());
-    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.behind = null; this.hush = false; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
+    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.R.ownSky = false; this.behind = null; this.hush = false; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
     for (const pair of this.chunks.values()) for (const m of pair) this.remove(m);
     this.chunks.clear(); this.waiting.clear();
     this.skyward = null; this.bare = false; this.index = index; this.w = this.home ? HOME : WORLDS[index]; this.s = metres * UNITS_PER_METRE; this.base = Math.floor(this.s / BACK) * BACK;
@@ -151,7 +151,7 @@ export class Stage {
     if (this.lampCol && this.boat.lamp(this.lampAt ??= new Vector3())) this.halos.add(this.lampAt.x, this.lampAt.y, this.lampAt.z, 1.5, this.lampCol, .55 + .08 * Math.sin(this.time * 3.1) * Math.sin(this.time * 7.3));
     let m = mood(w, this.s); if (this.tweak) m = this.safely(() => this.tweak(m)) || m; this.mood = m; this.R.setMood(m);
     this.moon.where = this.skyward || (o.menu || (this.still > 3 && !this.moonAt) ? "beside" : this.moonAt || "tow"); this.moon.bright = .75 + Math.min(o.streak || 0, 15) * .03 + this.boost * .3; this.safely(() => this.moon.tick(dt, this, m));
-    for (const a of this.sources) this.safely(() => this.#along(a, dt));
+    U.uLamp2.value.w = 0; for (const a of this.sources) this.safely(() => this.#along(a, dt));      // an actor may light this lamp in its tick; a big crystal close by, or the boost, takes it over
     this.safely(() => this.actors?.tick?.(dt, o));
     this.#items(o, dt); this.#drops(dt);
     U.uTime.value = this.time; U.uCalm.value += ((o.calm ? .25 : 1) - U.uCalm.value) * Math.min(1, dt); U.uPlane.value = this.w.level(this.s, this.s); U.uDrop.value = this.w.full ? 0 : DROP;
@@ -209,7 +209,7 @@ export class Stage {
     this.flying = this.flying.filter(f => !f.done);
     this.small.count = n; this.small.instanceMatrix.needsUpdate = true; tint.needsUpdate = true;
     const U = this.R.U;
-    if (this.boost > .02 && (!lamp || lamp.d > 25)) { U.uLamp2.value.set(this.pos.x, this.pos.y + .6, this.pos.z, 5 * this.boost); U.uLampCol2.value.set(1, .62, .16, 1); } else if (lamp) { U.uLamp2.value.set(lamp.p.x, lamp.p.y, lamp.p.z, 7); U.uLampCol2.value.set(...lamp.c, 1); } else U.uLamp2.value.w = 0;
+    if (this.boost > .02 && (!lamp || lamp.d > 25)) { U.uLamp2.value.set(this.pos.x, this.pos.y + .6, this.pos.z, 5 * this.boost); U.uLampCol2.value.set(1, .62, .16, 1); } else if (lamp) { U.uLamp2.value.set(lamp.p.x, lamp.p.y, lamp.p.z, 7); U.uLampCol2.value.set(...lamp.c, 1); }
     this.nextBig = lamp ? lamp.d : Infinity;
   }
   #drops(dt) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { Sound } from "../src/game/sound.js";
 import { Voice, best, lasts, suits } from "../src/game/voice.js";
 import { KIT, LOOPS, VOICED, hertz } from "../src/game/sound/make.js";
@@ -84,8 +84,8 @@ function asked(text) {
   return names;
 }
 test("effects: every sound that the actors of a world call for exists, and the world has it ready", () => {
-  const files = { river: ["river", "home"], empty: ["empty", "empty-ending", "empty-sky", "empty-figures", "empty-earth"] }; let all = 0;
-  for (const w of WORLDS) for (const file of files[w.id] ?? [w.id]) for (const n of asked(readFileSync(new URL(`../src/game/actors/${file}.js`, import.meta.url), "utf8"))) { all++; assert.ok(effect(n), `${file}.js asks for "${n}"`); assert.ok(HEARD[w.id].includes(n) || n === "crystal", `"${n}" is not in HEARD.${w.id}`); }
+  const root = new URL("../src/game/actors/", import.meta.url), files = readdirSync(root); let all = 0;
+  for (const w of [...WORLDS, { id: "home" }]) for (const file of files.filter(f => f === `${w.id}.js` || f.startsWith(`${w.id}-`))) for (const n of asked(readFileSync(new URL(file, root), "utf8"))) { all++; assert.ok(effect(n), `${file} asks for "${n}"`); assert.ok(HEARD[w.id].includes(n) || n === "crystal", `"${n}" is not in HEARD.${w.id}`); }
   assert.ok(all > 60, `${all}`);
 });
 test("effects: over the player's own music nothing has a pitch", () => {
@@ -96,6 +96,50 @@ test("effects: over the player's own music nothing has a pitch", () => {
 test("effects: with the game's music every note asks for an instrument that exists", () => {
   const fake = { oars: "water", still() {}, tone: (on, which, low, level) => { assert.ok(KIT[on] && !KIT[on].free, on); assert.ok(level > 0 && level < .4); }, toll: (on, which, low, level) => { assert.ok(KIT[on] && !KIT[on].free, on); assert.ok(level > 0 && level < .4); }, tune: on => assert.ok(KIT[on] && !KIT[on].free, on), rung: on => assert.ok(KIT[on] && !KIT[on].free, on), hit: (n, level) => { assert.ok(KIT[n]?.free, n); assert.ok(level > 0 && level < 1, n); } };
   for (const e of Object.values(EFFECTS)) for (let i = 0; i < 9; i++) e.full?.(fake, i % 2 ? .3 : 1, i);
+});
+
+// ---- the whole of it, on a loudspeaker that only counts
+/** An AudioContext without sound: it remembers what was started, and ends it when its time is over. */
+function speaker() {
+  const param = v => ({ value: v, setTargetAtTime(x) { this.value = x; }, setValueAtTime(x) { this.value = x; } }), node = more => ({ connect: to => to, disconnect() {}, gain: param(1), frequency: param(0), Q: param(0), pan: param(0), playbackRate: param(1), threshold: param(0), knee: param(0), ratio: param(0), attack: param(0), release: param(0), ...more });
+  const c = { currentTime: 0, sampleRate: 8000, state: "running", destination: {}, started: [], playing: new Set(), oscillators: 0, resume: async () => {}, suspend: async () => {}, createBuffer: (n, length, rate) => ({ length, duration: length / rate, numberOfChannels: n, copyToChannel() {} }), createPeriodicWave: () => ({}), createOscillator() { c.oscillators++; return node({ start() {}, stop() {}, setPeriodicWave() {} }); },
+    createBufferSource() { const n = node({ loop: false, start(t = 0) { n.at = t; n.end = n.loop ? Infinity : t + n.buffer.duration / n.playbackRate.value; c.started.push(n); c.playing.add(n); }, stop(t = 0) { n.end = Math.min(n.end, t); } }); return n; },
+    /** Lets time pass. */
+    go(dt) { c.currentTime += dt; for (const n of c.playing) if (n.end <= c.currentTime) { c.playing.delete(n); n.onended?.({ target: n }); } } };
+  for (const k of ["Gain", "BiquadFilter", "Convolver", "WaveShaper", "DynamicsCompressor", "StereoPanner", "Analyser"]) c[`create${k}`] = () => node(); return c;
+}
+const LONG = {}; const lasting = name => LONG[name] ??= KIT[name].make(8000, KIT[name].at[0])[0].length;
+globalThis.Worker = class { postMessage({ name, at }) { queueMicrotask(() => this.onmessage({ data: { name, at, channels: [new Float32Array(name === "room" ? 100 : LOOPS.has(name) ? 40000 : lasting(name))] } })); } };
+const ready = async (mode, world = "river", progress = .3) => { const ctx = speaker(), s = new Sound({ context: ctx, store: store({ "erg-sound": JSON.stringify({ mode, volume: 1 }) }) }); s.world(world, progress); s.start(); await s.shelf?.settled(); const kit = n => { for (const [name, all] of s.shelf.kits) if (all.some(([, b]) => b === n.buffer)) return name; return "?"; }; return { s, ctx, kit }; };
+const PLAY = () => ({ streak: 0, boost: 0, resting: 0 });
+/** Rows for so many seconds; every(t) is called on the way. */
+function rowing({ s, ctx }, seconds, { play = PLAY(), every = () => {}, beat = 2.7, dt = 1 / 20, progress = () => .3, speed = 4 } = {}) { let next = 0, back = 1e9; for (let t = 0; t < seconds; t += dt) { ctx.go(dt); if (t >= next) { next += beat; back = t + beat * .33; s.drive(.6); } if (t >= back) { back = 1e9; s.recovery(); s.graded({ clean: true, streak: ++play.streak }); } every(t, play); s.tick(dt, play, progress(t), speed); } return play; }
+
+test("own music: whatever happens in any world, nothing with a note sounds, no tone is made, and there is no media element", async () => {
+  for (const world of WORLDS.map(w => w.id)) {
+    const r = await ready("own", world, .49), { s, ctx, kit } = r; let i = 0; const names = [...NAMES, "hum", "clean"]; rowing(r, names.length * 1.5, { every: t => { if (t > i * 1.5 && i < names.length) { const n = names[i++]; if (effect(n)?.stays) s.near(n, 1); else s.play(n, 1, i); s.hum(1); } } }); s.finale(1); rowing(r, 20);
+    assert.ok(ctx.started.length > 100); for (const n of ctx.started) { const name = kit(n); if (name !== "?") assert.ok(KIT[name].free && !VOICED.has(name), `${name} in ${world}`); }
+    assert.equal(ctx.oscillators, 0, "her hum is a note too"); assert.equal(s.music.gain.value, 0, "and even if one were played, it could not be heard"); assert.equal(s.songs.element, null);
+  }
+});
+test("silent: nothing is ever started, and choosing it in the middle of a row stops everything", async () => {
+  const quiet = await ready("silent"); assert.equal(quiet.ctx.started.length, 0); rowing(quiet, 20, { every: () => { quiet.s.play("thunder"); quiet.s.near("wind", 1); quiet.s.hum(1); } }); assert.equal(quiet.ctx.started.length, 0); assert.equal(quiet.s.ctx, null);
+  const r = await ready("full"); rowing(r, 20); assert.ok(r.ctx.started.length > 30); r.s.mode = "silent"; assert.equal(r.s.master.gain.value, 0); const n = r.ctx.started.length; rowing(r, 20, { every: () => { r.s.play("thunder"); } }); assert.equal(r.ctx.started.length, n);
+});
+test("the stillness at the end of the story: once she fits nothing at all is heard, whoever asks, until the finale", async () => {
+  const r = await ready("full", "empty", .99), { s, ctx } = r; rowing(r, 15); s.quiet(); s.play("ascend", 1); rowing(r, 6, { every: () => s.quiet() }); s.play("fit", 1); const n = ctx.started.length, beds = [...s.beds.values()].filter(b => b.src); assert.ok(beds.length); s.hum(0);
+  rowing(r, 3.6, { every: (t, play) => { s.quiet(); s.crystal(1); s.ready(); s.boost(); s.power(); s.step(1, 3); s.arrive(); s.play("done"); s.play("birds"); s.near("waterfall", 0); play.boost = 9; } });
+  assert.equal(ctx.started.length, n, "something fell into the stillness"); for (const b of beds) assert.equal(b.gain.gain.value, 0); assert.equal(s.halls.gain.value, 0); assert.equal(s.band.heat, 0);
+  s.finale(2.2); assert.equal(s.halls.gain.value, 1); for (let t = 0; t < 40; t += .05) { ctx.go(.05); s.tick(.05, null, .99); s.idle = 0; } assert.ok(ctx.started.length > n + 25); assert.equal(s.band.id, "home", "and after it the way home, with hardly any music");
+});
+test("bare: only the oars are left of the row's own sounds, until the next world", async () => { const r = await ready("full", "empty", .95), { s, ctx } = r; rowing(r, 3); s.bare = true; s.quiet(); const n = ctx.started.length; for (const f of [() => s.crystal(1), () => s.step(1, 3), () => s.arrive(), () => s.power(), () => s.ready(), () => s.play("challenge")]) f(); ctx.go(.1); s.tick(.1, PLAY(), .95); assert.equal(ctx.started.length, n); s.play("recovery"); assert.equal(ctx.started.length, n + 1); s.world("river", -.02); s.arrive(); assert.ok(ctx.started.length > n + 3); });
+test("the band: a calm passage follows every boost, no calm one follows a calm one otherwise, and there are not two full ones in a row", async () => {
+  const r = await ready("full", "stair"), seen = []; let was = false, after = 0; rowing(r, 2400, { dt: 1 / 10, every: (t, play) => { play.boost = t % 180 > 150 ? 180 - t % 180 : 0; const { band } = r.s; if (seen.at(-1)?.p !== band.passage) seen.push({ p: band.passage, t }); if (was && !band.boost) after++; if (was && !band.boost) assert.ok(["alone", "still"].includes(band.passage), band.passage); was = band.boost; } });
+  assert.ok(after > 10); const calm = seen.filter(q => ["alone", "still"].includes(q.p)).length; assert.ok(calm / seen.length > .25 && calm / seen.length < .7, `${calm} of ${seen.length}`); assert.ok(seen.length > 45, `${seen.length}`); for (let i = 1; i < seen.length; i++) assert.ok(!(seen[i].p === "full" && seen[i - 1].p === "full"));
+});
+test("an hour of rowing: about forty sound nodes on average, and no more at the end than at the beginning", async () => {
+  const r = await ready("full", "city"), count = []; rowing(r, 3600, { dt: 1 / 10, beat: 2.5, every: (t, play) => { play.boost = t % 190 > 160 ? 190 - t % 190 : 0; if (t % 40 < .1) r.s.play("cheer", .8); if (t % 5 < .1) for (let i = 0; i < 3; i++) r.s.crystal(i); if (t % 10 < .1) count.push(r.s.band.live + r.s.beds.size * 2 + 16); } });
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, first = mean(count.slice(10, 100)), last = mean(count.slice(-90)); assert.ok(mean(count) < 50, `${mean(count)}`); assert.ok(Math.abs(first - last) < 6, `${first} to ${last}`); assert.ok(r.s.beds.size < 6 && r.ctx.playing.size < 60 && r.s.waits.length < 3);
 });
 
 // ---- instruments

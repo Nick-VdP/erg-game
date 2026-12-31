@@ -16,8 +16,8 @@ const SLOTS = 72;
 const SHAPES = {
   open: { gain: .95, pad: 1, bass: .9, lead: 1, layers: [1, 0, .7, 0, 0, 1] }, flow: { gain: 1.1, pad: .7, bass: 1, lead: 1, layers: [1.1, 1.1, 0, 1, 0, 0] }, low: { gain: .82, pad: .9, bass: .9, lead: .85, deep: true, layers: [0, 1, .8, 0, 1, 0] },
   bare: { gain: .95, pad: 0, bass: .8, lead: 1, layers: [.9, .8, 0, .7, 1, 0] }, full: { gain: 1.34, pad: 1, bass: 1.2, lead: 1.1, layers: [1.2, 1.2, 1.1, 1.1, 1.2, 1.1] },
-  still: { gain: .46, pad: .85, bass: .22, lead: .85, calm: true, layers: [0, 0, 0, 0, 0, 0] },        // long notes, and a word now and then
-  alone: { gain: .60, pad: 0, bass: .28, lead: .85, calm: true, layers: [0, 0, 0, 0, 0, 0] },          // one note for a clean stroke, and the water
+  still: { gain: .46, pad: .85, bass: .34, lead: .85, calm: true, layers: [0, 0, 0, 0, 0, 0] },        // long notes, and a word now and then
+  alone: { gain: .60, pad: 0, bass: .42, lead: .85, calm: true, layers: [0, 0, 0, 0, 0, 0] },          // one note for a clean stroke, and the water
 };
 const ARCS = [["open", "flow", "alone"], ["low", "full", "still"], ["bare", "open", "alone"], ["flow", "full", "still"], ["open", "bare", "alone"], ["low", "flow", "still"]];
 const CALM = [23, 31], CARRY = [40, 56];       // seconds
@@ -137,16 +137,16 @@ export class Band {
   /** The next passage: another shape, another progression, other patterns. calm: it has to be a quiet one. */
   #deal(calm = false) {
     const s = this.score, other = (n, not) => (n < 2 ? 0 : (not + 1 + Math.floor(Math.random() * (n - 1))) % n), first = this.way < 0;
-    this.way = first ? 0 : other(s.ways.length, this.way); this.place = 0; this.hold = 0; s.layers.forEach((l, i) => { this.picked[i] = other(l.patterns.length, this.picked[i]); });
+    if (first || !this.plain || s.ways.length > 1) { this.way = first ? 0 : other(s.ways.length, this.way); this.place = 0; this.hold = 0; } s.layers.forEach((l, i) => { this.picked[i] = other(l.patterns.length, this.picked[i]); });
     if (calm) this.arc = [this.shape === SHAPES.alone ? "still" : "alone"];
     if (!this.arc.length) { if (!this.arcs.length) { this.arcs = ARCS.slice(1).sort(() => Math.random() - .5); this.arcs.push(ARCS[0]); if (first) this.arcs.unshift(ARCS[0]); } this.arc = [...this.arcs.shift()]; this.second = !first && !this.second; }
     this.passage = this.arc.shift(); this.shape = SHAPES[this.passage]; const [a, b] = this.shape.calm ? CALM : CARRY, hold = Math.min(s.hold, 4); this.left = Math.max(1, Math.round((a + (b - a) * Math.random()) / this.beat / hold)) * hold;
     if (!first) this.line = LINES[Math.floor(Math.random() * LINES.length)];
   }
   /** Worlds that are nearly nothing as they are have no use for passages. */
-  get plain() { const s = this.score; return s.thin || !s.layers.length; }
-  get padded() { return this.boost || !!this.ending || this.plain || this.shape.pad > 0; }
-  get held() { return this.plain ? 1 : this.shape.pad * this.shape.gain; }
+  get plain() { return !this.score.layers.length; }
+  get padded() { return this.boost || !!this.ending || this.plain || this.score.thin || this.shape.pad > 0; }
+  get held() { const h = this.plain ? 1 : this.shape.pad * this.shape.gain; return this.score.thin ? .30 + .75 * h : h; }
   get gain() { return this.plain ? 1 : this.shape.gain; }
   /** Rising out of the deep the sound opens with every kilometre. */
   get bright() { const { opens } = this.score; return opens ? 1 + (opens[2] - 1) * smooth(opens[0], opens[1], this.progress) : 1; }
@@ -165,12 +165,12 @@ export class Band {
     if (this.song >= 0) this.#turn(s.under[this.song >> 1], t);
     if (this.padded && !this.pad.voices.length) this.#turn(this.steps, t);
     const { shape, gain } = this;
-    this.pad.swell(s.padLevel * (this.boost ? Math.max(.7, this.held) : this.held) * (.9 + .3 * k) * (.7 + .3 * this.heat), s.shade[1] * this.bright * (.7 + .4 * k) * (1 + .25 * this.heat), t, .15);
+    this.pad.swell(s.padLevel * (this.boost ? Math.max(1, this.held) : this.held) * (.9 + .3 * k) * (.7 + .3 * this.heat), s.shade[1] * this.bright * (.7 + .4 * k) * (1 + .25 * this.heat), t, .15);
     // the weight of the pull: the lowest note lands with it
     const weight = s.thin ? clamp(1 - this.progress * 1.6) : 1, full = (.7 + .3 * this.heat) * (this.boost ? Math.max(1, shape.bass) : this.plain ? .9 : shape.bass) * (shape.calm && !this.boost ? 1 : gain);
     this.note(s.bass, this.root(33), s.bassLevel * (.45 + .7 * k) * weight * full, t, 1, s.wet ?? 1);
     s.layers.forEach((l, i) => {
-      const mask = this.boost && i < 2 ? Math.max(.8, shape.layers[i]) : shape.layers[i] ?? 0, here = smooth(l.from, l.from + .14, this.heat) * (l.after ? smooth(l.after, l.after + .07, this.progress) : 1) * (s.layers.length > 1 ? mask : 1) * (this.boost ? 1.1 : gain) * (this.song >= 0 && i ? .45 : 1) * (this.boost && i > 1 && !l.free ? 0 : 1) * (s.thin ? clamp(1.1 - this.progress * 1.5) : 1); if (here < .05 || this.bar % (l.every ?? 1)) return;
+      const mask = this.boost && i < 2 ? Math.max(.8, shape.layers[i]) : shape.layers[i] ?? 0, here = smooth(l.from, l.from + .14, this.heat) * (l.after ? smooth(l.after, l.after + .07, this.progress) : 1) * (s.layers.length > 1 ? mask : 1) * (this.boost ? 1.3 : gain) * (this.song >= 0 && i ? .45 : 1) * (this.boost && i > 1 && !l.free ? 0 : 1) * (s.thin ? clamp(1.1 - this.progress * 1.5) : 1); if (here < .05 || this.bar % (l.every ?? 1)) return;
       const p = l.patterns[this.picked[i]], notes = this.pools[i];
       for (let j = 0; j < p.length; j++) {
         if (p[j] === ".") continue;
@@ -184,12 +184,12 @@ export class Band {
   #boost(t) {
     const s = this.score, n = this.boosted++, { beat } = this, notes = pool(s, this.steps, 60, 100), at = j => notes[Math.min(notes.length - 1, j)], k = this.boostLeft > 0 && this.boostLeft < beat * 2.2 ? .55 : lerp(.85, 1.1, clamp(n / 7)); if (!n) { this.lift = (this.lift + 1 + Math.floor(Math.random() * 3)) % 4; if (BOOSTS[this.lift] === "hymn" && s.theme && this.song < 0) this.song = 0; }
     const kind = BOOSTS[this.lift], hit = (v, level, x) => this.later("drum", v, level * k, t + x * beat, 1, 1);
-    if (kind === "run") { const run = RUNS[(n >> 1) % RUNS.length]; if (n < 3 || n % 2 === 0) for (let j = 0; j < 8; j++) if (run[j] >= 0) this.later(s.run, at(run[j]), .085 * k * (1 - j * .07), t + j / 16 * beat, j % 2 * 2, 1); hit(0, .19, 0); hit(1, .12, .5); }
-    else if (kind === "wide") { for (let j = 0; j < 6; j++) this.later(s.run, at(j), .080 * k * (1 - j * .05), t + j * .038, j % 3, 3); if (n % 2) for (let j = 0; j < 4; j++) this.later(s.run, at(5 - j), .045 * k, t + (.5 + j * .06) * beat, 2 - j % 3, 3); hit(0, .24, 0); }
-    else if (kind === "call") { const run = RUNS[(n >> 1) % 3]; for (let j = 0; j < 4; j++) { this.later(s.run, at(run[j]), .085 * k, t + j / 12 * beat, 0, 1); this.later(s.run, at(run[j + 4] + 1), .055 * k, t + (.5 + j / 12) * beat, 2, 3); } hit(0, .19, 0); hit(2, .10, .5); hit(1, .10, .75); }
-    else { for (let j = 0; j < 3; j++) this.later("her", at(j + (n % 2)), .020 * k, t + .02 + j * .05, j, 3); if (n % 4 === 0) for (let j = 0; j < 8; j++) this.later(s.run, at(j), .055 * k, t + j / 12 * beat, j % 3, 3); hit(0, .21, 0); if (n % 2) hit(1, .09, .5); }
+    if (kind === "run") { const run = RUNS[(n >> 1) % RUNS.length]; if (n < 3 || n % 2 === 0) for (let j = 0; j < 8; j++) if (run[j] >= 0) this.later(s.run, at(run[j]), .105 * k * (1 - j * .07), t + j / 16 * beat, j % 2 * 2, 1); hit(0, .25, 0); hit(1, .15, .5); }
+    else if (kind === "wide") { for (let j = 0; j < 6; j++) this.later(s.run, at(j), .105 * k * (1 - j * .05), t + j * .038, j % 3, 3); if (n % 2) for (let j = 0; j < 4; j++) this.later(s.run, at(5 - j), .060 * k, t + (.5 + j * .06) * beat, 2 - j % 3, 3); hit(0, .30, 0); }
+    else if (kind === "call") { const run = RUNS[(n >> 1) % 3]; for (let j = 0; j < 4; j++) { this.later(s.run, at(run[j]), .105 * k, t + j / 12 * beat, 0, 1); this.later(s.run, at(run[j + 4] + 1), .070 * k, t + (.5 + j / 12) * beat, 2, 3); } hit(0, .25, 0); hit(2, .13, .5); hit(1, .13, .75); }
+    else { for (let j = 0; j < 3; j++) this.later("her", at(j + (n % 2)), .026 * k, t + .02 + j * .05, j, 3); if (n % 4 === 0) for (let j = 0; j < 8; j++) this.later(s.run, at(j), .070 * k, t + j / 12 * beat, j % 3, 3); hit(0, .27, 0); if (n % 2) hit(1, .12, .5); }
   }
-  recovery(t) { const s = this.score; this.pulling = false; this.recoveryAt = t; this.nextRung = t + Math.max(1.25, this.beat * .74); if (!this.ending) this.pad.swell(s.padLevel * this.held * (this.plain ? .62 : .36), s.shade[0] * this.bright * (1 + .3 * this.heat), t + .1, this.plain ? .95 : .62); }
+  recovery(t) { const s = this.score; this.pulling = false; this.recoveryAt = t; this.nextRung = t + Math.max(1.25, this.beat * .74); if (!this.ending) this.pad.swell(s.padLevel * this.held * (this.plain ? .62 : s.thin ? .48 : .36), s.shade[0] * this.bright * (1 + .3 * this.heat), t + .1, this.plain ? .95 : .62); }
   /** A clean stroke is the next note of the line, or of her theme when it is time for that. */
   clean(streak, t) {
     const s = this.score; this.streak = streak; if (this.ending) return; this.due--; t = this.#step(t);

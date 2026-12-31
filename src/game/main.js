@@ -8,6 +8,7 @@ import { Hud } from "./hud.js";
 import { Echo, echoOf } from "./echo.js";
 import { Words } from "./words.js";
 import { Row } from "./row.js";
+import { Lessons } from "./lessons.js";
 import { Rower } from "./rower.js";
 import { Play } from "./play.js";
 import { Sharpness, due as isDue } from "./sharp.js";
@@ -30,7 +31,7 @@ import boathouse from "./screens/boathouse.js";
 import journal, { medal } from "./screens/journal.js";
 import settings, { over, restore } from "./screens/settings.js";
 
-const $ = id => document.getElementById(id), now = () => performance.now() / 1000, Q = new URLSearchParams(location.search), LONG_AWAY = 3 * 3600000;
+const $ = id => document.getElementById(id), now = () => performance.now() / 1000, Q = new URLSearchParams(location.search), LONG_AWAY = 3 * 3600000, WAITING = 25;
 
 // ---- what is kept, and the row that was going on when the page last closed
 const BUSY = "erg-rowing", elsewhere = (await navigator.locks?.query().catch(() => null))?.held.some(l => l.name === BUSY);       // a row that is still going on in another tab is not lost
@@ -72,19 +73,22 @@ const game = {
     this.catchUp(); const at = whereabouts(journey), pretend = !!this.rower.pretend && !trying; if (at.visit && !journey.visit && !pretend) journey.visit = { world: at.world, metres: at.metres, ...(at.home ? { home: true } : {}) };
     if (stage.index !== at.world || !!stage.home !== !!at.home || Math.abs(stage.metres - at.metres) > 30) this.settleIn();
     navigator.storage?.persist?.().catch(() => {}); this.note = "";
-    screens.begin(); sound.start(); voice.wake();
+    screens.begin(); sound.start(); voice.wake(); this.since = now(); const own = { ...journey.seen };
+    this.lessons = trying && !Q.has("learn") ? null : new Lessons(pretend || trying ? () => own : () => journey.seen);      // whoever only watches has learnt nothing yet
     this.row = new Row(this, {
       at, visit: at.visit, plan: journey.plan, wishes: this.wishes(), night: nightOf(Date.now()), stars: journey.stars, stretch: journey.stretch,
       arrived(world) { if (pretend) return; game.catchUp(); journey.world = world; journey.metres = 0; journey.reached = Math.max(journey.reached, world); game.save(); }, ending(part) { if (pretend) return; game.catchUp(); journey.ending = part; game.save(); }, finished() { if (pretend) return; game.catchUp(); journey.finished = true; journey.ending = null; game.save(); },
     });
     this.row.pretend = pretend; if (!pretend && !trying) navigator.locks?.request(BUSY, { ifAvailable: true }, held => held && this.rowing && new Promise(done => { this.unlock = done; })).catch(() => {});
     echo.start(echoOf(journey.rows, journey.echo)); this.rowing = true; document.body.classList.add("rowing"); document.body.classList.remove("tools");
-    this.rower.start(); enterRowingScreen(); words.call("Pull when you're ready", "", 6, 0);
+    this.rower.start(); enterRowingScreen(); this.invite();
   },
+  /** Until the first pull: what to do now. It stays, for the phone may still have to go into its mount and the feet into the straps. */
+  invite() { this.late = !!this.rower.link && now() - this.since > WAITING; words.call("Pull when you're ready", "", 3600, 0, innerHeight > innerWidth ? "Turn the phone sideways" : this.late ? "Does nothing move? Choose Just Row on the PM5" : this.lessons?.fresh("start", 2) && matchMedia("(pointer: coarse)").matches ? "First put the phone in its mount" : ""); },
   end() {
     if (!this.rowing) return;
     const { row } = this, from = along(...row.from), said = row.over; if (row.home && !row.visit) row.over = true; const r = row.record();       // on the way home the end of the row is the end of the story
-    this.rowing = false; this.rower.stop(); sound.quiet(); echo.stop(); stage.rest(); voice.hush(); words.clear(); document.body.classList.remove("rowing", "tools"); leaveRowingScreen();
+    this.rowing = false; this.rower.stop(); sound.quiet(); echo.stop(); stage.rest(); voice.hush(); words.clear(); document.body.classList.remove("rowing", "tools", "paused"); leaveRowingScreen();
     if (row.pretend) { this.note = r ? "That was only to look at. Nothing of it is kept." : ""; screens.leaveRow(); this.rower.disconnect(); this.settleIn(); this.rower.look(); return; }      // and the real rower can be connected
     if (!r) { keeper.dropRow(); this.unlock?.(); screens.leaveRow(); this.home.show(); return; }
     this.catchUp(); const earlier = journey.rows.slice(); settle(journey, r, lengths); const last = journey.rows.at(-1), medals = award(journey, last);
@@ -94,22 +98,26 @@ const game = {
     screens.open("after", { row: { ...last, over: r.over }, earlier, medals, before: r.visit || row.over ? along(journey.world, journey.metres) : from, after: along(journey.world, journey.metres) }, true);
   },
 };
-game.rower = new Rower({ packet, changed: () => { game.home?.show(); if (!game.rowing && ["tonight", "settings"].includes(screens.top?.name)) screens.again(); }, dropped: s => { if (game.rowing) words.call(s === "lost" ? "Rower lost" : "Reconnecting", "", 6, 3); }, play: () => game.row?.play });
+game.rower = new Rower({ packet, changed: () => { game.home?.show(); if (!game.rowing && ["tonight", "settings"].includes(screens.top?.name)) screens.again(); }, dropped: s => { if (game.rowing) words.call(s === "lost" ? "No connection" : "Reconnecting", "", 6, 3, s === "lost" ? "" : "Row on. Your metres count"); }, play: () => game.row?.play });
 const screens = game.screens = new Screens(game, { tonight, after, row: kept, map, setout, boathouse, journal, medal, settings, restore, over });
 game.apply(); stage.dress(wear(journey)); game.settleIn(); game.home = new Home(game, $("menu"), $("chips"));
 if (!trying) game.rower.look();
 
 function packet(id, bytes, t) { if (game.rowing) game.row.feed(id, bytes, t); }
 
-$("end").onclick = () => game.end();
+// in the middle of rowing it takes a second tap: the first may have been a drop of sweat, or a hand on its way to the mount
+let sure = 0; const calm = () => { sure = 0; $("end").textContent = "End row"; };
+$("end").onclick = () => { if (now() < sure || document.body.classList.contains("paused")) { calm(); game.end(); return; } sure = now() + 5; $("end").textContent = "Tap again to end"; game.tools(); };
 $("mute").onclick = () => { $("mute").textContent = sound.toggle() ? "Sound off" : "Sound on"; };
 // a tap while rowing shows the buttons for a moment, and asks for full screen again if it was left
 let toolTimer;
-game.tools = () => { document.body.classList.add("tools"); clearTimeout(toolTimer); toolTimer = setTimeout(() => document.body.classList.remove("tools"), 5000); };
+game.tools = () => { document.body.classList.add("tools"); clearTimeout(toolTimer); toolTimer = setTimeout(() => { document.body.classList.remove("tools"); calm(); }, 5000); };
 document.addEventListener("click", e => { if (!game.rowing || e.target.closest("button")) return; if (!document.fullscreenElement) enterRowingScreen(); game.tools(); });
+// a mouse, on a computer or a TV: moving it shows them too, and otherwise it is out of the picture
+document.addEventListener("pointermove", e => { if (game.rowing && e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) game.tools(); });
 // the row so far is kept every few seconds, in case the page closes
 const keepRow = () => { if (game.rowing && !stage.crossing && !trying && !game.row.pretend) { const r = game.row.record(); if (r) keeper.keepRow(r); } };
-setInterval(() => { if (!game.rowing) return; keepRow(); takeLock(); if (game.rower.away) words.call("Reconnecting", "", 5.5, 0); }, 5000);
+setInterval(() => { if (!game.rowing) return; keepRow(); takeLock(); if (game.rower.away) words.call("Reconnecting", "", 5.5, 0, "Row on. Your metres count"); else if (game.row.first === null && (!words.shown || (!game.late && now() - game.since > WAITING))) game.invite(); }, 5000);
 addEventListener("pagehide", keepRow); addEventListener("beforeunload", e => { if (game.rowing && !trying) { keepRow(); e.preventDefault(); } });          // pulled down by accident, or back twice: the browser asks first
 document.addEventListener("fullscreenchange", () => { if (game.rowing && !document.fullscreenElement) words.call("Tap for full screen", "", 5, 1); });
 let left = Date.now();
@@ -121,7 +129,9 @@ document.addEventListener("visibilitychange", () => {
 });
 // another tab has written the journey
 addEventListener("storage", e => { if (e.key !== KEY || game.rowing || !game.catchUp()) return; game.apply(); stage.dress(wear(journey)); game.settleIn(); if (screens.top) screens.again(); game.home.show(); });
-addEventListener("resize", () => { if (!game.rowing) game.home.frame(); });
+addEventListener("resize", () => { if (!game.rowing) game.home.frame(); else if (game.row.first === null) game.invite(); });
+// Chrome says when the game can be put on the home screen; the settings offer it
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); game.install = e; }); addEventListener("appinstalled", () => { game.install = null; });
 
 // ---- sixty times a second
 let fast = false, wrong = "", before = now(), ready = false, frames = 0, fpsAt = before;
@@ -142,7 +152,7 @@ function step(t, dt) {
   const world = rowing ? row.world : at.world, metres = rowing ? row.place : at.metres;
   stage.safely(() => sound.tick(dt, play, metres / WORLDS[world].metres, rowing && !row.silent ? row.erg.state.speed : 0));
   stage.tick(dt, { metres, speed: rowing && !row.silent ? row.erg.state.speed : 0, menu: !rowing, reach: play?.reach ?? 1, boost: rowing && play.boost > 0, power: play?.power ?? null, calm: play?.power === "calm", streak: play ? play.streak : 5, lift: play?.lift ?? 0, pass: item => row.play.pass(item) });
-  const [w, m] = rowing && !row.visit ? [world, metres] : [journey.world, journey.metres]; stage.moon.full = stage.home ? 1 : fullness(along(w, m) / TOTAL); document.body.classList.toggle("bare", rowing && !!stage.bare);
+  const [w, m] = rowing && !row.visit ? [world, metres] : [journey.world, journey.metres]; stage.moon.full = stage.home ? 1 : fullness(along(w, m) / TOTAL); document.body.classList.toggle("bare", rowing && !!stage.bare); document.body.classList.toggle("paused", rowing && row.paused);
   if (rowing && !stage.crossing && row.world === stage.index) { row.show(t); echo.tick(dt, row.time, row.erg.state.metres, row.base - row.offset); }
 }
 

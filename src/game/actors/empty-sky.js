@@ -20,7 +20,7 @@ function facets(detail) {
 
 export function makeSky(stage) {
   const { R } = stage, U = R.U, made = [];
-  U.uGap ??= { value: new Vector4(0, .1, -1, .02) }; U.uRim ??= { value: 1 }; U.uDawn ??= { value: new Vector4(0, 0, 0, 0) }; U.uBand ??= { value: new Vector3() }; U.uNeb ??= { value: [0, 1, 2].map(() => new Vector3()) }; U.uFlow ??= { value: new Vector4(1, 0, 0, 0) }; U.uAir ??= { value: new Vector4(1, 1, 0, 0) }; U.uWhirl ??= { value: new Vector4(0, 0, 0, 0) };
+  U.uGap ??= { value: new Vector4(0, .1, -1, .02) }; U.uRim ??= { value: 1 }; U.uDawn ??= { value: new Vector4(0, 0, 0, 0) }; U.uBand ??= { value: new Vector3() }; U.uNeb ??= { value: [0, 1, 2].map(() => new Vector3()) }; U.uFlow ??= { value: new Vector4(1, 0, 0, 0) }; U.uAir ??= { value: new Vector4(1, 1, 0, 0) }; U.uWhirl ??= { value: new Vector4(0, 0, 0, 0) }; U.uFull ??= { value: 0 };
   const keep = m => { made.push(m); return m; }, raw = (v, f, o) => keep(R.raw(v, f, o));
 
   // ---- the sky: every facet one colour, stars and the gap drawn sharp on top
@@ -43,8 +43,9 @@ export function makeSky(stage) {
       // her light going out over everything
       float k=smoothstep(uDawn.x,uDawn.x-.5,af+(r-.5)*.10)*uDawn.y, edge=exp(-pow((af-uDawn.x)/.085,2.)); c=c*(1.+.9*k)+vec3(.022,.042,.100)*k*(.7+.5*r)*hole+vec3(1.,.92,.74)*edge*uDawn.z*(.5+.8*r);
       o=vec4(c,1.); }`;
-  const flat = { depthTest: false, depthWrite: false }, sky = raw(skyVS(0), skyFS, flat), skyM = raw(skyVS(1), skyFS, flat), ball = new Mesh(facets(5), sky); R.addMirror(sky, skyM);
-  ball.frustumCulled = false; ball.renderOrder = -1000; ball.userData.noShadow = true; R.world.add(ball);
+  const sky = raw(skyVS(0), skyFS), skyM = raw(skyVS(1), skyFS), ball = new Mesh(facets(5), sky); R.addMirror(sky, skyM);
+  ball.frustumCulled = false; ball.renderOrder = 5;      // after everything solid, so that it is only worked out where it is seen; before the animals, which it shines through
+  ball.userData.noShadow = true; R.world.add(ball); R.ownSky = true;
 
   // ---- the paint of whatever stands out there. It comes together facet by facet as you draw near, and gloss 1 is a fall of stars
   const paintVS = (inst, m) => `in vec3 position; in vec3 nrm; in vec4 col,mat; ${inst ? "in mat4 instanceMatrix; in vec4 tint;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND} out vec3 vP; flat out vec3 vN; out vec3 vC; out vec4 vM; out float vA; flat out float vR; ${inst ? "flat out vec4 vT;" : ""}
@@ -53,12 +54,13 @@ export function makeSky(stage) {
     void main(){ ${m ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 e=vP-uCam; ${m ? "e.y=vP.y-2.*uPlane+uCam.y;" : ""} float l=length(e); if(l>mix(372.,486.,vR)||l<2.4+vR*1.6) discard; vec3 v=-e/l, n=normalize(vN); if(dot(n,v)<0.) n=-n;
       vec3 C=vC${inst ? "*vT.rgb" : ""}, c=C*light(vP,n,vA); float g=vM.x${inst ? "*vT.a" : ""}, edge=pow(1.-max(dot(n,v),0.),3.); c+=C*g*uAir.y+(uNeb[0]*.55+uNeb[1]*.25)*edge*.42*uAir.y*step(vM.x,2.);
       if(vM.y>.95){ float run=fract(vP.y*.055+uTime*(.30+.12*vR)+vR); c+=C*uAir.w*(1.7*pow(run,6.)+.45*smoothstep(.6,1.,fract(vP.y*.021+uTime*.16))); } else if(vM.y>0.){ vec3 rf=reflect(-v,n); c+=dome(rf,vR)*vM.y*(.2+.9*edge)+uSunCol*vM.y*.5*pow(max(dot(rf,uSun),0.),24.); }
+      if(vM.z>.9){ float rim=pow(1.-max(dot(n,v),0.),2.2); c=dome(-v,vR)*(1.02+.40*vR)+C*(.035+.05*n.y+.38*rim)*uAir.y+C*g*.35+c*.03; }      // the animals: the sky seen through them, a little lighter, and their edges in a colour of their own
       c*=1.+uDawn.w*.9; float f=1.-exp(-pow(l*.0018*uHaze,1.2)); c=mix(c,dome(-v,vR),clamp(max(f,smoothstep(230.,470.,l)*.86)*(1.-vM.z*.7),0.,1.)); o=vec4(c,1.); }`;
-  const paint = raw(paintVS(0, 0), paintFS(0, 0)), paintI = raw(paintVS(1, 0), paintFS(1, 0)); R.addMirror(paint, raw(paintVS(0, 1), paintFS(0, 1))); R.addMirror(paintI, raw(paintVS(1, 1), paintFS(1, 1))); R.addDepth(paint, R.mat.depth); R.addDepth(paintI, R.mat.depthI);
+  const paint = raw(paintVS(0, 0), paintFS(0, 0)), paintI = raw(paintVS(1, 0), paintFS(1, 0)); R.addMirror(paint, raw(paintVS(0, 1), paintFS(0, 1))); R.addMirror(paintI, raw(paintVS(1, 1), paintFS(1, 1))); const paintF = raw(paintVS(0, 0), paintFS(0, 0), { depthWrite: false }); R.addMirror(paintF, raw(paintVS(0, 1), paintFS(0, 1), { depthWrite: false })); R.addDepth(paint, R.mat.depth); R.addDepth(paintI, R.mat.depthI);
 
   // ---- the river: dark glass with slow stars in it. dat.z tells where it thins out into nothing
   const river = raw(`in vec3 position; in vec3 dat; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform float uTime,uCalm; out vec3 vP; flat out vec3 vQ; out float vD,vDry; flat out float vR; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vQ=p; p.y+=(sin(p.x*.5+p.z*.3436117+uTime*.8)+sin(-p.x*.31+p.z*.6872234+uTime*1.1)*.7)*.045*uCalm; vP=p; vD=-dat.x; vR=dat.y; vDry=dat.z; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    R.COMMON + NOISE + SKY + `in vec3 vP; flat in vec3 vQ; in float vD,vDry; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${R.RINGS}]; uniform vec4 uRingCol[${R.RINGS}]; uniform vec4 uBoat,uWake,uFlow,uWhirl; uniform float uGold; uniform vec3 uRiver[3];
+    R.COMMON + NOISE + SKY + `in vec3 vP; flat in vec3 vQ; in float vD,vDry; flat in float vR; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${R.RINGS}]; uniform vec4 uRingCol[${R.RINGS}]; uniform vec4 uBoat,uWake,uFlow,uWhirl; uniform float uGold,uFull; uniform vec3 uRiver[3];
     float ns2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); i.y=mod(i.y,512.); float a=hs(vec3(i,1.)),b=hs(vec3(i.x+1.,i.y,1.)),c=hs(vec3(i.x,mod(i.y+1.,512.),1.)),d=hs(vec3(i.x+1.,mod(i.y+1.,512.),1.)); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
     void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(60.,170.,dist))); float r=vR; vec3 foam=vec3(0.); float bright=0.;
       float left=smoothstep(.0,.9,1.-vDry), ragged=step(r*.97+.02,left); if(ragged<.5||dist>mix(372.,480.,r)) discard;
@@ -69,9 +71,9 @@ export function makeSky(stage) {
       vec3 a=mix(uRiver[0],uRiver[1],smoothstep(.2,3.4,vD+(r-.5)*1.4)); a=mix(a,uRiver[2],smoothstep(2.4,10.,vD+(r-.5)*2.)); vec3 c=a*(.13+.17*r)+uRiver[1]*pow(smoothstep(.46,.86,cur),1.6)*.42+mix(uRiver[0],vec3(1.,.93,.80),.5)*spark*1.3*smoothstep(95.,30.,dist)*(.4+.6*uStars);
       if(uWhirl.z>0.){ vec2 m=vQ.xz-uWhirl.xy; float R=length(m)+(r-.5)*7., g=atan(m.y,m.x)-R*.024+uWhirl.w, arm=pow(.5+.5*cos(g*3.),2.4)*smoothstep(225.,120.,R)*(1.-.5*smoothstep(30.,6.,R)); vec3 hue=mix(vec3(1.,.66,.26),mix(vec3(.62,.30,.85),vec3(.20,.42,.95),smoothstep(80.,190.,R)),smoothstep(14.,95.,R)); c=c*(1.-.45*uWhirl.z)+hue*(arm*(.18+.60*r)+.8*exp(-R*R/150.)*(.4+.6*r))*uWhirl.z; }
       vec3 q=uLamp.xyz-vP; float d2=dot(q,q); c+=uLampCol.rgb*a*uLamp.w*.30/(1.2+d2*.10)+a*uSunCol*.10;
-      float k=clamp(8./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.40,-abs(n.z)*.30-(r-.5)*.020)*k; vec3 rf=texture(tRef,clamp(uv,.002,.998)).rgb; float F=.10+.75*pow(1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.),3.); c=mix(c,rf*vec3(.92,.97,1.04),F*.80);
+      float k=clamp(8./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.40,-abs(n.z)*.30-(r-.5)*.020)*k; vec3 rf=textureLod(tRef,clamp(uv,.002,.998),1.7*smoothstep(15.,130.,dist)).rgb; float F=.10+.75*pow(1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.),3.); c=mix(c,rf*vec3(.92,.97,1.04),F*.80);
       float shore=smoothstep(.9,.0,vD-.35*fract(r*7.3)); c+=uRiver[0]*shore*(.10+.30*fract(r*5.1+uTime*.05)); float ahead=dot(b,uBoat.zw)-uFlow.z; c+=(uRiver[0]*.5+vec3(.5,.45,.32))*uFlow.w*(exp(-ahead*ahead/90.)+.16*smoothstep(4.,-30.,ahead)*step(0.,uFlow.z))*(.5+.8*r); c+=foam*(.55+bright*.7); c*=1.+uDawn.w*.7;
-      c=mix(c,dome(-v,r),smoothstep(210.,460.,dist)*.80); float body=mix(.56,.94,smoothstep(.0,1.,F*1.15))+dot(foam,vec3(.3)); o=vec4(c,clamp(body,0.,1.)*smoothstep(.02,.30,left+.15)); }`, { uniforms: Object.assign({ ...U }, { uRiver: U.uRiver ??= { value: [0, 1, 2].map(() => new Vector3()) } }), transparent: true, depthWrite: false, blending: NormalBlending });
+      c=mix(c,dome(-v,r),smoothstep(210.,460.,dist)*.80); float body=mix(mix(.56,.94,uFull),.94,smoothstep(.0,1.,F*1.15))+dot(foam,vec3(.3)); o=vec4(c,clamp(body,0.,1.)*smoothstep(.02,.30,left+.15)); }`, { uniforms: Object.assign({ ...U }, { uRiver: U.uRiver ??= { value: [0, 1, 2].map(() => new Vector3()) } }), transparent: true, depthWrite: false, blending: NormalBlending });
 
   // ---- what drifts past: flakes of painted dust, close by, wherever you are. uAir: how much of it, how much things glow by themselves, how much only her light shows
   const r = mulberry(91), seeds = n => new InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, r), 4);
@@ -89,7 +91,7 @@ export function makeSky(stage) {
   let count = 0;
 
   return {
-    sky, paint, paintI, river, raw,
+    sky, paint, paintI, paintF, river, raw,
     /** A streak from a to b that fades toward b. */
     streak(ax, ay, az, bx, by, bz, wide, wave, strength, colour, id = 0) { if (count >= MAX) return; from.setXYZ(count, ax, ay, az); to.setXYZ(count, bx, by, bz); look.setXYZW(count, wide, wave, strength, id); tint.setXYZ(count++, colour[0], colour[1], colour[2]); },
     clear() { count = 0; }, done() { tails.count = count; for (const a of [from, to, look, tint]) a.needsUpdate = true; },

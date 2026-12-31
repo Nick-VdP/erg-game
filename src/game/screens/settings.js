@@ -35,11 +35,12 @@ export default function settings(game, _, screens) {
         h("div.set", h("b", { style: "font-size:18px" }, "Size of the display"), pick([[1, "Normal"], [1.15, "Large"], [1.3, "Largest"]], set.size, v => put("size", v), "Size of the display")),
         line("Less motion", "A calmer camera, and screens that don't slide", toggle(set.still, v => put("still", v), "Less motion")),
         h("div.set", h("b", { style: "font-size:18px" }, "Sharpness"), pick([["auto", "Auto"], [1, "Low"], [3, "Middle"], [5, "High"]], set.sharp, v => put("sharp", v), "Sharpness"), h("p.small", "Auto keeps the picture smooth on this phone.")),
-        line("All the speed of the screen", "Even smoother on a fast screen, but the phone gets warmer", toggle(set.full, v => put("full", v), "All the speed of the screen"))),
-      h("section.set", h("h3", "The rower"), h("p", rower.ready ? `Connected: ${rower.name}` : "Not connected"),
-        rower.ready ? h("button#disconnect", { onclick: () => { rower.disconnect(); screens.again(); } }, "Disconnect") : h("button", { onclick: () => { rower.simulate(); screens.back(); } }, "Watch it row by itself")),
+        line("Smoothest picture", "Up to 120 pictures a second. The phone gets warmer", toggle(set.full, v => put("full", v), "Smoothest picture"))),
+      h("section.set", h("h3", "The rowing machine"), h("p", rower.pretend ? "Nobody rows: you only watch." : rower.ready ? `Connected: ${rower.name}` : "Not connected. You do that on the first page."),
+        rower.ready ? h("button#disconnect", { onclick: () => { rower.disconnect(); screens.again(); } }, rower.pretend ? "Stop watching" : "Disconnect") : h("button", { onclick: () => { rower.simulate(); screens.back(); } }, "Watch without rowing")),
       h("section.set", h("h3", "Your journey"), h("p", `${rows(j)}, ${far(j.total)}. Kept on this phone only.`),
         h("button", { onclick: () => { game.saveBackup(); say.textContent = "Saved. Keep the file somewhere safe."; } }, "Save a backup"), h("button", { onclick: () => load.click() }, "Load a backup"), load, say,
+        game.install ? h("button", { onclick: () => { game.install.prompt(); game.install = null; screens.again(); } }, "Put the game on the home screen") : null,
         h("button.quiet", { onclick: () => screens.open("over") }, "Start over"))),
   };
 }

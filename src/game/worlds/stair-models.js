@@ -140,9 +140,9 @@ export function temple(B, p, r) {
 }
 /** Masonry along the water of the old locks: from a to b on the bank, up to height top, reaching back by deep. */
 export function quay(B, a, b, low, top, out, deep) { const q = (p, k, y) => [p[0] + out[0] * k, y, p[2] + out[1] * k], c = pick(PAL.stone); B.jit = .08; B.loft([[q(a, 0, low), q(b, 0, low), q(b, deep, low), q(a, deep, low)], [q(a, 0, (low + top) / 2), q(b, 0, (low + top) / 2), q(b, deep, (low + top) / 2), q(a, deep, (low + top) / 2)], [q(a, .1, top), q(b, .1, top), q(b, deep, top), q(a, deep, top)]], () => mix3(c, pick(PAL.stone), .5), [0, mix3(c, PAL.sand, .35)]); B.jit = .05; }
-/** What is left of a pair of lock gates: one leaf hangs open, the other has lost its planks. */
+/** What is left of a pair of lock gates: one leaf hangs open, the other has lost its planks. Both far enough open for the oars, and for the viewer. */
 export function oldGate(B, p, side, whole) {
-  const at = frame(p, side > 0 ? 2.75 : .4), W = 5.4; for (const y of [.5, 2.1, 3.7]) block(B, at, 0, W, y, y + .3, -.16, .16, pick(PAL.timber), [1, 1]); block(B, at, -.2, .25, -2, 4.4, -.22, .22, PAL.timber[2]); block(B, at, W - .3, W, -1.5, 4.1, -.18, .18, PAL.timber[2]);
+  const at = frame(p, side > 0 ? 2.02 : 1.08), W = 5.4; for (const y of [.5, 2.1, 3.7]) block(B, at, 0, W, y, y + .3, -.16, .16, pick(PAL.timber), [1, 1]); block(B, at, -.2, .25, -2, 4.4, -.22, .22, PAL.timber[2]); block(B, at, W - .3, W, -1.5, 4.1, -.18, .18, PAL.timber[2]);
   for (let i = 0; i < 8; i++) if (whole || R() < .45) block(B, at, .35 + i * .6, .88 + i * .6, rr(-1.2, .3), rr(3.2, 4), .16, .26, pick(PAL.timber), [1, 1]); block(B, at, -3.2, W - .6, 4.3, 4.7, -.22, .22, PAL.timber[1], [1, 1]);
 }
 /** Tall arches that once carried water along the hillside. Broken where they are broken. */

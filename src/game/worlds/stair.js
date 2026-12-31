@@ -292,6 +292,7 @@ const kept = s => falls.some(f => f.great && s > f.s - 60 && s < f.s + 40) || po
 const stair = defineWorld({
   id: "stair", name: "The Water Stair", metres: 15000, travel: "water", surface: "water",
   centre, halfWidth, bank, waterY, land, paint, scenery, light, sheetY, kept,
+  lane: s => { const p = find(s), room = Math.max(2, halfWidth(s) - 1.7); return p.kind === "K" ? lerp(room, Math.min(room, 3.7), smooth(0, 24, s - p.s0)) : room; },      // between the old gates the viewer keeps to the middle
   obstacles: (s0, s1) => islesIn(s0, s1).map(o => ({ s: o.s, x: o.x, side: o.side, kind: "isle", clear: o.r + 4.6, id: o.id })),
   water: [[.62, .90, .78], [.13, .64, .62], [.02, .36, .48]], rise: -.06, horizon: false, view: { high: 4.3, fov: 45 },
   marks: ["First", "Rope", "Salmon", "Goat", "Lock", "Echo", "Fern", "Noon", "Mirror", "Swift", "Wheel", "Orange", "Thunder", "Gold", "Last"], markWord: "Bell",

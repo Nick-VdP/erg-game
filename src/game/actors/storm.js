@@ -17,7 +17,7 @@ vec3 cloud(vec3 p,vec3 n,vec3 v,float ao,float h,vec3 C){ float a=dot(n,uSun), s
   float toSun=max(dot(-v,normalize(vec3(uSun.x,uSun.y*.6,uSun.z))),0.), rim=pow(1.-max(dot(n,v),0.),2.2); L+=uSunCol*rim*toSun*toSun*(.10+.55*h)*.62;
   vec3 q=uLamp.xyz-p; float d2=dot(q,q); L+=uLampCol.rgb*uLamp.w*max(dot(n,normalize(q))*.6+.4,0.)*(.7/(1.2+d2*.07)+.05*exp(-d2*.0012));
   q=uLamp2.xyz-p; d2=dot(q,q); L+=uLampCol2.rgb*uLamp2.w*max(dot(n,normalize(q))*.6+.4,0.)/(1.2+d2*uLampCol2.w);
-  L/=1.+.17*dot(L,vec3(.3,.6,.1));      // even in full sun a cloud keeps its shape
+  L/=1.+.27*dot(L,vec3(.3,.6,.1));      // even in full sun a cloud keeps its shape
   L+=bolts(p,n)*(.45+.55*h)+vec3(.75,.85,1.1)*uFlash*(.5+.5*n.y); return C*L; }
 vec3 air(vec3 c,vec3 p,float keep){ vec3 d=p-uCam; float l=length(d); d/=l; c=haze(c,p,keep); float near=step(keep,.3), m=uMist.z*exp(-max(p.y-uMist.x,0.)/uMist.y)*smoothstep(30.,150.,l)*near; c=mix(c,mix(uSky[0],uBelly,.45),m); return mix(c,sky(d),smoothstep(400.,486.,l)*near); }`;
 const vs = inst => R => `in vec3 position; in vec3 nrm; in vec4 col,mat; ${inst ? "in mat4 instanceMatrix; in vec4 tint;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND}
@@ -33,7 +33,7 @@ const FLOOR = `in vec3 position; uniform mat4 modelMatrix,viewMatrix,projectionM
 const farVS = R => `${FLOOR} ${R.BEND} out vec3 vP; out float vH;
 void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vec2 q=vec2(p.x,uBase-p.z); float d=length(p.xz-uCam.xz), a=abs(sin(q.x*.021+sin(q.y*.013)*1.9)), b=abs(sin(q.y*.024+sin(q.x*.011+2.)*2.1)), c=sin(q.x*.006+1.)*sin(q.y*.0071); vH=clamp(.15+.5*a*b+.3*c,0.,1.); float e=abs(sin(q.x*.067+sin(q.y*.05)*1.3)*sin(q.y*.071+sin(q.x*.043)*1.2)); vH=clamp(vH*.75+.35*e,0.,1.); p.y=uFar.x+(a*b-.4)*17.+c*14.+e*9.-26.*smoothstep(520.,380.,d); vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const farFS = R => R.COMMON + CLOUD + `in vec3 vP; in float vH; out vec4 o;
-void main(){ if(length(vP.xz-uCam.xz)<290.) discard; vec2 q=vec2(vP.x,uBase-vP.z); if(uFar.y<.99){ float t=.5+.28*sin(q.x*.017+sin(q.y*.011)*2.)+.22*sin(q.y*.021+sin(q.x*.014)*2.); if(t>uFar.y*1.05) discard; } vec3 d=vP-uCam; float l=length(d); d/=l; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(n+vec3(0.,.7,0.)); vec3 c=cloud(vP,n,-d,.55+.45*vH,vH,vec3(.93)); c=haze(c,vP,0.); o=vec4(mix(c,sky(d),smoothstep(750.,1500.,l)),1.); }`;
+void main(){ if(length(vP.xz-uCam.xz)<290.) discard; vec2 q=vec2(vP.x,uBase-vP.z); if(uFar.y<.99){ float t=.5+.28*sin(q.x*.017+sin(q.y*.011)*2.)+.22*sin(q.y*.021+sin(q.x*.014)*2.); if(t>uFar.y*1.05) discard; } vec3 d=vP-uCam; float l=length(d); d/=l; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(n+vec3(0.,1.5,0.)); vec3 c=cloud(vP,n,-d,.55+.45*vH,vH,vec3(.93)); c=haze(c,vP,0.); o=vec4(mix(c,sky(d),smoothstep(750.,1500.,l)),1.); }`;
 const deepVS = R => `${FLOOR} ${R.BEND} out vec3 vP; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vec2 q=vec2(p.x,uBase-p.z); p.y=uFar.z+3.2*sin(q.x*.09+uTime*.5+sin(q.y*.05))+2.6*sin(q.y*.12-uTime*.4+q.x*.03); vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const deepFS = R => R.COMMON + CLOUD + `in vec3 vP; out vec4 o; uniform vec3 uDeep; void main(){ vec3 d=vP-uCam; float l=length(d); d/=l; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; vec3 r=reflect(d,normalize(vec3(n.x*.8,1.,n.z*.8))); float f=.06+.6*pow(1.-max(-d.y,0.),3.); vec3 c=uDeep*(.6+.6*max(n.x*uSun.x+n.z*uSun.z,0.)+.25*n.y); c=mix(c,sky(vec3(r.x,abs(r.y)+.03,r.z)),f*.55); c+=uSunCol*pow(max(dot(r,normalize(vec3(uSun.x,uSun.y+.1,uSun.z))),0.),26.)*.55; c+=bolts(vP,n)*.12; c*=mix(vec3(1.),vec3(.10,.17,.32),uFar.w); vec3 h=haze(c,vP,.25+.6*uFar.w); o=vec4(mix(h,sky(d),smoothstep(700.,1500.,l)),1.); }`;
 /** Rain that falls from a cloud, seen from afar. at: x, top, z, how wide. fall: how long, slant, strength, a number of its own. */
@@ -151,7 +151,7 @@ export default function (stage) {
   function ropes(menu) {
     const m = stage.moon, g = stage.boat.group, t = stage.time, wild = .5 + here.wall + .5 * here.rain; g.rotation.z += Math.sin(t * .8) * .03 * wild + Math.sin(t * 9) * .035 * shake; g.rotation.x += Math.sin(t * .63 + 1) * .02 + .05 * lull; g.updateMatrixWorld();
     c.lerpVectors(stage.pos, m.pos, menu ? .5 : .42); c.y += .3; const p = m.pulse, light = { glow: [1, .85, .5], strands: m.strands };
-    a.set(0, .30, -3.3).applyMatrix4(g.matrixWorld); lines[0].set(a, c, .02, { pulse: p, ...light }); a.set(0, .36, 2.3).applyMatrix4(g.matrixWorld); lines[1].set(a, c, .02, { pulse: p, ...light });
+    stage.boat.spot("ring", a); lines[0].set(a, c, .02, { pulse: p, ...light }); stage.boat.spot("tie", a); lines[1].set(a, c, .02, { pulse: p, ...light });
     b.subVectors(c, m.pos).normalize().multiplyScalar(m.size * .96).add(m.pos); lines[2].set(c, b, .02, { pulse: p < 0 ? -1 : p - .5, ...light });
   }
 
@@ -178,7 +178,7 @@ export default function (stage) {
     if (joined > .01) for (const f of flock) {
       const t = stage.time, away = 1 - joined, d = 27 - f.row * 3.3 + Math.sin(t * .4 + f.r * 9) * .7, x = f.side * (f.row * 2.75 + (f.row ? 1.6 : 0)) + Math.sin(t * .53 + f.r * 20) * .5; 
       const s = stage.s + d + leave * away * 90, y = stage.pos.y + 6.8 - f.row * .62 + Math.sin(t * .7 + f.r * 30) * .35 + away * 26 * (.6 + f.r); a.set(storm.path(s) + x + f.side * away * 40, y, stage.z(s)); let size = 2.3, roll = -f.side * away * .5, rate = 4.6 + .5 * f.r, reach = .52 * (1 - .8 * lull);
-      if (f.row === 4 && f.side === 1 && perch > .01) { b.set(0, .43, 2.05).applyMatrix4(stage.boat.group.matrixWorld); a.lerp(b, smooth(0, 1, perch)); reach *= 1 - perch; size = lerp(2.3, 1.05, perch); }
+      if (f.row === 4 && f.side === 1 && perch > .01) { stage.boat.spot("post", b); b.y += .07; a.lerp(b, smooth(0, 1, perch)); reach *= 1 - perch; size = lerp(2.3, 1.05, perch); }
       cranes.add(a.x, a.y, a.z, size, storm.heading(s) + leave * away * f.side * .6, .26 * (1 - perch * (f.row === 4 && f.side === 1 ? 1 : 0)), roll, t * rate - f.row * .55 + f.r, 0, reach);
     }
     cranes.done();
@@ -213,7 +213,7 @@ export default function (stage) {
     ahead: 1500, behind: 60, make: p => { seed(80 + p.i); return { m: glowing(B => T.balloon(B, p.i)), on: stage.s > p.s - 46 ? 1 : 0 }; }, drop: t => stage.remove(t.m),
     tick(t, p, d, dt) {
       const D = Math.max(d, 1), near = D < 330 ? D : 330 + 150 * (1 - Math.exp(-(D - 330) / 700)), size = 1.05 * (D < 330 ? 1 : Math.pow(near / D, .6)), time = stage.time + p.i * 3, dark = clamp(1.2 - stage.mood.sunCol[1] * .55);
-      if (d < 50 && t.on < 1) { if (t.on === 0) sound("burner", 1); t.on = Math.min(1, t.on + dt * .9); }
+      if (d < 50 && t.on < 1) { if (t.on === 0) sound("burner", p.i === 15 ? .25 : 1); t.on = Math.min(1, t.on + dt * .9); }
       const x = lerp(storm.centre(stage.s + near) + p.x - storm.centre(p.s), p.x, D < 330 ? 1 : smooth(480, 330, D)) + Math.sin(time * .3) * .8, y = p.y + Math.sin(time * .45) * .9 + 5 * smooth(330, 900, D), z = stage.z(stage.s + (d < 1 ? d : near)), flare = t.on > 0 && t.on < 1 ? 1 : 0, glow = lerp(.10 + .34 * dark, .35 + .65 * dark, t.on) * (1 + .06 * Math.sin(time * 9)) + .8 * flare;
       put(t.m, 0, x, y, z, size, Math.sin(time * .13) * .5, glow); t.m.userData.noShadow = D > 200; halos.add(x, y + 3.6 * size, z, (3 + 3 * flare) * size, [1, .72, .34], .35 + .5 * t.on); if (dark > .2) halos.add(x, y + 14 * size, z, -20 * size, [1, .62, .34], .10 * dark * (.4 + t.on));
     },
@@ -226,6 +226,7 @@ export default function (stage) {
     tick(t, p, d, dt) {
       const last = p.s === W.LAST_DOOR, q = asked(last ? "last" : "door"), mineNow = q && p.s - q.s < 200, want = Math.max(mineNow ? .62 * q.got / q.n : 0, won === p.i ? 1 : 0, smooth(46, 20, d)); t.open += Math.max(0, want - t.open) * Math.min(1, dt * (last ? .8 : 1.7)); if (last) opened = d > -200 ? t.open : 0;
       t.w.forEach((m, i) => { const s = i ? 1 : -1; m.position.set(storm.path(p.s) + s * (t.open * 24 - 1.5), storm.waterY(p.s) + Math.sin(stage.time * .5 + i) * .6 * (1 - t.open), stage.z(p.s)); m.rotation.y = -s * t.open * .7; m.rotation.z = -s * t.open * .12; });
+      if (!last && d > -6 && d < 330) { const k = smooth(330, 200, d) * (1 - smooth(.15, .8, t.open)) * (.55 + .15 * Math.sin(stage.time * 5.1) * Math.sin(stage.time * 1.7)) + .9 * smooth(0, .3, t.open) * smooth(1, .5, t.open), x = storm.path(p.s), y = storm.waterY(p.s), z = stage.z(p.s) + 3; for (let i = 0; i < 6; i++) halos.add(x + 1.2 * Math.sin(i * 2.4), y - 13 + i * 8.4, z, 5.5 + 9 * t.open, [1, .74, .40], .75 * k); halos.add(x, y + 6, z - 6, 34, [1, .62, .34], .22 * k); }      // light from the other side, through the seam
       if (last && t.open > .02 && d > -20) { const y = storm.waterY(p.s) + 3, z = stage.z(p.s + 46), x = storm.path(p.s + 46); halos.add(x, y, z, 44, [1, .74, .36], .75 * t.open); halos.add(x, y, z, 90, [1, .66, .34], .30 * t.open); }
     },
   });
@@ -304,6 +305,7 @@ export default function (stage) {
 
   /** Shreds of cloud that fly apart around the boat. */
   const burst = (n, force = 1) => { for (let i = 0; i < n; i++) { const w = Math.random() * 6.283, r = 3 + Math.random() * 7; stage.drop(stage.pos.x + Math.cos(w) * r, stage.pos.y + 2 + Math.sin(w) * r * .7, stage.pos.z - 10 - Math.random() * 26, Math.cos(w) * 9 * force, Math.sin(w) * 7 * force, 3, .10 + Math.random() * .22, [.8, .78, .92], 1.3, .15, 0); } };
+  const page = globalThis.document?.documentElement.style; page?.setProperty("--call", "34%");      // she hangs where the large calls are everywhere else: here they come between her and the boat
   const answers = {      // what every step of a challenge does
     birds: (q, n) => { plumes = Math.max(plumes, n / q.n); sound("cranes", .8, n); for (const s of [-1, 1]) stage.burst(stage.boat.blade(s, a), [1, .97, .9], 5, 1.4); },
     farewell: (q, n) => sound("cranes", .7, n), lift: (q, n) => sound("lift", .5 + .1 * n, n), arches: (q, n) => sound("handbell", .9, n), mills: (q, n) => { wind = Math.min(1.4, wind + .35); lamps = n / q.n; sound("sails", .7, n); },
@@ -315,7 +317,7 @@ export default function (stage) {
     tick(dt, o) {
       Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 1, 9, .36, 0); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
       larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
-      stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); stage.sound?.near?.("rain", .8 * here.rain); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
+      stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); if (crossed > 2.3) stage.sound?.quiet?.(); stage.sound?.near?.("rain", .8 * here.rain); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
     },
     event(name, q) {
       if (name === "graded") hope = q.slow ? Math.min(.75, hope + .3) : q.patient ? hope : -.7;
@@ -324,6 +326,6 @@ export default function (stage) {
       else if (name === "challengeOver") { if (q.kind === "bow") closing = Math.max(closing, .5); if (q.kind === "birds") plumes = 1; }
       else if (name === "beat" && q.do === "strike") { const side = h2(q.at, 1) < .5 ? -1 : 1, s = stage.s + 105; strike(105, side * (storm.halfWidth(s) + 3), 14, 1.25, { reach: 46, line: 62 }); shake = Math.max(shake, .5); }
     },
-    dispose() { lines.forEach(r => r.dispose()); mine.forEach(m => stage.remove(m)); stage.moon.grow = 1; U.uBolt.value.forEach(q => q.set(0, 0, 0, 0)); stage.sound?.near?.("wind", 0); stage.sound?.near?.("rain", 0); stage.sound?.hum?.(0); },
+    dispose() { page?.removeProperty("--call"); lines.forEach(r => r.dispose()); mine.forEach(m => stage.remove(m)); stage.moon.grow = 1; U.uBolt.value.forEach(q => q.set(0, 0, 0, 0)); stage.sound?.near?.("wind", 0); stage.sound?.near?.("rain", 0); stage.sound?.hum?.(0); },
   };
 }

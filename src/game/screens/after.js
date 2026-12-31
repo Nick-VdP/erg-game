@@ -30,7 +30,7 @@ export function details(r, earlier) {
   return {
     records, facts: h("div.facts",
       fact(clock(pace(r)), "per 500 m"), r.watts ? fact(`${r.watts} W`, "average") : null, r.rate ? fact(r.rate.toFixed(0), "strokes a minute") : null,
-      fact(`${r.clean}%`, "clean strokes"), fact(r.best, "clean in a row", has("streak")), fact(count(r.score), "score", has("score")),
+      fact(`${r.clean}%`, "clean strokes"), fact(r.best, "clean in a row", has("streak")), fact(count(r.score), "points", has("score")),
       r.heart ? fact(r.heart, "heartbeats a minute") : null, r.strokes ? fact(`${(r.metres / r.strokes).toFixed(1)} m`, "a stroke") : null, r.slow ? fact(r.slow, "long glides") : null),
     way: way.length ? h("section.stack", h("h3", "On the way"), h("ul.passed", way.map(({ name, stars }) => h("li", pic(svg(gem(50, 50, 34, 48), { cls: "gem", box: "14 0 72 100" })), name, stars ? h("span.gold", { "aria-label": `${stars} of 3 stars` }, "★".repeat(stars) + "☆".repeat(3 - stars)) : null)))) : null,
     charts: d ? h("section.stack", line("Pace", slow, { show: v => clock(v), where: at, note: `${clock(pace(r))} on average`, low: true, left: "start", right: clock(r.seconds), floor: 10 }), line("Stroke rate", rates, { show: v => `${Math.round(v)} a minute`, where: at, note: r.rate ? `${r.rate.toFixed(0)} on average` : "", left: "start", right: clock(r.seconds), floor: 6, colour: "#6fd0c8" }), c ? curve(c) : null) : null,
@@ -50,7 +50,7 @@ export default function after(game, arg, screens) {
     body: h("div.stack.wide",
       h("div.grid", h("div.stack",
         h("div.top", moon, number, h("p", `metres in ${clock(r.seconds)}`)),
-        h("div.earned.plate", h("b", crystals(paid)), r.granted ? h("span.gems", { "aria-label": `${r.granted} of 3 wishes granted` }, r.wishes.map(([, done], i) => h("span.pop", { style: `animation-delay:${.3 + i * .15}s` }, pic(wishStar(!!done))))) : null),
+        h("div.earned.plate", h("div", h("b", crystals(paid)), h("p.small", game.journey.rows.length < 4 ? "crystals, to spend in the boathouse" : "crystals")), r.granted ? h("span.gems", { "aria-label": `${r.granted} of 3 wishes granted` }, r.wishes.map(([, done], i) => h("span.pop", { style: `animation-delay:${.3 + i * .15}s` }, pic(wishStar(!!done))))) : null),
         records(d.records)),
       h("div.stack", h("p.remark", remark(r, earlier)),
         medals.map(m => h("div.won.pop", pic(emblem(m.picture, m.kind)), h("b", m.name ?? WORLDS[m.world].name), h("span", m.how))), found(r).length ? h("section.stack", h("h3", "In the boat"), found(r)) : null, granted(r), r.granted === 3 ? h("p.gold", `All three: ${ALL_THREE} more.`) : null)),

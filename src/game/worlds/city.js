@@ -290,8 +290,8 @@ ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, call: "7 strong: triple
 export const RACES = [[4030, 4430], [11745, 12200]].map(r => r.map(m => m * U)), DRAGONS = [[2840, 3170], [8290, 8690]].map(r => r.map(m => m * U));
 export const CHILD = 2662 * U, GLOBE = 10103 * U;
 
-const city = defineWorld({
-  id: "city", name: "Lantern City", metres: 15000, centre, halfWidth, scenery, light, horizon: false, rise: .07,
+const city = defineWorld({      // lane: under the bridges the viewer keeps to the middle, where the arch is high
+  id: "city", lane: 4.4, name: "Lantern City", metres: 15000, centre, halfWidth, scenery, light, horizon: false, rise: .07,
   kept: s => s > END - 330 || PLACES.some(p => (p.kind === "tunnel" || p.kind === "gate" || p.kind === "opera") && Math.abs(s - p.s) < p.r),
   water: [[.10, .16, .24], [.030, .070, .150], [.010, .024, .070]], view: { pitch: -.105, fov: 46 },
   marks: ["Cat", "Bell", "Clock", "Swan", "Fiddler's", "Mirror", "Salt", "Baker's", "Curtain", "Ember", "Rope", "Star", "Flag", "Candle", "Hook"], markWord: "Tower",

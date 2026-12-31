@@ -35,7 +35,7 @@ export class Echo {
       "o=vec4(mix(vec3(.80,1.05,1.20),vec3(.015,.11,.21),uDay),uFade*.96);", { transparent: true });
     this.boat = makeBoat(depth, geometry); const { group, parts } = this.boat; group.visible = false; R.fx.add(group);
     for (const m of Object.values(parts)) {
-      if (!m.geometry.attributes.position.count) continue; outward(m.geometry);
+      if (m === parts.crew) this.boat.crew.outline(); else outward(m.geometry);
       for (const [mat, order] of [[line, 1], [glass, 2]]) { const c = new Mesh(m.geometry, mat); c.matrix = m.matrix; c.matrixAutoUpdate = false; c.frustumCulled = false; c.renderOrder = order; group.add(c); }      // moves with the part it is a copy of
     }
   }

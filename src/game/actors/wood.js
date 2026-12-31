@@ -3,7 +3,7 @@ import { AdditiveBlending, Group, InstancedBufferAttribute, InstancedMesh, Matri
 import { clamp, h2, lerp, mulberry, seed, smooth } from "../maths.js";
 import wood, { CHURCH, CROSSES, DRINKS, GATE, HOLLOW, HOLLOW_HALF, LENGTH, LIFT, LOGS, PARTS, VINES, WAKE, WALKS, WATCHES, churchAt, kindAt, lotuses, markAt, standing, tired } from "../worlds/wood.js";
 import * as W from "../worlds/wood-models.js";
-const { C } = W, UP = new Vector3(0, 1, 0);
+const { C } = W, UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, -1);
 
 /** Mist over the water, shafts of light from above, and dust, spores and fireflies. All of it lives in the graphics chip and follows the viewer. */
 function air(stage) {
@@ -38,10 +38,10 @@ function ripples(stage, max = 41) {
   const { R } = stage, g = new PlaneGeometry(2, 2), place = new InstancedBufferAttribute(new Float32Array(max * 4), 4), tint = new InstancedBufferAttribute(new Float32Array(max * 4), 4), live = [];
   g.deleteAttribute("normal"); g.deleteAttribute("uv"); g.setAttribute("place", place); g.setAttribute("tint", tint);
   const m = new InstancedMesh(g, R.raw(`in vec3 position; in vec4 place,tint; uniform mat4 viewMatrix,projectionMatrix; ${R.BEND} out vec2 vU; out vec4 vT; void main(){ vec3 p=place.xyz+vec3(position.x,0.,position.y)*place.w; vU=position.xy; vT=tint; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    `precision highp float; in vec2 vU; in vec4 vT; out vec4 o; void main(){ float l=length(vU); if(l>1.) discard; float w=vT.a, a=smoothstep(1.-w*2.2,1.-w,l)*smoothstep(1.,1.-w,l)+.35*smoothstep(.70-w*1.6,.70-w,l)*smoothstep(.70,.70-w,l)+.10*l*l; o=vec4(vT.rgb*a,1.); }`, { blending: AdditiveBlending, transparent: true, depthWrite: false }), max);
+    `precision highp float; in vec2 vU; in vec4 vT; out vec4 o; void main(){ float l=length(vU), f=fwidth(l)*1.6; if(l>1.) discard; float w=max(vT.a,f), a=(smoothstep(1.-w*2.2,1.-w,l)*smoothstep(1.,1.-w,l)+.35*smoothstep(.70-w*1.6,.70-w,l)*smoothstep(.70,.70-w,l))*min(1.,vT.a/w*1.3)+.10*l*l; o=vec4(vT.rgb*a,1.); }`, { blending: AdditiveBlending, transparent: true, depthWrite: false }), max);
   m.frustumCulled = false; R.fx.add(m);
   return {
-    /** size: how wide it gets, life: in how many seconds. */
+    /** size: how wide it gets, life: in how many seconds. Far off a ring is thinner than a point of the screen: there it is drawn wider and fainter, or it would flicker. */
     add(x, s, size, life, colour, strength = 1, wait = 0) { if (live.length >= max - 1) live.shift(); live.push({ x, s, size, life, colour, strength, age: -wait }); },
     tick(dt, wave) {
       let n = 0;
@@ -59,7 +59,7 @@ const AIR = { hall: [1, 1, 1, .03], birch: [.9, .8, 1, .05], roots: [.8, .5, 1, 
 const GOLD = [1, .78, .42], BLOOMS = [C.cream, C.pink, C.mint, C.violet, C.amber, C.cyan, C.rose, C.blue];
 
 export default function (stage) {
-  const { R, halos } = stage, U = R.U, sky = air(stage), rings = ripples(stage), amounts = [1, 1, 1, 0], v = new Vector3(), v2 = new Vector3(), m4 = new Matrix4(), q4 = new Quaternion(), k3 = new Vector3();
+  const { R, halos } = stage, U = R.U, sky = air(stage), rings = ripples(stage), amounts = [1, 1, 1, 0], v = new Vector3(), v2 = new Vector3(), m4 = new Matrix4(), q4 = new Quaternion(), q5 = new Quaternion(), k3 = new Vector3();
   let asked = null;                                            // the challenge that is running
   const done = kind => (asked?.kind === kind ? asked.got / asked.n : 0);
 
@@ -132,7 +132,7 @@ export default function (stage) {
       f.show += (want - f.show) * Math.min(1, dt * (want ? 1.6 : 1.1)); f.lit += (shine - f.lit) * Math.min(1, dt * 2);
       if (f.show < .02) continue;
       v2.subVectors(f.p, v2); if (v2.lengthSq() > 1e-6) f.d.lerp(v2.normalize(), Math.min(1, dt * 5));
-      const e = f.show * (.56 + (f.i % 3) * .10), flap = .25 + .75 * Math.abs(Math.sin(t * 12 + f.a * 5)); m4.compose(f.p, q4.setFromAxisAngle(UP, Math.atan2(-f.d.x, -f.d.z)), k3.set(e * flap, e, e)); wings.setMatrixAt(n, m4); tint.setXYZW(n, 1, lerp(1, .88, f.lit), lerp(1, .62, f.lit), .10 + f.lit * 2.4); n++;
+      const e = f.show * (.56 + (f.i % 3) * .10), flap = .25 + .75 * Math.abs(Math.sin(t * 12 + f.a * 5)); m4.compose(f.p, q4.setFromAxisAngle(UP, Math.atan2(-f.d.x, -f.d.z)).multiply(q5.setFromAxisAngle(RIGHT, .75 + .2 * Math.sin(t * 1.7 + f.i * 2))).multiply(q5.setFromAxisAngle(AHEAD, .45 * Math.sin(t * 2.3 + f.i))), k3.set(e * flap, e, e)); wings.setMatrixAt(n, m4); tint.setXYZW(n, 1, lerp(1, .88, f.lit), lerp(1, .62, f.lit), .10 + f.lit * 2.4); n++;
       if (f.lit > .4 && lights < 44 && !(f.to && f.i % 3)) { halos.add(f.p.x, f.p.y, f.p.z, .75 + f.lit * .5, GOLD, .34 * f.lit * f.show); lights++; }
     }
     wings.count = n; wings.instanceMatrix.needsUpdate = tint.needsUpdate = true;

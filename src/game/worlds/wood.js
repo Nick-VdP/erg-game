@@ -227,7 +227,7 @@ const ASKS = [
 ].map((c, i) => ({ s: c.m * U, id: i, ...c }));
 
 const wood = defineWorld({
-  id: "wood", lane: 5.2, name: "The Drowned Wood", metres: 15000,
+  id: "wood", lane: s => 5.2 - LOGS.reduce((k, l) => Math.max(k, smooth(46, 26, Math.abs(s - l))), 0), name: "The Drowned Wood", metres: 15000,
   centre, halfWidth: () => HALF, bank, kept, obstacles, scenery, light,
   water: [[.060, .230, .220], [.020, .110, .140], [.008, .045, .080]], rise: .06, horizon: false,
   view: { dist: 13, high: 3.5, pitch: -.075, fov: 48 },

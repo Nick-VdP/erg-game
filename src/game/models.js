@@ -27,12 +27,14 @@ export function pine(B, p, h, o = {}) {
 export function round(B, p, h, o = {}) {
   leafy(B, p, h, .45);
   const pal = o.pal || PAL.leaf, c0 = pick(pal), d = o.det ?? 1, tk = o.trunk || PAL.trunk, fork = add(p, [rr(-.04, .04) * h, h * .5, rr(-.04, .04) * h]);
-  B.tube([p, add(p, [0, h * .25, 0]), fork], [h * .045, h * .032, h * .022], d ? 5 : 3, tk, [0, 0]);
-  const n = o.n || Math.round(rr(3, 5));
-  for (let i = 0; i < n; i++) {
-    const a = i / n * 6.28 + R(), q = i === 0 ? 0 : h * rr(.13, .2), y = i === 0 ? h * .78 : h * rr(.5, .7), r = (i === 0 ? .25 : rr(.17, .23)) * h, cc = mix3(c0, pick(pal), .3);
-    if (i && d) B.tube([add(p, [0, h * .3, 0]), add(p, [Math.cos(a) * q, y, Math.sin(a) * q])], [h * .02, h * .01], 4, tk, [0, 0]);
-    B.ico([p[0] + Math.cos(a) * q, p[1] + y, p[2] + Math.sin(a) * q], [r, r * .86, r], d, d ? .1 : .16, cc);
+  B.tube(d ? [p, add(p, [0, h * .25, 0]), fork] : [p, fork], d ? [h * .045, h * .032, h * .022] : [h * .04, h * .022], d ? 5 : 3, tk, [0, 0]);
+  const n = o.n || Math.round(rr(3, 5)), balls = [];
+  for (let i = 0; i < n; i++) { const a = i / n * 6.28 + R(), q = i === 0 ? 0 : h * rr(.13, .2), y = i === 0 ? h * .78 : h * rr(.5, .7), r = (i === 0 ? .25 : rr(.17, .23)) * h; balls.push({ c: [p[0] + Math.cos(a) * q, p[1] + y, p[2] + Math.sin(a) * q], r: [r, r * .86, r], col: mix3(c0, pick(pal), .3) }); }
+  // o.mid: from a little further off only the crown needs all its facets. What lies inside another part of the tree is never seen, and left out
+  for (const [i, b] of balls.entries()) {
+    const det = i && o.mid ? 0 : d, inside = q => balls.some(e => e !== b && ((q[0] - e.c[0]) / e.r[0]) ** 2 + ((q[1] - e.c[1]) / e.r[1]) ** 2 + ((q[2] - e.c[2]) / e.r[2]) ** 2 < .74);
+    if (i && det) B.tube([add(p, [0, h * .3, 0]), b.c], [h * .02, h * .01], 4, tk, [0, 0]);
+    B.ico(b.c, b.r, det, det ? .1 : .16, b.col, undefined, undefined, inside);
   }
   plain(B);
 }

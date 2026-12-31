@@ -2,7 +2,7 @@
 import { AdditiveBlending, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector2, Vector3, Vector4, Group } from "../../../lib/three.module.min.js";
 import { clamp, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, WHALE, bellAt, jellies, poolAt, pools, room, schools, smokers } from "../worlds/deep.js";
+import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, STATUES, WHALE, bellAt, jellies, poolAt, pools, room, schools, smokers } from "../worlds/deep.js";
 import * as D from "../worlds/deep-models.js";
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), COLD = [.42, .74, 1], BOXES = 512;
@@ -28,7 +28,7 @@ function materials(R) {
   Object.assign(R.U, { uHer: { value: new Vector4() }, uHerGlow: { value: new Vector4(1, .70, .38, 0) }, uKindle: { value: new Vector2(0, .01) }, uBeat: { value: [0, 1, 2].map(() => new Vector4()) }, uPulse: { value: new Vector3() }, uShade: { value: new Vector4(0, 0, 60, 0) }, uPush: { value: new Vector4() }, uBelow: { value: 0 }, uShaft: { value: 0 }, uSnow: { value: 0 } });
   const DEPTH_FS = "precision highp float; out vec4 o; void main(){ o=vec4(1.); }", OUT = "out vec3 vP; flat out vec3 vN; out vec3 vC; out vec3 vM; out float vA; flat out float vH;";
   const lit = (normal, tint = "") => R.COMMON + WATER + `in vec3 vP; flat in vec3 vN; in vec3 vC; in vec3 vM; in float vA; flat in float vH; out vec4 o;
-void main(){ vec3 n=${normal}, v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float w=woken(vP,vH), b=beat(vP); vec3 own, e=shine(vC,vM.x,w,b,own); vec3 c=own*((light(vP,n,vA)+kindled(vP,n))*dimmed(vP)+uPulse*min(b,1.2)*(.45+.55*max(n.y,0.)))+e;      // the ring of a pull shows the place itself, not only what glows in it
+void main(){ vec3 n=${normal}, v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float w=woken(vP,vH), b=beat(vP); vec3 own, e=shine(vC,vM.x,w,b,own); vec3 c=own*((light(vP,n,vA)+kindled(vP,n))*dimmed(vP)+uPulse*min(b,1.2)*(.8+.9*max(n.y,0.)))+e;      // the ring of a pull shows the place itself, not only what glows in it
   if(vM.y>0.){ vec3 r=reflect(-v,n); c+=around(r)*vM.y*(.05+.55*pow(1.-max(dot(n,v),0.),4.)); } ${tint}
   o=vec4(water(c,vP,vM.z),1.); }`;
   const FIELDS4 = `in vec3 position; in vec3 nrm; in vec4 col,mat; uniform mat4 modelMatrix,viewMatrix,projectionMatrix;`, PASS = "vC=col.rgb*col.rgb; vA=col.a; vM=vec3(mat.x*8.,mat.y,mat.z); vH=fract(sin(float(gl_VertexID/3)*12.9898)*43758.5453);";
@@ -39,7 +39,7 @@ void main(){ vec3 n=${normal}, v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float
   /** Thousands of fish in one go. Each knows its own round; the shader moves them, and opens the school where the boat is. */
   const school = () => { const u = { uAt: { value: new Vector4() }, uForm: { value: new Vector4(1, 8, 5, 1) }, uTintA: { value: new Vector3(.7, .8, .9) }, uTintB: { value: new Vector3(.5, .7, .9) }, uLit: { value: 1 } }, m = R.raw(`${FIELDS4} in mat4 instanceMatrix; in vec4 tint; uniform vec4 uAt,uForm,uPush; uniform vec3 uTintA,uTintB,uCam; uniform float uTime,uLit; ${OUT}
 vec3 place(float t){ float r=.22+.78*sqrt(tint.x), a=6.2832*tint.y+t*uForm.x*(1.15-.5*r); vec3 p=vec3(cos(a)*r*uAt.w,(tint.z*2.-1.)*uForm.y*(1.05-.45*r)+sin(a*2.+tint.w*6.+t*.4)*uForm.y*.14,sin(a)*r*uAt.w*.82); p+=.5*vec3(sin(t*1.7+tint.w*40.),sin(t*1.3+tint.w*70.),cos(t*1.5+tint.w*50.)); p+=uAt.xyz; vec3 q=p-vec3(uPush.x,uPush.z+.8,uPush.y); vec3 m=q*vec3(1.,1.15,q.z>0.?.26:.5); float d=length(m)+.01, k=sqrt(d*d+uForm.z*uForm.z)/d; p.xy+=q.xy*(k-1.); return p; }
-void main(){ vec3 a=place(uTime), f=normalize(place(uTime+.06)-a), x=normalize(cross(vec3(0.,1.,0.),f)), y=cross(f,x); vec3 q=position*uForm.w*(.7+.6*tint.w)*smoothstep(5.,17.,length(a-uCam)); q.x+=sin(uTime*11.+tint.w*60.+q.z*3.)*.10*uForm.w*(q.z+.6); vec3 p=a+x*q.x+y*q.y-f*q.z; vP=p; vN=nrm; ${PASS} vC*=mix(uTintA,uTintB,step(.5,fract(tint.w*13.))); vM.x*=uLit*(.6+.4*sin(uTime*(1.3+2.*tint.x)+tint.w*70.)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+void main(){ vec3 a=place(uTime), f=normalize(place(uTime+.06)-a), x=normalize(cross(vec3(0.,1.,0.),f)), y=cross(f,x); vec3 q=position*uForm.w*(.7+.6*tint.w)*smoothstep(5.,17.,length(a-uCam)); q.x+=sin(uTime*11.+tint.w*60.+q.z*3.)*.10*uForm.w*(q.z+.6); vec3 p=a+x*q.x+y*q.y-f*q.z; vP=p; vN=nrm; ${PASS} vC*=mix(uTintA,uTintB,step(.5,fract(tint.w*13.))); float tw=.5+.5*sin(uTime*(1.3+2.*tint.x)+tint.w*70.); vM.x*=uLit*mix(.12,1.,tw*tw*tw); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     lit("normalize(cross(dFdx(vP),dFdy(vP)))"), { uniforms: { ...R.U, ...u } }); Object.assign(m, { at: u.uAt.value, form: u.uForm.value, a: u.uTintA.value, b: u.uTintB.value, lit: u.uLit }); return m; };
   /** Jellyfish: light with an edge. uSong: 0 each for itself, 1 all with your stroke; and where in the beat you are. */
   Object.assign(R.U, { uSong: { value: new Vector4(0, 0, 0, 0) } });
@@ -90,14 +90,14 @@ export default function (stage) {
   const metre = () => stage.s / UNITS_PER_METRE, FOUNDZ = () => stage.z(FOUND), sound = (name, k = 1, n) => stage.sound?.play?.(name, k, n);
   stage.landMat = mats.still;
 
-  const back = add(new Mesh(new SphereGeometry(1, 24, 16), mats.far)); back.renderOrder = -10;
+  const back = add(new Mesh(new SphereGeometry(1, 24, 16), mats.far)); back.renderOrder = -10; R.ownSky = true;
   const beams = add(shafts(R, 46), R.fx), flakes = add(snow(R, 1500), R.fx);
 
   // ---- how the story stands: gone, then lying there, then tied to you again
   let floor = -8, roof = 8, waited = 0, knots = 0, tied = stage.s >= FOUND ? 99 : -1, lying = false, hum = 0, humSaid = -1, sink = 0, deeper = 0, ask = null, reach = 52, reachWant = 52, wave = 0, flare = 0, kick = 0, clock = 0, sinking = stage.s < 60;
-  const herBed = out => out.set(deep.centre(FOUND), deep.waterY(FOUND) - 17 + BED + moon.size * .8, FOUNDZ());
+  const herBed = out => out.set(deep.centre(FOUND) + 2.6, deep.waterY(FOUND) - 17.35 + BED + moon.size * .8, FOUNDZ());      // a little beside your way, or the boat would hide her
   /** Where she hangs while you haul: low behind you, so that you see what you are lifting. */
-  const hauled = out => { const t = stage.time; return out.copy(stage.pos).addScaledVector(stage.ahead, -(5.6 + moon.size)).addScaledVector(stage.right, -.9 + Math.sin(t * .37) * .5).setY(stage.pos.y + 1.95 + Math.sin(t * 1.1) * .15); };
+  const hauled = out => { const t = stage.time; return out.copy(stage.pos).addScaledVector(stage.ahead, -(5.6 + moon.size)).addScaledVector(stage.right, -.9 - 2.4 * wide.stone + Math.sin(t * .37) * .5).setY(stage.pos.y + 1.95 + Math.sin(t * 1.1) * .15); };
   const pin = p => { moon.pos.copy(p).addScaledVector(stage.moved, -.86); moon.vel.set(0, 0, 0); };
   stage.moonAt = out => {
     if (tied > 8.2) { hauled(out); return; }
@@ -109,12 +109,12 @@ export default function (stage) {
     const d = FOUND - stage.s, near = d < 420 && d > -200;
     if (tied < 0) {
       if (sinking && stage.s > 190) sinking = false;
-      lying = !sinking && near; moon.ropeOn = false;
+      lying = !sinking && near; moon.ropeOn = false; moon.grow = lying ? 1.45 : 1;
       const menu = stage.o?.menu; moon.present = !menu && (lying || sinking) ? 1 : 0; if (menu) moon.shown = 0;
       moon.dim = sinking ? .95 * smooth(40, 188, stage.s) : .80 - .55 * (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0);
       if (lying && !menu && d > 250) moon.shown = 1;
       if (ask === "found") waited += dt; if (d < 5 || (ask === "found" && (d < 11 || waited > 3.2) && d < 80)) tie();
-    } else { tied += dt; moon.ropeOn = tied > 1.1; moon.present = 1; moon.dim = Math.max(0, .25 - tied * .25); if (knots < 3 && tied > 1.5 + knots * 1.1 && tied < 9) { knots++; ring(1.9 - .35 * knots, moon.pos); } }      // and the light runs out through the ribs
+    } else { tied += dt; moon.grow = lerp(1.45, 1, ease(tied / 7)); moon.ropeOn = tied > 1.1; moon.present = 1; moon.dim = Math.max(0, .25 - tied * .25); if (knots < 3 && tied > 1.5 + knots * 1.1 && tied < 9) { knots++; ring(1.9 - .35 * knots, moon.pos); } }      // and the light runs out through the ribs
     // what she adds to the water. While she lies there only a breath of light, in time with the hum
     const breath = .5 + .5 * Math.sin(stage.time * 1.35), k = tied < 0 ? 0 : ease(tied / 3), m = stage.mood; flare = Math.max(0, flare - dt * 1.5);
     const quiet = stage.o?.menu && tied < 0 ? 0 : lying ? smooth(400, 40, d) * (.55 + .45 * breath) * (ask === "found" ? 1.9 : ask?.kind === "found" ? 1 + .9 * ask.got / ask.n : 1) : sinking ? 1 - smooth(60, 185, stage.s) : 0, flash = tied >= 0 ? Math.exp(-((tied - 1.6) ** 2) * .55) : 0, blaze = smooth(0, 3, tied) * smooth(FOUND + 330, FOUND + 90, stage.s);
@@ -145,7 +145,7 @@ export default function (stage) {
   seed(4); const tuft = add(stage.mesh(B => { for (let i = 0; i < 9; i++) { const r = i * .7, w = .16 + .1 * (i % 3); B.tri([-.02, 0, 0], [.02, 0, 0], [Math.cos(r) * w, Math.sin(r) * w, .5 + .1 * (i % 4)], i % 2 ? [.72, .56, .36] : [.86, .72, .5]); } }));
   function rope(dt) {
     const loose = tied < 1.15; tuft.visible = loose; if (!loose) { cord.hide(); return; }
-    a.copy(stage.pos).addScaledVector(stage.ahead, -3.55); a.y += .42;
+    stage.boat.spot("tie", a);
     if (!slung) { slung = true; line.forEach((n, i) => { n.p.copy(a).addScaledVector(stage.ahead, -i * LINK); n.p.y -= i * .05; }); }
     const pull = tied >= 0 ? ease(tied / 1.1) : 0; if (tied >= 0) c.copy(moon.pos);
     line[0].p.copy(a);
@@ -187,7 +187,7 @@ export default function (stage) {
   const fishes = (count, mat) => { seed(31); const g = stage.geo(B => D.fish(B), .02), t = new Float32Array(count * 4).map(() => Math.random()); g.setAttribute("tint", new InstancedBufferAttribute(t, 4)); const m = new InstancedMesh(g, mat, count); for (let i = 0; i < count; i++) m.setMatrixAt(i, m4.identity()); m.frustumCulled = false; m.userData.noShadow = m.userData.noMirror = true; R.world.add(m); return m; };
   let open = 0; const STARRY = p => p.i === 1;      // one school carries its own light: over the reef that sleeps, the only stars there are
   stage.along(schools, {
-    ahead: 300, behind: 460, make: p => { const mat = mats.school(), late = p.s > FOUND, m = fishes(2400, mat), night = STARRY(p); mat.form.set(night ? .20 : .42, night ? 13 : 9, 5, late ? .82 : night ? .62 : .76); mat.at.w = 25; mat.a.set(...(late ? [1, .50, .22] : night ? [.42, .80, 1] : [.30, .42, .62])); mat.b.set(...(late ? [1, .78, .30] : night ? [.80, 1, 1] : [.95, .80, .38])); mat.lit.value = night ? 13 : 1; return m; }, drop: m => m.material.dispose(),
+    ahead: 300, behind: 460, make: p => { const mat = mats.school(), late = p.s > FOUND, m = fishes(2400, mat), night = STARRY(p); mat.form.set(night ? .20 : .42, night ? 13 : 9, 5, late ? .82 : night ? .62 : .76); mat.at.w = 25; mat.a.set(...(late ? [1, .50, .22] : night ? [.20, .46, .64] : [.30, .42, .62])); mat.b.set(...(late ? [1, .78, .30] : night ? [.42, .60, .66] : [.95, .80, .38])); mat.lit.value = night ? 28 : 1; return m; }, drop: m => m.material.dispose(),
     tick(m, p, d) { const f = m.material, s = STARRY(p) ? clamp(stage.s + 20, p.s, p.s + 340) : p.s; m.visible = s - stage.s > -90; f.at.set(deep.centre(s), deep.waterY(s) + 3.5, stage.z(s), STARRY(p) ? 38 : 27); f.form.z = 3.6 + 3.4 * kick + 5 * open; f.form.x = .42 + .5 * open; },
   });
   // a few that follow her light, and more with every kilometre. Drawn from the start, if only as none, so that no shader has to be made in the middle of a row
@@ -302,12 +302,12 @@ export default function (stage) {
   function crack(big) {
     if (stars.length >= 14) return; seed(200 + stars.length); const near = !big || stars.length % 2 === 0, s = near ? Math.min(END - 14, stage.s + 36) : END + rnd(-6, 5), x = deep.path(Math.min(s, END)) + rnd(-4, 4), size = near ? .7 : 1.4;      // where it is brightest, and now and then right over you
     const under = (X, Z) => roofAt(x + X, s - Z) - .7, m = stage.mesh(B => {      // lines that run out from where it hit, close under every bump of the ice
-      const quad = (p, q2, e, t0, t1) => { const P = (o, w) => [o[0] + e[0] * w, under(o[0], o[1]), o[1] + e[1] * w]; B.quad(P(p, -t0), P(p, t0), P(q2, t1), P(q2, -t1), [1, .74, .36], [1.55, 0, .85]); };      // warm, for it is day up there, and everything down here is blue
+      const quad = (p, q2, e, t0, t1) => { const P = (o, w) => [o[0] + e[0] * w, under(o[0], o[1]), o[1] + e[1] * w]; B.quad(P(p, -t0), P(p, t0), P(q2, t1), P(q2, -t1), [1, .52, .14], [1.7, 0, .85]); };      // warm, for it is day up there, and everything down here is blue
 
       const run = (p, w, long, t0, fork) => { let left = long; while (left > 0) { const l = 1.6 + 1.6 * Math.abs(Math.sin(left * 7 + w)), w1 = w + .55 * Math.sin(left * 13 + w * 5), p1 = [p[0] + Math.cos(w1) * l, p[1] + Math.sin(w1) * l], e = [-Math.sin(w1), Math.cos(w1)], k = left / long; quad(p, p1, e, t0 * k + .05, t0 * Math.max(0, k - l / long) + .04); if (fork && Math.sin(left * 5 + w * 3) > .1) run(p1, w1 + (Math.sin(left * 9) > 0 ? .8 : -.8), left * .45, t0 * k * .7, false); p = p1; left -= l; } };
       for (let i = 0; i < 9; i++) run([0, 0], i / 9 * 6.283 + stars.length, (near ? 12 : 24 + 3 * struck) * (.55 + .5 * Math.abs(Math.sin(i * 3.7 + stars.length))), near ? .34 : .75, true); if (near) for (const w of [-1.72, -1.40]) run([0, 0], w, 40, .52, true);      // over you it runs ahead, to where all of them meet
     }, { shadow: false }); m.userData.noMirror = true;
-    stars.push({ m, s, x, y: under(0, 0), size, t: 0 }); stage.event("crack", big ? 1 : .6); sound("crack", big ? 1 : .5); if (big) sound("groan", .7); struck += big ? 1 : .35; flare = 1; ring(1.2, moon.pos);
+    stars.push({ m, s, x, y: under(0, 0), size, t: 0 }); stage.event("crack", big ? 1 : .6); sound("crack", big ? .55 : .3); if (big) sound("groan", .4); struck += big ? 1 : .35; flare = 1; ring(1.2, moon.pos);
     for (let i = 0; i < (big ? 16 : 6); i++) stage.drop(x + rnd(-6, 6), roofAt(x, s) - 2, stage.z(s) + rnd(-6, 6), rnd(-1, 1), rnd(-2.5, -.5), rnd(-1, 1), rnd(.08, .28), [.85, .96, 1], rnd(2, 4.5), .5, .5);
   }
   seed(300); const plate = add(R.instances(stage.geo(B => B.loft([[[-1, -.25, -.9], [.9, -.25, -1.05], [1.1, -.25, .8], [-.7, -.25, 1]], [[-1.1, .3, -.8], [.95, .3, -.95], [1.0, .3, .95], [-.8, .3, .9]]], [.86, .96, 1], [1, 1], [.55, .5, 0]), .08), 90)); plate.visible = false; plate.userData.noShadow = true;
@@ -317,7 +317,7 @@ export default function (stage) {
     if (!near) { stage.liftBy = null; return; }
     const d = END - stage.s; if (through) through += dt; else if (d < 7) open_();
     const t = Math.max(0, through - .1), y0 = roofAt(deep.centre(END), END); let n = 0;
-    for (const o of shards) { const heave = through ? 0 : .25 * Math.sin(stage.time * 2 + o.a) * clamp(struck / 8); a.set(deep.centre(END) + o.x + o.v.x * t * 5, y0 + heave + (through ? 1.8 * o.v.y * t - 2.2 * t * t : 0), stage.z(END) + o.z + o.v.z * t * 5); q.setFromAxisAngle(o.ax, through ? o.w * t * 1.7 : .08 * Math.sin(o.a)); put(plate, n++, a, q, k3.set(o.k, 1.5, o.k), [1, .84, .60], through ? lerp(2, .7, ease(through / .7)) : .35 + struck * .11); } sent(plate, n);
+    for (const o of shards) { const heave = through ? 0 : .25 * Math.sin(stage.time * 2 + o.a) * clamp(struck / 8); a.set(deep.centre(END) + o.x + o.v.x * t * 5, y0 + heave + (through ? 1.8 * o.v.y * t - 2.2 * t * t : 0), stage.z(END) + o.z + o.v.z * t * 5); q.setFromAxisAngle(o.ax, through ? o.w * t * 1.7 : .08 * Math.sin(o.a)); put(plate, n++, a, q, k3.set(o.k, 1.5, o.k), through ? [1, 1, 1] : [1, .80, .50], through ? lerp(2, .7, ease(through / .7)) : .30 + struck * .10); } sent(plate, n);
     const glare = clamp(struck / 9) * .4 + (through ? .34 * ease(through / .8) : 0); halos.add(deep.centre(END), y0 + 1, stage.z(END), 30 + 34 * glare, [1, .78, .46], glare * .6); halos.add(deep.centre(END), y0 - 6, stage.z(END), 16 + 12 * glare, [1, .96, .86], glare * .4);
     // it lifts you until your head is under the ice, however strong the last pull was, and then right through it
     lift = toward(lift, smooth(300, 70, d) * (D.ROOF - 6.2 - stage.alt) + (through ? 28 * ease((through - .3) / 3) : 0), dt * (through ? 2.4 : 1.2)); stage.liftBy = lift;
@@ -325,16 +325,17 @@ export default function (stage) {
   const open_ = () => { if (through) return; through = .001; struck = 10; flare = 1.6; stage.event("through"); sound("crack"); sound("shatter"); sound("splash"); sound("warmth"); a.set(deep.centre(END), roofAt(deep.centre(END), END), stage.z(END)); stage.burst(a, [.9, .98, 1], 90, 8); };
 
   // ---- the camera leans in for the moments that need it
-  const VIEW = deep.view, wide = { her: 0, knot: 0, whale: 0, find: 0, edge: 0, ice: 0, calf: 0, ship: 0, teeth: 0 };
+  const VIEW = deep.view, wide = { her: 0, knot: 0, stone: 0, whale: 0, find: 0, edge: 0, ice: 0, calf: 0, ship: 0, teeth: 0 };
   stage.shot = () => {
     const o = { ...VIEW, off: 1.15, side: .23 + .09 * Math.sin(stage.s / 380 + 1.2) }, mix = (w, to) => { if (w > 0) for (const k in to) o[k] = lerp(o[k], to[k], w); };
     mix(wide.edge, { pitch: -.30, dist: 16, high: 6.5, fov: 54 }); mix(wide.whale, { pitch: .02, dist: 15, high: 2.6, fov: 58, side: .34, off: 2.2 }); mix(wide.calf, { pitch: -.02, dist: 17, high: 3.6, fov: 58, side: .34, off: 2 });
-    mix(wide.find, { pitch: -.17, dist: 16.5, high: 4.8, fov: 48, side: .17, off: 1.0 }); mix(wide.her, { pitch: -.21, dist: 11.5, high: 3.7, fov: 42, side: .20, off: 2.5 }); mix(wide.knot, { pitch: -.17, dist: 12.5, high: 3.6, fov: 44, side: .12, off: -.8 }); mix(wide.ice, { pitch: .13, dist: 15.5, high: 1.7, fov: 56, side: .16 }); mix(ease((through - .2) / 1.5), { pitch: .30, high: 5, dist: 18 }); mix(wide.teeth, { side: .02, fov: 52, pitch: -.12 }); mix(wide.ship, { pitch: -.02, fov: 52, high: 2.8, side: .06 });
+    mix(wide.find, { pitch: -.17, dist: 16.5, high: 4.8, fov: 48, side: .17, off: 1.0 }); mix(wide.her, { pitch: -.21, dist: 11.5, high: 3.7, fov: 42, side: .20, off: 2.5 }); mix(wide.knot, { pitch: -.17, dist: 12.5, high: 3.6, fov: 44, side: .12, off: -.8 }); mix(wide.ice, { pitch: .13, dist: 15.5, high: 1.7, fov: 56, side: .16 }); mix(ease((through - .2) / 1.5), { pitch: .30, high: 5, dist: 18 }); mix(wide.teeth, { side: .02, fov: 52, pitch: -.12 }); mix(wide.ship, { pitch: -.02, fov: 52, high: 2.8, side: .06 }); mix(wide.stone, { pitch: -.115, fov: 54, side: 0, off: .9 });
     o.high += stage.alt * .17 + (stage.s < END - 330 ? (stage.liftBy ?? 0) * .12 : 0);      // the boat may rise and sink in the picture, but never behind the words
     return o;
   };
+  const carved = d => smooth(190, 130, d) * smooth(-14, 6, d);
   function look(dt) {
-    const s = stage.s, d = FOUND - s, w = cow ? smooth(-120, -60, cow.off) * smooth(330, 230, cow.off) : 0, to = { edge: smooth(-70, 0, s - EDGE) * smooth(330, 200, s - EDGE), whale: cow && !cow.late ? w : 0, calf: cow?.late ? w : 0, find: d > 0 ? smooth(90, 20, d) : smooth(-110, -50, d), her: tied < 0 ? (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0) : smooth(1.6, .2, tied), knot: tied < 0 ? 0 : smooth(0, 1, tied) * smooth(8, 5.4, tied), ice: smooth(330, 190, END - s), ship: smooth(130, 50, GREAT_SHIP - s) * smooth(-60, -10, GREAT_SHIP - s), teeth: fiend?.state === "hunt" ? 1 : 0 };
+    const s = stage.s, d = FOUND - s, w = cow ? smooth(-120, -60, cow.off) * smooth(330, 230, cow.off) : 0, to = { edge: smooth(-70, 0, s - EDGE) * smooth(330, 200, s - EDGE), whale: cow && !cow.late ? w : 0, calf: cow?.late ? w : 0, find: d > 0 ? smooth(90, 20, d) : smooth(-110, -50, d), her: tied < 0 ? (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0) : smooth(2.4, 1, tied), knot: tied < 0 ? 0 : smooth(.9, 2.2, tied) * smooth(8, 5.4, tied), ice: smooth(330, 190, END - s), ship: smooth(130, 50, GREAT_SHIP - s) * smooth(-60, -10, GREAT_SHIP - s), teeth: fiend?.state === "hunt" ? 1 : 0, stone: carved(STATUES[0] - s) + carved(STATUES[1] - s) };
     for (const k in to) wide[k] = toward(wide[k], to[k], dt * (k === "her" || k === "knot" ? 1.5 : .8));
   }
   stage.tweak = m => { const w = cow ? .42 * smooth(-128, -70, cow.off) * smooth(170, 60, cow.off) : 0; if (w > 0) { m.sunCol = m.sunCol.map(v => v * (1 - w)); m.shaft *= 1 - w; m.amb *= 1 - .45 * w; } return m; };
@@ -357,7 +358,7 @@ export default function (stage) {
       if (name === "graded" && d.clean && tied < 0) ring(.5);
       if (name === "challenge") { ask = d; glimmer = 0; asked = d.kind; }
       if (name === "challengeStep") { flare = 1.3; ring(1.5, tied < 0 ? null : moon.pos); if (d.kind === "ice") crack(true); }
-      if (name === "challengeStep" && d.kind !== "ice") sound(...({ jelly: ["glass", .7, d.got], school: ["shoal", .9], kelp: ["shoal", .5], hull: ["creak", .8], ships: ["lantern", 1, d.got], reef: ["bloom", .9, d.got], haul: ["rope", .6] }[d.kind] ?? ["ping", 0]));
+      if (name === "challengeStep" && d.kind !== "ice") sound(...({ jelly: ["glass", .7, d.got], school: ["shoal", .9], kelp: ["shoal", .5], hull: ["creak", .5], ships: ["lantern", 1, d.got], reef: ["bloom", .9, d.got], haul: ["rope", .6] }[d.kind] ?? ["ping", 0]));
       if (name === "challengeDone" || name === "challengeOver") {
         const won = name === "challengeDone", kind = d.kind; ask = won && kind === "found" ? "found" : null;
         if (won) { if (heavy(kind)) glimmer = 7; if (kind === "jelly" || kind === "school") sing = 12; if (tied >= 0) wave = 9; if (kind === "ice") open_(); if (kind === "whale" || kind === "calf") sound("whale"); }

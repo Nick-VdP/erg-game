@@ -191,7 +191,7 @@ export function ship(B, o = {}) {
     if (o.wisps) { const w = Math.min(.62, L * .0165); B.ico([dx, top + w * 1.7, Z], [w, w * 2.3, w], 0, .05, mist[0], [2.3, 0, .55]); B.ico([dx, top + w * 1.3, Z], w * .75, 0, 0, mist[1], [2.6, 0, .6]); }      // the fire that sailors used to see on their masts before a storm
     if (whole) { for (const q of [-1, 1]) for (const e of [-3.4, 3.4]) B.tube([[q * W * .95, H, Z + e], [dx, top * .92, Z]], .05, 3, PAL.dark, [0, 0]); if (o.lamps) lantern(B, [dx, top + .7, Z], .55, PAL.gold, SLEEPS(2.3)); }
   }
-  if (o.lamps && !o.wisps) for (let i = 0; i < tops.length - 1; i++) { const a = tops[i], b = tops[i + 1], n = Math.max(3, Math.round(Math.hypot(b[1] - a[1], b[2] - a[2]) / 2.6)); for (let k = 1; k < n; k++) { const u = k / n, q = mix3(a, b, u); B.ico([q[0], q[1] - 4 * u * (1 - u) * 1.4, q[2]], .24, 0, 0, LANTERNS[(i + k) % 4], [SLEEPS(2.3), 0, .35]); } }
+  if (o.lamps && !o.wisps) for (let i = 0; i < tops.length - 1; i++) { const a = tops[i], b = tops[i + 1], n = Math.max(3, Math.round(Math.hypot(b[1] - a[1], b[2] - a[2]) / 2.6)); for (let k = 1; k < n; k++) { const u = k / n, q = mix3(a, b, u); B.ico([q[0], q[1] - 4 * u * (1 - u) * 1.4, q[2]], .24 + L * .0042, 0, 0, LANTERNS[(i + k) % 4], [SLEEPS(2.3), 0, .5]); } }
   plain(B);
 }
 /** A woman of wood who has been looking ahead for three hundred years. Hangs under a bowsprit, facing -z. */
@@ -447,12 +447,13 @@ export function dress(t, w) {
   sow("meadow", 7, -4, 50, (x, s, d, p) => rock(B, p, rr(.8, 3.6), { pal: PAL.slate }), { r: 1.6 }); sow("meadow", 3, 10, 60, (x, s, d, p) => spire(B, p, rr(2, 4), rr(8, 22), { pal: PAL.slate }), { thick: 1 });
 
   // ---- 8. the older city: nobody remembers its name, only what it loved
-  row("ruins", 70, 12, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 25) && side < 0) return; const x = centre(s) + side * (halfWidth(s) + 2.4), h = 11 + 1.5 * r(9), broken = r(1) < .36, p = put(x, s, .2); if (r(2) < .08) { stand(B, add(p, [side * 2, 1, 0]), r(3) * 6, () => column(B, [0, 0, 0], 9, 1, true), { lean: 1.45 }); return; } column(B, p, broken ? h * (.25 + .5 * r(3)) : h, 1.05, broken); shades.push({ x, s, r: 5 }); if (!broken && j % 2 === 0) bowl(B, add(p, [0, h + 1.2, 0]), 1.15, asleep); });
-  row("ruins", 80, 47, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 40) && side < 0) return; const x = centre(s) + side * (halfWidth(s) + 26 + 8 * r(1)); stand(B, put(x, s, .6), -side * Math.PI / 2 + (r(2) - .5) * .3, () => temple(B, 15 + 7 * r(3), 11 + 7 * r(4)), { roll: (r(5) - .5) * .06 }); });
+  row("ruins", 70, 12, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 25) && side > 0) return; const x = centre(s) + side * (halfWidth(s) + 2.4), h = 11 + 1.5 * r(9), broken = r(1) < .36, p = put(x, s, .2); if (r(2) < .08) { stand(B, add(p, [side * 2, 1, 0]), r(3) * 6, () => column(B, [0, 0, 0], 9, 1, true), { lean: 1.45 }); return; } column(B, p, broken ? h * (.25 + .5 * r(3)) : h, 1.05, broken); shades.push({ x, s, r: 5 }); if (!broken && j % 2 === 0) bowl(B, add(p, [0, h + 1.2, 0]), 1.15, asleep); });
+  row("ruins", 80, 47, (s, side, j, r) => { if (w.STATUES.some(q => Math.abs(q - s) < 40) && side > 0) return; const x = centre(s) + side * (halfWidth(s) + 26 + 8 * r(1)); stand(B, put(x, s, .6), -side * Math.PI / 2 + (r(2) - .5) * .3, () => temple(B, 15 + 7 * r(3), 11 + 7 * r(4)), { roll: (r(5) - .5) * .06 }); });
   row("ruins", 90, 19, (s, side, j, r) => { const x = centre(s) + side * (halfWidth(s) + 44 + 14 * r(1)), h = 10 + 22 * r(2) ** 2; if (r(3) < .3) return; B.box(add(put(x, s, 1), [0, h / 2, 0]), [7 + 5 * r(4), h, 7 + 5 * r(5)], () => pick(PAL.marble), r(6)); });
   for (let j = Math.ceil(s0 / 25); j * 25 < s1; j++) { const s = j * 25; if (kindAt(s, .5) === "ruins") mosaic(B, put(centre(s), s, 0), 4.6, ((j % 13) + 13) % 13 / 12, asleep); }
   sow("ruins", 12, -7, 24, (x, s, d, p) => weed(B, p, rr(.8, 2), 6)); sow("ruins", 10, -8, 20, (x, s, d, p) => amphora(B, p, rr(.5, 1.1), rr(0, 1.5))); sow("ruins", 9, -7, 24, (x, s, d, p) => B.box(add(p, [0, .5, 0]), [rr(1, 2.6), rr(.8, 1.5), rr(1, 2)], pick(PAL.marble), R() * 3)); sow("ruins", 12, -4, 30, (x, s, d, p) => coral(B, p, rr(.6, 1.8), .8));
-  w.STATUES.forEach(s => { if (hit(s)) { const x = centre(s) - halfWidth(s) - 13; stand(B, put(x, s, 1), -.32, () => stoneRower(B), { size: 1.12 }); shades.push({ x, s, r: 34 }); } });
+  w.STATUES.forEach(s => { if (hit(s)) { const x = centre(s) + halfWidth(s) + 11; stand(B, put(x, s, 1), .30, () => stoneRower(B), { size: 1.12 });      // on the right, where she does not hide it: one tows the other on either side
+      shades.push({ x, s, r: 34 }); } });
 
   // ---- 9. chimneys, and lakes at the bottom of the sea
   sow("vents", 7, 0, 46, (x, s, d, p) => { const h = rr(6, 13) + d * .22; for (let i = 0; i < 3; i++) chimney(B, add(p, [rr(-.28, .28) * h * (i > 0), 0, rr(-.28, .28) * h * (i > 0)]), h * (i ? rr(.4, .75) : 1)); }, { thick: 1.15, r: 2.4, sink: .5 });

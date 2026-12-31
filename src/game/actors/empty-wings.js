@@ -12,10 +12,11 @@ export function makeWings(stage, material) {
     get left() { return all.filter(f => !f.off).length; },
     /** The outermost one comes loose. */
     shed() { const f = all.find(q => !q.off); if (f) f.off = { t: 0, x: 0, y: 0, s: 0, vx: f.side * (.5 + Math.random()), turn: Math.random() * 6, fresh: true }; return !!f; },
-    tick(dt) {
+    /** size: how large they are; smaller where they would hide the boat. */
+    tick(dt, size = 1) {
       spread += ((stage.pulling && stage.speed > .2 ? 1 : .3) - spread) * Math.min(1, dt * 4); const g = stage.boat.group, t = stage.time, glow = 1 + 1.2 * (stage.mood.stars ?? 0); g.updateMatrixWorld(); let n = 0;
       for (const f of all) {
-        const { side: s, i, off } = f, u = i / (N - 1), e = stage.boat.parts["oar" + s].matrix.elements, at = .10 + 1.62 * u, long = (.62 + .55 * Math.sin(Math.PI * Math.min(1, .22 + u * .72))) * 1.02;
+        const { side: s, i, off } = f, u = i / (N - 1), e = stage.boat.parts["oar" + s].matrix.elements, at = .10 + 1.62 * u, long = (.62 + .55 * Math.sin(Math.PI * Math.min(1, .22 + u * .72))) * 1.02 * size;
         if (off && !off.fresh) {      // on its way down, rocking, and then on the water
           off.t += dt; const low = stage.level(off.s) + .05, wet = off.y <= low; if (!wet) { off.y = Math.max(low, off.y - dt * (.55 + .4 * Math.sin(off.t * 3))); off.x += (off.vx + Math.cos(off.t * 2.2) * 1.5) * dt; } if (off.s < stage.s - 44) continue;
           const r = off.turn + off.t * (wet ? .05 : .5), tip = wet ? 0 : .5 * Math.sin(off.t * 2.2); dir.set(Math.sin(r), tip * .4, Math.cos(r)).normalize(); over.set(tip, 1, 0).normalize(); across.crossVectors(over, dir).normalize(); over.crossVectors(dir, across); const l = long * 1.58; m4.makeBasis(across, over, dir).scale(k3.set(l * 1.35, l, l)).setPosition(off.x, off.y, stage.z(off.s));

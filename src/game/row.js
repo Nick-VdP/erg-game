@@ -3,7 +3,8 @@
 import { Erg } from "../erg.js";
 import { WORLDS } from "./worlds/index.js";
 import HOME, { START } from "./worlds/home.js";
-import { APART, BOOST_SECONDS, CATCH_STREAK, FULL, POWERS, Play } from "./play.js";
+import { APART, BIG_PULLS, BOOST_SECONDS, CATCH_STREAK, FULL, POWERS, POWER_SECONDS, Play } from "./play.js";
+import { HOW } from "./lessons.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "./course.js";
 import { Story } from "./story.js";
 import { Plan, SPARE } from "./plans.js";
@@ -16,6 +17,7 @@ const now = () => performance.now() / 1000, CLEAR = 250 * UNITS_PER_METRE;      
 const AWAY = 2, GONE = 6;              // seconds without a packet: the connection is lost; and nobody knows whether there is rowing
 const COLD = 60, WON = 15;           // seconds in which nobody is asked for many strong pulls, and crystals for a challenge
 const STAR = 15, fresh = () => ({ strokes: 0, clean: 0, won: 0, run: 0 });
+const DRINK = 5, DRIFT = 16;         // seconds after a pause has been noticed until the way out is shown; and where resting is part of the rowing
 const LAST = 150, AFTER = 6;         // metres before the end of a world, and seconds after a challenge, that belong to what is seen there
 const END = [WORLDS.length - 1, WORLDS.at(-1).metres];      // where the journey is while the story comes home
 /** Three stars for the way to a landmark: for getting there, for a challenge finished or twenty clean strokes in a row, and for four clean ones in five. Never for strength or speed. */
@@ -23,11 +25,11 @@ export const starsFor = q => 1 + (q.strokes >= 30 && q.clean / q.strokes >= .8 ?
 
 export class Row {
   /**
-   * game: { stage, sound, voice, words, hud, echo }. at: { world, metres } where the boat is; visit: a place rowed before, so the journey stays where it is.
+   * game: { stage, sound, voice, words, hud, echo, lessons }. at: { world, metres } where the boat is; visit: a place rowed before, so the journey stays where it is.
    * arrived(world): the story has moved on. ending(part): how far the ending has come. finished(): it is over. at.home: on Home River after the story.
    */
   constructor(game, { at, visit = false, plan, wishes = [], night = {}, stars = {}, stretch = null, arrived = () => {}, ending = () => {}, finished = () => {} }) {
-    Object.assign(this, { game, visit, wishes, night, stars, arrived, ending, finished, home: !!at.home, world: at.world, base: at.metres, from: at.home && !visit ? END : [at.world, at.metres], offset: 0, first: null, last: null, time: 0, rowed: 0, planned: 0, hole: null, packet: now(), hinted: 0, bonus: 0, starred: [], stretch: stretch && stretch.world === at.world && stretch.i === Math.floor(at.metres / MARK_EVERY) ? { ...stretch } : fresh(), rates: [], hearts: [], passed: 0, over: false });
+    Object.assign(this, { game, visit, wishes, night, stars, arrived, ending, finished, home: !!at.home, world: at.world, base: at.metres, from: at.home && !visit ? END : [at.world, at.metres], offset: 0, first: null, last: null, time: 0, rowed: 0, planned: 0, hole: null, packet: now(), hinted: 0, bonus: 0, starred: [], stretch: stretch && stretch.world === at.world && stretch.i === Math.floor(at.metres / MARK_EVERY) ? { ...stretch } : fresh(), rates: [], hearts: [], passed: 0, over: false, clock: 0, phase: null, pull: .9, stopped: null, teaching: false, told: false, level: 0 });
     this.erg = new Erg(); this.play = new Play(); this.play.night = night; this.plan = new Plan(plan); this.log = new Log(); this.curves = new Curves(); this.lines = []; this.watts = [];
     this.closed = false; game.stage.plain = false; this.#rower(); this.#rules(); this.#goals(); this.#tell(); if (at.ending || (this.home && !visit)) this.#close();
   }
@@ -38,8 +40,12 @@ export class Row {
   get place() { return this.base + this.erg.state.metres - this.offset; }
   /** A big moment, over which nothing else is said: the last stretch of a world and the way into the next, places that are kept quiet, and what follows a challenge. The one rule for all calls that are not the world's own: good news waits (#news), the rest is left out (#aside). */
   get still() { const { stage } = this.game; return !!(this.closed || stage.crossing || stage.quiet || stage.hush) || this.place > this.w.metres - LAST || this.time < (this.after ?? 0); }
-  #aside(text, kind, seconds, weight = 0) { if (!this.still) this.game.words.call(text, kind, seconds, weight); }
-  #news(text, kind, seconds, weight, sound = null, within = Infinity) { if (this.closed) return; if (!this.saying || weight >= this.saying[3]) this.saying = [text, kind, seconds, weight, sound, this.time + within]; }
+  #aside(text, kind, seconds, weight = 0, lesson) { return !this.still && this.#call(text, kind, seconds, weight, lesson); }
+  #news(text, kind, seconds, weight, sound = null, within = Infinity, sub = "") { if (this.closed) return; if (!this.saying || weight >= this.saying[3]) this.saying = [text, kind, seconds, weight, sound, this.time + within, sub]; }
+  /** lesson: [id, n, what it means], said below the call the first n times that it is heard. */
+  #call(text, kind, seconds, weight, [id, n, means] = []) { const { words, lessons } = this.game, tell = !!id && !!means && !!lessons?.fresh(id, n), said = words.call(text, kind, tell ? Math.max(4, seconds) : seconds, weight, tell ? means : ""); if (said && tell) lessons.did(id); return said; }
+  /** Has the player stopped for a while, for a drink or for good? Later where resting is part of the rowing, and not while the story comes to its end. */
+  get paused() { return this.stopped !== null && (!this.closed || this.over) && !this.game.stage.crossing && this.clock - this.stopped > (this.over || this.play.challenge?.type === "rest" || this.w.travel === "air" ? DRIFT : DRINK); }
   get silent() { return now() - this.packet > 1.6; }
 
   /** One packet from the rower. */
@@ -59,32 +65,39 @@ export class Row {
     const { erg, play, plan } = this, { stage, sound, words } = this.game; let drive = .9, rest = 1.9, began = null, ended = null;
     erg.addEventListener("drive", e => {
       const t = e.detail.t;
-      if (this.first === null) { this.first = t; this.began = erg.state.metres; words.clear(); }
+      if (this.first === null) { this.first = t; this.began = erg.state.metres; words.clear(); this.game.lessons?.did("start"); }
+      this.stopped = null; this.phase = { pulling: true, at: this.clock };
       if (ended !== null && t - ended < 5) rest = rest * .4 + (t - ended) * .6;
       began = t; play.drive(t); stage.drive(drive); sound.drive(clamp((erg.state.power || 90) / Math.max(120, play.average * 1.4)));
     });
-    erg.addEventListener("recovery", e => { ended = this.last = e.detail.t; if (began !== null) drive = clamp(drive * .3 + (ended - began) * .7, .45, 1.6); play.recovery(ended); stage.recovery(rest); sound.recovery(); });
+    erg.addEventListener("recovery", e => { ended = this.last = e.detail.t; if (began !== null) drive = clamp(drive * .3 + (ended - began) * .7, .45, 1.6); play.recovery(ended); this.pull = play.lastDrive; this.phase = { pulling: false, at: this.clock }; stage.recovery(rest); sound.recovery(); });
     erg.addEventListener("stroke", e => { const { power } = e.detail; if (power) this.watts.push(power); plan.stroke(power, play.average); play.stroke(e.detail); });
     erg.addEventListener("curve", e => this.curves.add(e.detail.points));
-    erg.addEventListener("pause", () => { play.pause(); stage.rest(); (sound.rest ?? sound.quiet).call(sound); });
+    erg.addEventListener("pause", () => { this.stopped = this.clock; this.phase = null; play.pause(); stage.rest(); (sound.rest ?? sound.quiet).call(sound); });
   }
   #rules() {
-    const { play } = this, { stage, sound, words } = this.game, on = (type, f) => play.addEventListener(type, e => f(e.detail));
-    on("graded", d => { stage.graded(d); if (sound.graded) sound.graded(d); else if (d.clean) sound.clean(d.streak); if (d.slow && this.night.calm) this.pay(this.night.calm); this.stretch.strokes++; if (d.clean) this.stretch.clean++; this.stretch.run = Math.max(this.stretch.run, d.run); if (d.clean && d.run && (d.run % 10 === 0 || (d.run === 5 && words.idle > 40))) this.#aside(`${d.run} clean`, "gold", 2); });
+    const { play } = this, { stage, sound, words, lessons } = this.game, on = (type, f) => play.addEventListener(type, e => f(e.detail));
+    on("graded", d => { stage.graded(d); if (sound.graded) sound.graded(d); else if (d.clean) sound.clean(d.streak); if (d.slow && this.night.calm) this.pay(this.night.calm); this.stretch.strokes++; if (d.clean) this.stretch.clean++; this.stretch.run = Math.max(this.stretch.run, d.run); 
+      const learnt = lessons?.graded(d); if (learnt === "done" && this.#aside("Clean rowing", "gold", 3, 1) && play.boosts) lessons.point("boost", "Clean strokes fill the boost", 7);
+      const level = Math.min(4, Math.floor(d.streak / 10)), up = level > this.level; this.level = level;      // ten clean strokes: from now on everything counts more
+      if (!lessons?.beat && !learnt && d.clean && d.run && (d.run % 10 === 0 || (d.run === 5 && words.idle > 40))) this.#aside(`${d.run} clean`, "gold", 2, 0, up ? ["times", 3, `Points ×${level + 1}`] : []);
+      else if (up && lessons?.free && lessons.fresh("times")) this.#aside(`Points ×${level + 1}`, "gold", 4, 0, ["times", 1, `for ${level * 10} clean strokes`]); });
     on("ready", () => { if (play.challenge) return; if (words.busy || this.still) this.askLater = 2.5; else this.#boostCall(); sound.ready(); });
+    // what floats in the way: small ones come by themselves, a big one has to be earned
+    const big = () => { if (this.told) lessons.did("big"); this.told = this.teaching = false; };
     on("big", ({ n }) => { this.#aside(["", "One!", "Two!", "Three!"][n] || "Again!", "gold", 1.6, 2); sound.big(n); });
-    on("boost", () => { this.#aside(`${this.w.boost.name}!`, "gold", 2.6, 2); sound.boost(); stage.burst(stage.pos, [1, .7, .25], 90, 5); stage.event("boost"); });
+    on("boost", () => { if (play.last === "glides") lessons?.did("glide"); this.#aside(`${this.w.boost.name}!`, "gold", 2.6, 2, ["boost", 3, `Points ×2 for ${BOOST_SECONDS} seconds`]); sound.boost(); stage.burst(stage.pos, [1, .7, .25], 90, 5); stage.event("boost"); });
     on("boostEnd", () => { sound.play("boostEnd"); stage.event("boostEnd"); });
-    on("power", d => { this.#aside(d.name, "gold", 3, 1); sound.power(); stage.event("power", d); });
-    on("crystal", () => { sound.crystal(play.crystals); if (this.night.worth) this.pay(this.night.worth - 1); });
-    on("missed", () => sound.missed());
-    on("challenge", c => { if (c.kind === "gap") this.#close(); words.call(c.call, "gold", 5, 3); sound.play("challenge"); stage.event("challenge", c); });
+    on("power", d => { big(); this.#aside(d.name, "gold", 3, 1, [d.id, 2, d.says]); sound.power(); stage.event("power", d); });
+    on("crystal", () => { if (lessons?.free && lessons.fresh("crystal")) this.#aside("Crystals", "gold", 4, 1, ["crystal", 1, "Just row. The boat steers itself"]); sound.crystal(play.crystals); if (this.night.worth) this.pay(this.night.worth - 1); });
+    on("missed", () => { big(); sound.missed(); });
+    on("challenge", c => { if (c.kind === "gap") this.#close(); this.#call(c.call, "gold", 5, 3, [c.type, 2, HOW[c.type]]); sound.play("challenge"); stage.event("challenge", c); });
     on("challengeStep", c => { if (c.got < c.n && !this.closed) sound.step?.(c.got, c.n); stage.event("challengeStep", c); });
     const again = () => { if (play.ready) { play.choose(); this.askLater = 6; } };           // the boost has waited meanwhile
-    on("challengeDone", c => { if (this.closed) return stage.event("challengeDone", c); words.call(c.done || "Done!", "gold", 3, 3); sound.play("done"); this.pay((c.slips ? WON : 2 * WON) * (this.night.asks ?? 1)); this.stretch.won++; this.after = this.time + AFTER; if (!c.slips) stage.burst(stage.pos, [1, .8, .4], 40, 4); stage.event("challengeDone", c); again(); });      // twice as much without a slip
+    on("challengeDone", c => { if (this.closed) return stage.event("challengeDone", c); words.call(c.done || "Done!", "gold", 3, 3); sound.play("done"); this.pay((c.slips ? WON : 2 * WON) * (this.night.asks ?? 1)); this.stretch.won++; if (c.type === "soft") lessons?.did("glide"); this.after = this.time + AFTER; if (!c.slips) stage.burst(stage.pos, [1, .8, .4], 40, 4); stage.event("challengeDone", c); again(); });      // twice as much without a slip
     on("challengeOver", c => { stage.event("challengeOver", c); again(); });
   }
-  #boostCall() { this.game.words.call(this.play.glides ? "3 long glides!" : this.w.boost.call, "gold", 5, 2); }
+  #boostCall() { this.#call(this.play.glides ? "3 long glides!" : this.w.boost.call, "gold", 5, 2, [this.play.glides ? "glides" : "pulls", 2, "to start the boost"]); }
 
   // ---- what the row is for, and the wishes
   #goals() {
@@ -108,7 +121,7 @@ export class Row {
   #wish(t) {
     if (t < (this.wishAt ?? 0)) return; this.wishAt = t + .5;
     const { play } = this, got = grant(this.wishes, { clean: play.clean, streak: play.best, calm: play.slow, crystals: play.crystals, big: play.caught, won: play.won, mark: this.passed, metres: this.erg.state.metres + 10, minutes: this.time / 60 });
-    for (const w of got) { this.pay(w.pay); const all = this.wishes.every(q => q.done); if (all) this.pay(ALL_THREE); this.#news(all ? "All three wishes!" : "Wish granted", "gold", all ? 4 : 3, 1, "power"); }
+    for (const w of got) { this.pay(w.pay); const all = this.wishes.every(q => q.done); if (all) this.pay(ALL_THREE); this.#news(all ? "All three wishes!" : "Wish granted", "gold", 4, 1, "power", Infinity, all ? "" : w.text); }
   }
 
   // ---- the story of the world we are in, from here on
@@ -133,7 +146,7 @@ export class Row {
 
   /** A slice of time, before the stage moves. */
   tick(t, dt) {
-    const { play, plan, erg, w } = this, { stage, words } = this.game, m = erg.state.metres; play.tick(dt); if (now() - this.packet > GONE) erg.rest();
+    const { play, plan, erg, w } = this, { stage, words, lessons } = this.game, m = erg.state.metres; this.clock += dt; if (this.first !== null) lessons?.tick(dt); play.tick(dt); if (now() - this.packet > GONE) erg.rest();
     if (!stage.crossing) {
       const at = this.place, s = at * UNITS_PER_METRE;
       if (this.rowed > this.planned) { const clear = at < w.metres - 400 && !w.challenges(s, s + CLEAR).length; for (let left = this.rowed - this.planned; left > 0; left--) plan.tick(Math.min(1, left), { metres: m, rowing: true, busy: !!play.challenge, clear }); this.planned = this.rowed; }
@@ -143,7 +156,7 @@ export class Row {
     if (!this.home && this.world === WORLDS.length - 1 && !stage.crossing && this.place > w.metres + 600) this.#homeward();      // whatever went wrong up there, the story comes home
     if (play.challenge || !erg.state.rowing) this.asked = this.time; else if (this.time - (this.asked ?? 0) > SPARE.after && !play.ready && !stage.crossing && ["free", "goal"].includes(plan.part)) this.#spare();
     if (this.askLater && (this.askLater -= dt) <= 0) { this.askLater = 0; if (play.ready && !play.challenge) { if (words.busy || this.still) this.askLater = 1; else this.#boostCall(); } }
-    if (this.saying && !words.busy && !play.challenge && !this.still) { const [text, kind, seconds, weight, ring, until] = this.saying; this.saying = null; if (this.time < until) words.call(text, kind, seconds, weight); if (ring) { this.game.sound[ring]?.(); if (ring === "arrive") stage.burst(stage.pos, [1, .8, .4], 120, 5); } }
+    if (this.saying && !words.busy && !play.challenge && !this.still) { const [text, kind, seconds, weight, ring, until, sub] = this.saying; this.saying = null; if (this.time < until) words.call(text, kind, seconds, weight, sub); if (ring) { this.game.sound[ring]?.(); if (ring === "arrive") stage.burst(stage.pos, [1, .8, .4], 120, 5); } }
     this.#wish(t);
   }
   /** A small thing to do where the world has been silent for long. The turn goes on with every one. */
@@ -154,16 +167,21 @@ export class Row {
   }
   /** And after it has moved: landmarks, hints, the display. */
   show(t) {
-    const { play, erg, w } = this, { stage, words, sound, hud, echo } = this.game, s = erg.state, metres = this.place, i = Math.floor(metres / MARK_EVERY) + 1, left = Math.max(0, i * MARK_EVERY - metres), c = play.challenge;
-    if (i - 1 > this.reached && i - 1 <= Math.ceil(w.metres / MARK_EVERY)) { this.reached = i - 1; this.passed++; const stars = this.#star(i - 1), name = stage.quiet ? w.markName(i - 1) : `${w.markName(i - 1)} ${stars}`; if (!stage.hush && !this.closed) { if (!words.call(name, "gold", 4)) this.#news(name, "gold", 4, 2, null, 20); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); } play.score += 500; stage.event("mark", i - 1); }
-    if (stage.nextBig < 66 && stage.nextBig > 44 && play.run < CATCH_STREAK && play.boost <= 0 && !c && !this.still && t - this.hinted > 20) { this.hinted = t; this.#aside(`${CATCH_STREAK} clean strokes catch it`, "", 3); }
+    const { play, erg, w } = this, { stage, sound, words, hud, echo, lessons } = this.game, s = erg.state, metres = this.place, i = Math.floor(metres / MARK_EVERY) + 1, left = Math.max(0, i * MARK_EVERY - metres), c = this.closed ? null : play.challenge;      // at the end of the story there is nothing to count
+    if (i - 1 > this.reached && i - 1 <= Math.ceil(w.metres / MARK_EVERY)) { this.reached = i - 1; this.passed++; const stars = this.#star(i - 1), name = stage.quiet ? w.markName(i - 1) : `${w.markName(i - 1)} ${stars}`; if (!stage.hush && !this.closed) { if (!this.#call(name, "gold", 4, 1, stage.quiet ? [] : ["stars", 2, "Stars for the way here"])) this.#news(name, "gold", 4, 2, null, 20); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); } play.score += 500; stage.event("mark", i - 1); }
+    // the first big ones: three marks that fill, instead of a hint that is gone
+    this.teaching = !!lessons?.fresh("big", 2) && !lessons.beat && play.boosts && play.boost <= 0 && !play.ready && !c && !this.still && stage.nextBig < 64; this.told ||= this.teaching;
+    if (!this.teaching && stage.nextBig < 66 && stage.nextBig > 44 && play.run < CATCH_STREAK && play.boost <= 0 && !c && !this.still && t - this.hinted > 20) { this.hinted = t; this.#aside(`${CATCH_STREAK} clean strokes catch it`, "", 3); }
     const past = echo?.lead == null || this.time < 25 ? 0 : echo.lead < -3 ? 1 : echo.lead > 3 ? -1 : 0;
     if (past && past !== this.side) { if (this.side) this.#aside(past > 0 ? "Past your echo" : "Your echo comes past", past > 0 ? "gold small" : "small", 2.4); this.side = past; }
     hud.update({
       pace: s.rowing && s.pace > 0 && s.pace < 600 ? clock(s.pace) : "-:--", watts: s.power || 0, rate: s.rowing ? s.strokeRate : 0, heart: s.heartRate,
       charge: play.boost > 0 ? Math.ceil(play.boost / BOOST_SECONDS * FULL) : play.ready ? FULL : Math.floor(play.charge), ready: play.ready, boosting: play.boost > 0, score: play.score, multiplier: play.multiplier,
-      goal: `${w.markName(i)}  ${far(left)}`, progress: 1 - left / MARK_EVERY, echo: echo?.lead == null ? null : 1 - (left - echo.lead) / MARK_EVERY,
-      power: play.power ? `${POWERS.find(p => p.id === play.power).name} ${Math.ceil(play.powerLeft)}` : "", got: c?.got ?? 0, n: c?.n ?? 0, ask: c?.call ?? "", plan: this.plan.view(),
+      waits: play.ready ? (play.glides ? "long glides" : "big pulls") : "", big: Math.min(BIG_PULLS, Math.floor(play.big + .01)), boosts: play.boosts,
+      line: lessons && this.phase && !this.still ? lessons.line({ pulling: this.phase.pulling, since: this.clock - this.phase.at, drive: this.pull, long: play.ready && play.glides ? play.long : 0 }) : null, tip: lessons?.tip, legend: this.first === null && !!lessons?.fresh("start", 2),
+      goal: w.markName(i), left: far(left), progress: 1 - left / MARK_EVERY, echo: echo?.lead == null ? null : 1 - (left - echo.lead) / MARK_EVERY,
+      power: play.power ? POWERS.find(p => p.id === play.power).name : "", powerLeft: play.powerLeft / POWER_SECONDS / (this.night.power ?? 1),
+      ...(this.teaching ? { got: Math.min(CATCH_STREAK, play.run), n: CATCH_STREAK, ask: `Big crystal: ${CATCH_STREAK} clean strokes` } : { got: c?.got ?? 0, n: c?.n ?? 0, ask: (!words.shown && c?.call) || "" }), plan: this.closed ? null : this.plan.view(),       // what is asked is not written twice at once
     });
   }
 

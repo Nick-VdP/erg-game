@@ -63,11 +63,13 @@ export class Builder {
     });
     this.loft(rings, col, caps, m);
   }
-  ico(c, r, det, jit, col, m, cutY) {
+  /** hidden(corner): true where nobody can see it. A triangle with three such corners is left out. */
+  ico(c, r, det, jit, col, m, cutY, hidden) {
     const g = ICO[det];
     if (typeof r === "number") r = [r, r, r];
     const v = g.v.map(p => { const k = 1 + (R() - .5) * 2 * jit, q = [c[0] + p[0] * r[0] * k, c[1] + p[1] * r[1] * k, c[2] + p[2] * r[2] * k]; if (cutY !== undefined && q[1] < cutY) q[1] = cutY + (q[1] - cutY) * .15; return q; });
-    for (const f of g.f) this.tri(v[f[0]], v[f[1]], v[f[2]], col, m);
+    const lost = hidden && v.map(hidden);
+    for (const f of g.f) if (!lost || !(lost[f[0]] && lost[f[1]] && lost[f[2]])) this.tri(v[f[0]], v[f[1]], v[f[2]], col, m);
   }
   box(c, s, col, rot = 0, m) {
     const h = mul(s, .5), cs = Math.cos(rot), sn = Math.sin(rot), q = (x, y, z) => [c[0] + x * h[0] * cs + z * h[2] * sn, c[1] + y * h[1], c[2] - x * h[0] * sn + z * h[2] * cs];

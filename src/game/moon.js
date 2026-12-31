@@ -3,7 +3,7 @@ import { AdditiveBlending, DynamicDrawUsage, InstancedBufferAttribute, Instanced
 import { Builder, ICO, clamp, lerp, mulberry } from "./maths.js";
 import { geometry } from "./render.js";
 
-const V = () => new Vector3(), Zp = new Vector3(0, 0, 1);
+const V = () => new Vector3(), Zp = new Vector3(0, 0, 1), WARM = [1.25, 1.15, 1.0];      // WARM: a rope that lies against her
 
 /** Soft round glows that always face the viewer. Each frame: clear(), then add() as many as needed. */
 export class Halos {
@@ -12,32 +12,43 @@ export class Halos {
     this.place = new InstancedBufferAttribute(new Float32Array(count * 4), 4); this.tint = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
     for (const a of [this.place, this.tint]) a.setUsage(DynamicDrawUsage);
     g.setAttribute("place", this.place); g.setAttribute("tint", this.tint);
-    this.mesh = new InstancedMesh(g, R.raw(`in vec3 position; in vec4 place,tint; uniform mat4 viewMatrix,projectionMatrix; ${R.BEND} out vec2 vU; out vec4 vT; void main(){ vec3 p=place.xyz; p.y+=bend(p.xz); vU=position.xy; vT=tint; vec4 v=viewMatrix*vec4(p,1.); float w=abs(place.w); v.xy+=position.xy*w; v.z+=place.w<0.?(w>40.?0.:-w*(.05+.06*w)):min(w*.4,1.2); gl_Position=projectionMatrix*v; }`,
-      `precision highp float; in vec2 vU; in vec4 vT; out vec4 o; void main(){ float r=length(vU); if(r>1.) discard; float a=pow(1.-r,2.2)*.55+pow(max(0.,1.-r*2.6),2.)*.6; o=vec4(vT.rgb*vT.a*a,1.); }`, { blending: AdditiveBlending, transparent: true, depthWrite: false }), count);
+    this.mesh = new InstancedMesh(g, R.raw(`in vec3 position; in vec4 place,tint; uniform mat4 viewMatrix,projectionMatrix; ${R.BEND} out vec2 vU; out vec4 vT; out float vH; void main(){ vec3 p=place.xyz; p.y+=bend(p.xz); vU=position.xy; vT=vec4(tint.rgb,abs(tint.a)); vec4 v=viewMatrix*vec4(p,1.); float w=abs(place.w); v.xy+=position.xy*w; v.z+=place.w<0.?(w>40.?0.:-w*(.05+.06*w)):min(w*.4,1.2); vH=tint.a<0.?(dot(viewMatrix[1].xyz,v.xyz)+uCam.y-uPlane)/max(.3,place.y-uPlane):1.; gl_Position=projectionMatrix*v; }`,
+      `precision highp float; in vec2 vU; in vec4 vT; in float vH; out vec4 o; void main(){ float r=length(vU); if(r>1.) discard; float a=pow(1.-r,2.2)*.55+pow(max(0.,1.-r*2.6),2.)*.6; o=vec4(vT.rgb*vT.a*a*smoothstep(0.,.7,vH),1.); }`, { blending: AdditiveBlending, transparent: true, depthWrite: false }), count);
     this.mesh.frustumCulled = false; this.max = count; this.n = 0; R.fx.add(this.mesh);
   }
   clear() { this.n = 0; }
-  /** A size below zero: the glow lies behind what shines, which stays clear in front of it. */
+  /** A size below zero: the glow lies behind what shines, which stays clear in front of it. A strength below zero: as strong, but it fades out down to the surface, which would cut it off in a straight line. */
   add(x, y, z, size, colour, strength = 1) { if (this.n >= this.max) return; this.place.setXYZW(this.n, x, y, z, size); this.tint.setXYZW(this.n++, colour[0], colour[1], colour[2], strength); }
   done() { this.mesh.count = this.n; this.place.needsUpdate = this.tint.needsUpdate = true; }
 }
 
-/** A rope of short links between two points. Sags when loose, runs straight when tight. */
+/** One link of a rope along +z, 1 long: three strands laid round each other, two thirds of a turn, so that the next link goes on where it ends. */
+function strands(B, r, colour) {
+  const N = 4, light = colour.map(v => Math.min(1, v * 1.16)), dark = colour.map(v => v * .70), ring = k => Array.from({ length: 6 }, (_, i) => { const a = i / 6 * 6.283 + k / N * 4.189, q = r * (i % 2 ? .66 : 1.08); return [Math.cos(a) * q, Math.sin(a) * q, k / N]; });
+  for (let k = 0; k < N; k++) { const a = ring(k), b = ring(k + 1); for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, c = i % 2 ? dark : light; B.tri(a[i], a[j], b[j], c); B.tri(a[i], b[j], b[i], c); } }
+}
+/** A rope of short links between two points. Sags when loose, runs straight when tight. round: how many links more to tie it round a ball. */
 export class Rope {
-  constructor(R, links = 18, radius = .035, colour = [.72, .56, .36]) {
-    const B = new Builder(); B.jit = .02; B.tube([[0, 0, 0], [0, 0, 1]], radius, 5, colour, [0, 0], [1, 0, 0]);
-    this.mesh = R.instances(geometry(B.pack()), links); this.mesh.userData.noShadow = radius < .05; R.world.add(this.mesh); this.links = links; this.p = V(); this.q = V(); this.d = V(); this.m = new Matrix4(); this.r = new Quaternion(); this.k = V();
+  constructor(R, links = 18, radius = .035, colour = [.72, .56, .36], round = 0) {
+    const B = new Builder(); B.jit = .02; strands(B, radius, colour);
+    this.mesh = R.instances(geometry(B.pack()), links + (round ? round + 2 : 0)); this.mesh.userData.noShadow = radius < .05; R.world.add(this.mesh); this.links = links; this.round = round; this.p = V(); this.q = V(); this.d = V(); this.m = new Matrix4(); this.r = new Quaternion(); this.k = V(); for (const k of ["u", "v", "w", "mid", "arm"]) this[k] = V();
   }
-  /** pulse: 0 to 1 along the rope, where light runs (or below 0 for none). strands: colours woven in. */
-  set(a, b, sag, { pulse = -1, glow = [1, .85, .5], strands = null } = {}) {
-    const t = this.mesh.geometry.attributes.tint, at = (u, out) => { out.lerpVectors(a, b, u); out.y -= sag * 4 * u * (1 - u); return out; };
-    for (let i = 0; i < this.links; i++) {
-      at(i / this.links, this.p); at((i + 1) / this.links, this.q); this.d.subVectors(this.q, this.p); const l = this.d.length() || .001;
-      this.m.compose(this.p, this.r.setFromUnitVectors(Zp, this.d.divideScalar(l)), this.k.set(1, 1, l * 1.04)); this.mesh.setMatrixAt(i, this.m);
-      const u = (i + .5) / this.links, h = pulse < 0 ? 0 : Math.exp(-(((u - pulse) / .10) ** 2)), c = strands && strands.length ? strands[i % strands.length] : null;
+  #link(i, fat = 1) { this.d.subVectors(this.q, this.p); const l = this.d.length() || .001; this.m.compose(this.p, this.r.setFromUnitVectors(Zp, this.d.divideScalar(l)), this.k.set(fat, fat, l * 1.02)); this.mesh.setMatrixAt(i, this.m); }
+  /** pulse: 0 to 1 along the rope, where light runs (or below 0 for none). strands: colours woven in. ball: { c, r } at its far end, for a rope with links to tie it round. */
+  set(a, b, sag, { pulse = -1, glow = [1, .85, .5], strands = null, ball = null } = {}) {
+    const t = this.mesh.geometry.attributes.tint, at = (u, out) => { out.lerpVectors(a, b, u); out.y -= sag * 4 * u * (1 - u); return out; }, { links, round } = this, n = round && ball ? links + round + 2 : links;
+    for (let i = 0; i < links; i++) { at(i / links, this.p); at((i + 1) / links, this.q); this.#link(i); }
+    if (n > links) {      // a loop round the lower part of her, so that her face stays free, and a knot of two turns where the rope arrives
+      const { c, r } = ball, u = this.u.subVectors(b, c).normalize(), w = this.w.set(-u.z, 0, u.x), v = this.v; if (w.lengthSq() < .02) w.set(1, 0, 0); w.normalize(); v.crossVectors(u, w); if (v.y > 0) v.negate();
+      v.multiplyScalar(.84).addScaledVector(u, .54); const mid = this.mid.copy(v).multiplyScalar(r * .54), arm = this.arm.copy(u).multiplyScalar(r).sub(mid), on = (k, out) => { const f = k / round * 6.2832; return out.copy(c).add(mid).addScaledVector(arm, Math.cos(f)).addScaledVector(w, Math.sin(f) * r * .84); };
+      for (let k = 0; k < round; k++) { on(k, this.p); on(k + 1, this.q); this.#link(links + k); }
+      this.p.copy(b).addScaledVector(w, -.055); this.q.copy(b).addScaledVector(w, .055); this.#link(n - 2, 2.1); at(1 - .8 / links, this.q); this.p.copy(b).addScaledVector(u, -.01); this.#link(n - 1, 1.7);
+    }
+    for (let i = 0; i < n; i++) {
+      const u = Math.min(1, (i + .5) / links), h = pulse < 0 ? 0 : Math.exp(-(((u - pulse) / .10) ** 2)), c = i < links && strands && strands.length ? strands[i % strands.length] : i < links ? null : WARM;
       t.setXYZW(i, lerp(c ? c[0] : 1, glow[0] * 2, h), lerp(c ? c[1] : 1, glow[1] * 2, h), lerp(c ? c[2] : 1, glow[2] * 2, h), h * 3.2);
     }
-    this.mesh.visible = true; this.mesh.count = this.links; this.mesh.instanceMatrix.needsUpdate = t.needsUpdate = true;
+    this.mesh.visible = true; this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = t.needsUpdate = true;
   }
   hide() { this.mesh.visible = false; }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); }
@@ -66,7 +77,7 @@ export class Moon {
     Object.assign(R.U, { uMoon: { value: new Vector4(0, 1, 1, 0) }, uMoonCol: { value: new Vector3(1.35, 1.16, .84) } });
     const mat = R.raw(vs(0), fs(0)); R.addMirror(mat, R.raw(vs(1), fs(1)));
     this.mesh = new Mesh(sphere(), mat); this.mesh.frustumCulled = false; this.mesh.userData.noShadow = true; R.world.add(this.mesh);
-    this.rope = new Rope(R); this.pos = V(); this.vel = V(); this.want = V(); this.stern = V(); this.scale = V();
+    this.rope = new Rope(R, 22, .024, [.74, .58, .36], 16); this.tight = 0; this.pos = V(); this.vel = V(); this.want = V(); this.stern = V(); this.scale = V();
     this.where = "tow"; this.present = 1; this.shown = 1; this.full = .1; this.bright = 1; this.brightNow = 1; this.dim = 0; this.pulse = -1; this.time = 0; this.set = false; this.ropeOn = true; this.strands = []; this.spin = 0; this.lampOn = 1;
   }
   /** grow: a world may have her larger, where she is strong. */
@@ -84,7 +95,7 @@ export class Moon {
   tick(dt, b, mood) {
     this.time += dt;
     const { want, pos, vel } = this, t = this.time, bob = Math.sin(t * 1.1) * .13 + Math.sin(t * .63 + 2) * .08, size = this.size;
-    this.stern.copy(b.pos).addScaledVector(b.ahead, -3.55); this.stern.y += .42;
+    b.boat.spot("tie", this.stern);
     if (typeof this.where === "function") this.where(want, dt);
     else if (this.where === "beside") { const y = b.yaw ?? 0, near = b.homeView?.moon, l = near ? near[0] : b.R.camera.aspect < 1 ? 1.55 : 2.9; want.copy(b.pos); want.x -= Math.cos(y) * l; want.z += Math.sin(y) * l; want.y += (near ? near[1] : b.R.camera.aspect < 1 ? 2.95 : 2.1) + bob; }      // on the left as you see it, clear of the rower
     else if (this.where === "above") want.copy(b.pos).addScaledVector(b.ahead, 5.5).setY(b.pos.y + 6.8 + size + bob);
@@ -100,13 +111,15 @@ export class Moon {
     this.mesh.visible = this.shown > .02; this.mesh.position.copy(pos); this.mesh.scale.setScalar(Math.max(.001, s)); this.spin += dt * .12; this.mesh.rotation.set(.3, this.spin, .15);
     const angle = Math.acos(clamp(2 * this.full - 1, -1, 1)); U.uMoon.value.x = Math.sin(angle); U.uMoon.value.y = Math.cos(angle); U.uMoon.value.z = .30 + .62 * seen + .18 * mood.stars * seen;
     // behind her, so that she keeps her edge; by day only a little, or it lies over the picture like milk
-    if (this.mesh.visible) { const night = 1 - .72 * clamp(mood.sunCol[1] / 1.3); this.halos.add(pos.x, pos.y, pos.z, -s * 5, [1, .80, .48], .62 * night * seen * this.shown); this.halos.add(pos.x, pos.y, pos.z, -s * 13, [.70, .66, .80], .10 * night * seen * this.shown * Math.min(1.5, (mood.lamp * .34) ** 2)); }
+    if (this.mesh.visible) { const night = (1 - .72 * clamp(mood.sunCol[1] / 1.3)) * (b.w.surface === "none" ? 1 : -1); this.halos.add(pos.x, pos.y, pos.z, -s * 5, [1, .80, .48], .62 * night * seen * this.shown); this.halos.add(pos.x, pos.y, pos.z, -s * 13, [.70, .66, .80], .10 * night * seen * this.shown * Math.min(1.5, (mood.lamp * .34) ** 2)); }
     U.uLamp.value.set(pos.x, pos.y, pos.z, mood.lamp * glow * this.shown * (.75 + .6 * this.full) * this.lampOn); U.uLampCol.value.set(1, .86, .60, .22);
     if (this.pulse >= 0) { this.pulse += dt * 1.7; if (this.pulse > 1.25) { this.pulse = -1; } }
     if (this.ropeOn && this.shown > .05) {
-      const d = pos.distanceTo(this.stern), slack = clamp((3.0 + size - d) * .35, .02, .8);
-      this.p2 ??= V(); this.p2.subVectors(this.stern, pos).normalize().multiplyScalar(s * .96).add(pos);
-      this.rope.set(this.stern, this.p2, slack, { pulse: this.pulse, strands: this.strands });
+      // a heavy rope: it hangs in a bow while you glide, and every pull draws it straight
+      this.tight += ((b.pulling && b.speed > .2 ? 1 : 0) - this.tight) * Math.min(1, dt * (b.pulling ? 8 : 1.5));
+      this.p2 ??= V(); this.p2.subVectors(this.stern, pos).normalize().multiplyScalar(s * 1.01).add(pos);
+      const d = this.p2.distanceTo(this.stern), slack = clamp(.15 * d + .02 * Math.sin(t * 1.3), .05, .62) * clamp(1.9 - d * .18, .1, 1) * (1 - .94 * this.tight);
+      this.rope.set(this.stern, this.p2, slack, { pulse: this.pulse, strands: this.strands, ball: this.shown > .9 ? { c: pos, r: s * 1.012 } : null });
     } else this.rope.hide();
   }
 }

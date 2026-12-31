@@ -28,23 +28,26 @@ export class Home {
     return Story.before(w, at.metres);
   }
   show() {
-    const { game, root } = this, { journey: j, rower } = game, at = whereabouts(j), w = at.home ? HOME : WORLDS[at.world], i = Math.floor(at.metres / MARK_EVERY) + 1, end = Math.min(i * MARK_EVERY, w.metres), first = !j.rows.length, plan = chosen(j.plan), night = nightOf(Date.now());
+    const { game, root } = this, { journey: j, rower } = game, at = whereabouts(j), w = at.home ? HOME : WORLDS[at.world], i = Math.floor(at.metres / MARK_EVERY) + 1, end = Math.min(i * MARK_EVERY, w.metres), first = !j.rows.length, stranger = j.total < 300, barred = rower.ready ? null : rower.barred, plan = chosen(j.plan), night = nightOf(Date.now());
     const open = name => () => game.screens.open(name);
-    root.replaceChildren(
-      h("p#where", w.name), h("h1#title", this.words(at)),
-      h("div#next", h("span", h("b", at.ending ? "The way home" : w.markName(i)), h("span", at.ending ? "" : `${far(end - at.metres)} ahead`)), bar(at.ending ? 1 : 1 - (end - at.metres) / MARK_EVERY)),
-      h("p#message", { role: "status" }, game.note || rower.message || (first ? (rower.ready ? "" : "Pull the handle once to wake the rower.") : `${night.name}. ${night.says}`)),
-      h("button.main#connect", { hidden: rower.ready, disabled: rower.busy, onclick: () => { game.note = ""; rower.connect(); } }, rower.busy ? "Connecting…" : first ? "Connect to the rower" : "Connect"),
+    // the very first time: what this is, and the three things to do. The story waits until the PM5 is there
+    const hello = stranger && !rower.ready;
+    root.classList.toggle("hello", hello); root.replaceChildren(...(hello ? [h("p#where", "Let It Run"), h("h1#title", "You row. This boat moves."), h("p.soft", "Played on a Concept2 rowing machine."),
+      barred ? null : h("ol#steps", h("li", "Pull once, to wake the PM5."), h("li", h("span", "On the PM5, choose ", h("b", "Connect"), ".")), h("li", "Tap below, then pick the PM5."))].filter(Boolean) : [h("p#where", w.name), h("h1#title", this.words(at)),
+      h("div#next", h("span", h("b", at.ending ? "The way home" : w.markName(i)), h("span", at.ending ? "" : `${far(end - at.metres)} ahead`)), bar(at.ending ? 1 : 1 - (end - at.metres) / MARK_EVERY))]),
+      h("p#message", { role: "status" }, game.note || barred?.says || rower.message || (hello ? "" : !rower.ready ? "On the PM5 choose Connect, then tap here." : stranger ? (matchMedia("(pointer: coarse)").matches ? "Connected. Tap Start, then put the phone sideways in its mount." : "Connected. Start, and pull.") : `${night.name}. ${night.says}`)),
+      ...(barred?.link ? [h("a.button.main", { href: barred.link }, "Open in Chrome")] : []),
+      h("button.main#connect", { hidden: rower.ready || !!barred, disabled: rower.busy, onclick: () => { game.note = ""; rower.connect(); } }, rower.busy ? "Connecting…" : "Connect to the PM5"),
       h("button.main#go", { hidden: !rower.ready, onclick: () => game.start() }, "Start"),
-      h("button#tonight", { hidden: first && !rower.ready, onclick: open("tonight"), "aria-label": `Tonight's row: ${title(plan)}` }, h("span", title(plan)), h("span.gems", wishes(game.wishes()))),
-      h("button.quiet#simulate", { hidden: rower.ready || !first, disabled: rower.busy, onclick: () => { rower.simulate(); } }, "Watch it row by itself"),
+      h("button#tonight", { hidden: hello, onclick: open("tonight"), "aria-label": `Tonight's row: ${title(plan)}` }, h("span", h("span.soft", "Tonight: "), title(plan)), h("span.gems", wishes(game.wishes()))),
+      h(barred && !barred.link ? "button.main#simulate" : "button.quiet#simulate", { hidden: rower.ready || !(stranger || barred), disabled: rower.busy, onclick: () => { rower.simulate(); } }, "Watch without rowing"),
       h("nav#doors", DOORS.map(([to, picture, name]) => h(`button${this.fresh(to) ? ".new" : ""}`, { onclick: open(to), "aria-label": this.fresh(to) ? `${name}, something new` : null }, sign(picture), name))),
     );
     this.frame();
     const week = weeks(j.rows, Date.now(), 1)[0];
     this.chips.replaceChildren(
       j.visit && !j.visit.home ? h("button", { onclick: () => game.leaveVisit(), "aria-label": j.finished ? "Back home" : "Back to the journey" }, sign("back"), j.finished ? "Home" : "Journey") : null, h("span", { style: "flex:1" }),
-      first ? null : h("button", { onclick: open("journal"), "aria-label": `${week.days} of ${j.weekly} rows this week` }, Array.from({ length: j.weekly }, (_, k) => pic(wishStar(k < week.days)))),
+      first ? null : h("button", { onclick: open("journal"), "aria-label": `${week.days} of ${j.weekly} rows this week` }, "Week", Array.from({ length: j.weekly }, (_, k) => pic(wishStar(k < week.days)))),
       first ? null : h("button", { onclick: open("boathouse"), "aria-label": `${j.crystals} crystals` }, crystals(j.crystals)),
     );
     for (const c of [...this.chips.childNodes]) if (c.nodeName === "#text") c.remove();

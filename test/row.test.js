@@ -11,7 +11,7 @@ function setup({ at = { world: 0, metres: 100 }, plan = { kind: "time", size: 0 
   const sim = new SimErg({ watts: 150, rate: 22, onPacket: (...p) => { if (!link.away) row.feed(...p); } });
   /** drawn: is the page seen, so that there are pictures? */
   const run = (seconds, drawn = true) => { for (let i = 0; i < seconds * 10; i++) { sim.advance(.1); if (link.away) row.packet = -100; if (drawn) for (let k = 0; k < 6; k++) row.tick(i / 10, 1 / 60); } };
-  return { row, sim, link, run, stage, went, calls, asked };
+  return { row, sim, link, run, stage, went, calls, asked, get hud() { return game.hud.v; } };
 }
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);
 
@@ -41,7 +41,7 @@ test("from the last thing the story asks for until the row is ended nothing pops
   const wish = { id: "metres", n: 500, text: "Row 500 m", pay: 20 }, show = q => { for (let i = 0; i < 40; i++) { q.run(30); q.row.show(1e6 + i * 30); q.row.play.pass({ big: true, kind: i % 3, off: 0 }); } };
   for (const [visit, plan, begin] of [[false, { kind: "free" }, {}], [true, { kind: "waves", size: 0 }, {}], [false, { kind: "goal", size: 0 }, { metres: 15000, ending: "tide" }], [false, { kind: "easy", size: 0 }, { world: 0, metres: -235, home: true }]]) {
     const q = setup({ at: { world: 7, metres: 14800, visit, ...begin }, plan, wishes: [{ ...wish }] }), { row, stage, calls, asked } = q;
-    if (begin.metres === undefined) { q.run(40); assert.equal(asked.at(-1).kind, "gap"); assert.equal(calls.at(-1), "Stop rowing"); q.run(40); stage.keep("tide"); }
+    if (begin.metres === undefined) { q.run(40); assert.equal(asked.at(-1).kind, "gap"); assert.equal(calls.at(-1), "Stop rowing"); row.show(1e5); assert.equal(q.hud.n, 0); assert.equal(q.hud.ask, ""); q.run(40); stage.keep("tide"); }
     calls.length = 0; const before = asked.length; if (!begin.home) { q.run(40); stage.homeward(); stage.crossing.arrive(); stage.crossing = null; } show(q);
     assert.ok(row.closed && row.still && row.home && row.place > 3000); assert.deepEqual(calls, []); assert.equal(asked.length, before); assert.equal(stage.plain, true); assert.equal(row.play.boost, 0);
   }

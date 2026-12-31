@@ -20,14 +20,14 @@ export function trees(w, look, s0, s1, o = {}) {
   return out;
 }
 export function plant(B, look, t, p) {
-  const l = look(t.s), far = t.d > 34, k = t.kind;
+  const l = look(t.s), far = t.d > 34, k = t.kind, leaf = { det: far ? 0 : 1, mid: t.d > 17 }, many = t.d > 80 ? 3 : far ? 4 : 5;      // the further from the water, the fewer facets
   seed(t.seed);
-  if (l.blossom > .5 && k < .5) return M.round(B, p, t.h * .9, { pal: PAL.blossom, det: far ? 0 : 1, n: 5 });
-  if (l.autumn > .5 && k < .78) return k < .38 ? M.poplar(B, p, t.h * 1.1, { far, pal: PAL.gold }) : M.round(B, p, t.h * .95, { pal: k < .6 ? PAL.rust : PAL.gold, det: far ? 0 : 1 });
+  if (l.blossom > .5 && k < .5) return M.round(B, p, t.h * .9, { pal: PAL.blossom, ...leaf, n: many });
+  if (l.autumn > .5 && k < .78) return k < .38 ? M.poplar(B, p, t.h * 1.1, { far, pal: PAL.gold }) : M.round(B, p, t.h * .95, { pal: k < .6 ? PAL.rust : PAL.gold, ...leaf });
   if (l.pine > .5 && k < .82) return M.pine(B, p, t.h * 1.25, far ? { tiers: 3, sides: 6 } : {});
-  if (t.patch > .63 && k < .7) return k < .5 ? M.poplar(B, p, t.h * 1.05, { far }) : M.round(B, p, t.h * .9, { pal: PAL.gold, det: far ? 0 : 1 });
+  if (t.patch > .63 && k < .7) return k < .5 ? M.poplar(B, p, t.h * 1.05, { far }) : M.round(B, p, t.h * .9, { pal: PAL.gold, ...leaf });
   if (t.patch < .46 || k < .3) return M.pine(B, p, t.h * 1.18, far ? { tiers: 3, sides: 6 } : {});
-  return M.round(B, p, t.h * .95, { det: far ? 0 : 1 });
+  return M.round(B, p, t.h * .95, leaf);
 }
 const FLOWERS = ["#fff1e0", "#ffd0c4", "#ffe08a", "#d9b8f0"].map(hex);
 /** Stones, bushes, grass, reeds, water lilies and flowers along both banks. t is the stretch being built. */

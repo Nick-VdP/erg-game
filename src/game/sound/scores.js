@@ -56,7 +56,7 @@ export const SCORES = {
       { on: "vibes", from: .66, low: 74, level: .055, seat: 2, patterns: [".3.2.1.0", "..3.2.1.", ".2..1..0"] },
       { on: "marimba", from: .84, low: 74, level: .06, seat: 0, patterns: ["6.5.4.3.", "..5.4.3.", "7.6...4."] },
     ],
-    bed: "brook", bedLevel: .062, hull: .050, life: [["birds", .3, 50], ["drip", .5, 24]], oars: "water", other: ["flute", .062], run: "marimba", theme: 5, herFrom: 0, herRoot: 67, patience: 5, rooms: [.30, .24], dress: { harp: "vibes" }, level: 1,
+    bed: "brook", bedLevel: .050, hull: .050, life: [["birds", .3, 50], ["drip", .5, 24]], oars: "water", other: ["flute", .062], run: "marimba", theme: 5, herFrom: 0, herRoot: 67, patience: 5, rooms: [.30, .24], dress: { harp: "vibes" }, level: 1,
   },
   wood: {       // a drowned forest at night: knocks in the dark, and a breath that answers them
     root: 47, scale: "minor", hold: 4, pad: "dark", padLevel: .14, shade: [330, 760], bass: "sink", bassLevel: .098, lead: "flute", leadLevel: .115, steps: [0, 2, 3, 4, 6], low: 59, high: 76,
@@ -85,9 +85,9 @@ export const SCORES = {
     bed: "canal", bedLevel: .036, hull: .040, near: "crowd", nearLevel: .030, life: [["splash", .25, 40]], oars: "water", other: ["vibes", .125], run: "marimba", theme: 6, herFrom: 0, herRoot: 69, patience: 4.5, rooms: [.30, .10], level: .95,
   },
   deep: {       // almost nothing
-    root: 38, scale: "dorian", hold: 24, pad: "wide", padLevel: .062, shade: [210, 420], bass: "sink", bassLevel: .041, lead: "glass", leadLevel: .022, steps: [0, 4], low: 74, high: 81, wet: 3,
+    root: 38, scale: "dorian", hold: 24, pad: "wide", padLevel: .062, shade: [210, 420], bass: "sink", bassLevel: .041, lead: "glass", leadLevel: .042, steps: [0, 1, 4], low: 69, high: 86, wet: 3,
     ways: [[[0, 4, 7], [-3, 1, 4], [0, 4, 8], [3, 7, 11]]], under: [[0, 4, 7]], layers: [],
-    then: { on: "found", at: .5, id: "risen" }, bed: "below", bedLevel: .085, life: [["clicks", 1, 48], ["creak", .25, 90], ["ping", .5, 80]], oars: "under", run: "vibes", theme: 0, herFrom: 0, herRoot: 62, patience: 30, whales: 26, rooms: [.10, .60], dress: { harp: "glass", marimba: "glass", bells: "glass", lute: "glass", stringBass: "sink", round: "sink", her: "" }, soft: .35, level: 1,
+    then: { on: "found", at: .5, id: "risen" }, bed: "below", bedLevel: .085, life: [["clicks", 1, 85], ["creak", .25, 90], ["ping", .5, 80]], oars: "under", run: "vibes", theme: 0, herFrom: 0, herRoot: 62, patience: 30, whales: 44, rooms: [.10, .60], dress: { harp: "glass", marimba: "glass", bells: "glass", lute: "glass", stringBass: "sink", round: "sink", her: "" }, soft: .35, level: 1,
   },
   risen: {      // the same water, after she has been found: it fills with sound again, kilometre by kilometre, up to the ice
     root: 50, scale: "dorian", hold: 2, pad: "wide", padLevel: .115, shade: [300, 760], opens: [.5, .97, 2.3], bass: "sink", bassLevel: .098, lead: "glass", leadLevel: .115, steps: [0, 2, 3, 4, 6], low: 69, high: 86, wet: 3,

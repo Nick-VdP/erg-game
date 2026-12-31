@@ -128,11 +128,11 @@ export const KIT = {
   owl: kinds(3, V.owl), goat: kinds(3, V.goat), snort: kinds(3, V.snort), crane: kinds(3, V.crane), whale: kinds(4, V.whale), clicks: kinds(3, V.clicks),
   cheer: kinds(3, (r, v) => V.cheer(r, { key: 5 + v, whistles: v })), claps: kinds(3, (r, v) => V.cheer(r, { length: 3.2, shouts: 4, claps: 34, whistles: 0, roar: .05, hard: 6, key: 9 + v })),
   water: kinds(1, r => B.water(r)), brook: kinds(1, r => B.water(r, { rush: 560, ripple: 1300, bubbles: 26, key: 2 })), canal: kinds(1, r => B.water(r, { rush: 300, ripple: 620, bubbles: 9, key: 3 })), hull: kinds(1, B.hull),
-  forest: kinds(1, B.forest), below: kinds(1, B.below), falls: kinds(1, B.falls), rain: kinds(1, B.rain), hooves: kinds(1, B.hooves), nothing: kinds(1, B.nothing), crowd: kinds(1, r => V.crowd(r)),
+  forest: kinds(1, B.forest), below: kinds(1, B.below), falls: kinds(1, B.falls), weir: kinds(1, B.weir), rain: kinds(1, B.rain), hooves: kinds(1, B.hooves), nothing: kinds(1, B.nothing), crowd: kinds(1, r => V.crowd(r)),
   snow: kinds(1, r => B.air(r, { low: 210, high: 480, moan: .22, hiss: .30, gusts: .6, speed: .3 })), gale: kinds(1, r => B.air(r, { low: 300, high: 1000, moan: .75, hiss: .12, gusts: .55, speed: .42, key: 2 })),
 };
 /** Loops: they begin again where they end. */
-export const LOOPS = new Set(["strings", "open", "dark", "reeds", "ice", "wide", "water", "brook", "canal", "hull", "forest", "below", "falls", "rain", "hooves", "nothing", "crowd", "snow", "gale"]);
+export const LOOPS = new Set(["strings", "open", "dark", "reeds", "ice", "wide", "water", "brook", "canal", "hull", "forest", "below", "falls", "weir", "rain", "hooves", "nothing", "crowd", "snow", "gale"]);
 /** Voices and winds that slide between notes: never over somebody else's music. */
 export const VOICED = new Set(["owl", "goat", "whale", "groan", "howl", "crane", "clonk"]);
 /** The two rooms everything sounds in: noise that fades, its brightness first. */

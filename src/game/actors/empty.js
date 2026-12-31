@@ -2,7 +2,7 @@
 import { Group, InstancedBufferAttribute, InstancedMesh, AdditiveBlending, BufferAttribute, BufferGeometry, Mesh, Vector3 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import empty, { BANKS, BERTHS as berths, CALL, CHASE, DARK, FIGURES, HERD, LAKE, LENGTH, LITTLE, LOOK, RETURN, berthAt, figureAt, flows, kindAt, palAt } from "../worlds/empty.js";
+import empty, { BANKS, BERTHS as berths, CALL, CHASE, DARK, FIGURES, HERD, LAKE, LENGTH, LITTLE, LOOK, RETURN, berthAt, figureAt, flows, kindAt, openTo, palAt } from "../worlds/empty.js";
 import * as E from "../worlds/empty-models.js";
 import { makeSky } from "./empty-sky.js";
 import { makeFigures } from "./empty-figures.js";
@@ -26,7 +26,7 @@ export default function (stage) {
      G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
     v.set(Math.sin(.62), Math.cos(.62), 0).cross(gap.dir).normalize(); G.uBand.value.copy(v);
     if (ending.t > 12) return; const g = earth.group, k = shots.look, cam = R.camera.position; g.visible = m < 13300; if (!g.visible) return; earth.tide = 2;
-    const far = 300, size = lerp(.40, .15, smooth(0, 12000, m)); a.set(.02, -.235, -1).normalize().multiplyScalar(far).add(cam); b.set(stage.pos.x + 40, stage.pos.y - 150, stage.pos.z - 150); a.lerp(b, k); g.position.copy(a); g.scale.setScalar(lerp(size, .92, k)); g.rotation.set(lerp(.42, .12, k), 2.5 + m * .00006, 0); g.updateMatrixWorld(); G.uEarth.value = lerp(1.25, 1.5, k);
+    const far = 300, open = openTo(stage.s), size = lerp(.40, .15, smooth(0, 12000, m)) * (1 + .5 * Math.abs(open)); a.set(.02 + .42 * open, -.235 - .07 * Math.abs(open), -1).normalize().multiplyScalar(far).add(cam); b.set(stage.pos.x + 40, stage.pos.y - 150, stage.pos.z - 150); a.lerp(b, k); g.position.copy(a); g.scale.setScalar(lerp(size, .92, k)); g.rotation.set(lerp(.42, .12, k), 2.5 + m * .00006, 0); g.updateMatrixWorld(); G.uEarth.value = lerp(1.25, 1.5, k);
   }
   stage.tweak = m => {
     sky.set(m); const k = G.uDawn.value.w; if (k > 0) { const s = [.95, 1.02, 1.22]; m.sunCol = m.sunCol.map((c, i) => lerp(c, s[i], k)); m.sun = [gap.dir.x + .2, .46, gap.dir.z]; const l = Math.hypot(...m.sun); m.sun = m.sun.map(c => c / l); m.amb *= 1 + .8 * k; m.stars = lerp(m.stars, 1.3, k); }
@@ -57,11 +57,12 @@ export default function (stage) {
     if (away > 4) { const was = Math.floor(skip / Math.PI); skip += dt * 2.5; if (Math.floor(skip / Math.PI) !== was) { splash(moon.pos.x, empty.waterY(stage.s + away) + .2, moon.pos.z); sound("skip", .8, Math.floor(skip / Math.PI) % 6); } }
   }
   function splash(x, y, z) { stage.rings.push({ x, y, z, age: 0, w: 1.5, c: [1.5, 1.2, .8], gold: 1 }); while (stage.rings.length > R.RINGS) stage.rings.shift(); for (let i = 0; i < 16; i++) { const f = i / 16 * 6.283; stage.drop(x, y, z, Math.cos(f) * 3.4, 3 + Math.random() * 3, Math.sin(f) * 3.4, .07 + Math.random() * .08, i % 3 ? WARM : [.75, .9, 1.1], 1.5, 3, 5); } }
-  /** The rope, from the stern as ever, but loose: it swings after her. When she goes it slips off her and sinks into the boat. */
+  /** The rope, from the stern as ever, but loose: it swings after her. When she goes it slips off her, swings out slowly, and hangs down from the stern into the deep, with nothing on it. */
   function cord() {
-    const g = stage.boat.group; g.updateMatrixWorld(); a.set(0, .34, 2.2).applyMatrix4(g.matrixWorld); const free = ending.slipped; if (free >= 1 && ending.t > 5) { rope.hide(); bridle.hide(); return; }
-    b.subVectors(a, moon.pos).normalize().multiplyScalar(moon.size * .95).add(moon.pos); const t = stage.time; if (free > 0) { held ??= b.clone().sub(stage.pos); v.copy(held).add(stage.pos); const k = smooth(0, 1, free); v.lerp(a, k * .82); v.y -= 1.2 * Math.sin(k * Math.PI * .5) * k; v.x += Math.sin(t * 2 + free * 3) * .6 * (1 - k); b.copy(v); }
-    const d = a.distanceTo(b), slack = away > 6 ? .8 + away * .02 : Math.sqrt(Math.max(.4, 13.2 ** 2 - d * d)) * .21 * (1 - free * .92); const loose = smooth(60, 200, stage.s), sag = lerp(.03, slack, loose); if (loose < 1) { v.lerpVectors(a, b, .42); v.y -= sag * .97; spot.set(0, .30, -3.3).applyMatrix4(g.matrixWorld); v.lerp(spot, smooth(.45, 1, loose)); bridle.set(spot, v, .03 + loose * .5); } else bridle.hide();
+    stage.boat.spot("tie", a); const free = ending.slipped; if (ending.t > 21) { rope.hide(); bridle.hide(); return; }
+    b.subVectors(a, moon.pos).normalize().multiplyScalar(moon.size * .95).add(moon.pos); const t = stage.time; if (free > 0) { held ??= b.clone().sub(stage.pos); v.copy(held).add(stage.pos); const k = smooth(0, 1, free), hang = Math.sin(t * .9) * .5; b.set(lerp(v.x, a.x - 1.6 + hang, k) - 2.6 * Math.sin(k * Math.PI), lerp(v.y, a.y - 9.6, free ** 1.6), lerp(v.z, a.z + .9, k)); }
+    const d = a.distanceTo(b), slack = away > 6 ? .8 + away * .02 : Math.min(Math.sqrt(Math.max(.4, 13.2 ** 2 - d * d)) * .21, Math.max(.35, (b.y - a.y) * .29)) * (1 - free) + 1.5 * Math.sin(free * Math.PI) + .25 * free;      // when she is close it bows a little, but never hangs below the boat
+    const loose = smooth(60, 200, stage.s), sag = lerp(.03, slack, loose); if (loose < 1) { v.lerpVectors(a, b, .42); v.y -= sag * .97; stage.boat.spot("ring", spot); v.lerp(spot, smooth(.45, 1, loose)); bridle.set(spot, v, .03 + loose * .5); } else bridle.hide();
     rope.set(a, b, sag, { pulse: moon.pulse, strands: moon.strands, glow: [1, .85, .5] });
   }
   let held = null;
@@ -96,7 +97,7 @@ export default function (stage) {
   // the meadow where they all get up at once and walk along; and the banks where they stand and watch her go by
   const HERDERS = ["heron", "stag", "goat", "salmon", "moth", "deer", "dragon", "whale"], SPOT = [[30, 1, 24], [44, -1, 25], [22, -1, 21], [60, 0, 9], [72, 1, 20], [54, 1, 34], [92, -1, 12], [84, -1, 52]]; let herd = null, crowd = null, woken = 0;
   function meadow(dt) {
-    const d = HERD - stage.s, over_ = 9230 * U; if (d > 30 || stage.s > over_ + 90) { if (herd) { herd.forEach(q => q.f.dispose()); herd = null; } return; } herd ??= HERDERS.map(kind => ({ f: figures.make(kind), on: 0 })); if (ask?.kind === "herd") woken = ask.got;
+    const d = HERD - stage.s, over_ = 9230 * U; if (d > 30 || stage.s > over_ + 90) { if (herd) { herd.forEach(q => q.f.dispose()); herd = null; } return; } herd ??= HERDERS.map(kind => { const f = figures.make(kind); f.size *= .80; return { f, on: 0 }; }); if (ask?.kind === "herd") woken = ask.got;
     const end = smooth(over_ - 260, over_ + 60, stage.s); herd.forEach((q, i) => { const [lead, side, off] = SPOT[i], up = i < woken ? 1 : 0; q.on += (up - q.on) * Math.min(1, dt * 1.1); const s = stage.s + lead - end * (40 + i * 26), f = q.f; step(f, stage.speed * dt, f.size); f.drawn = clamp(q.on * 1.05 * (1 - end * .9)); f.light = lerp(.32, 1, q.on) * (1 - end); if (end > .98 || f.light < .02 && !up) return; behave(f, q, s, side || 1, off + 14 * end, .3, clamp(stage.speed / 5) * q.on, dt); if (i === 7) f.y += 4; f.draw(dt); });
   }
   const WATCH = ["goat", "heron", "cat", "stag", "deer", "swan", "moth", "jelly", "salmon", "dragon"];
@@ -147,21 +148,21 @@ export default function (stage) {
   }
 
   // ---- where it is seen from
-  const shots = { lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
+  const shots = { under: 0, lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
   stage.shot = () => {
     const end = ending.shot(); if (end) return end; const o = { side: .23 + .07 * Math.sin(stage.s / 380 + 1.2) }, mix = (k, to) => { if (k > .001) for (const n in to) o[n] = lerp(o[n] ?? { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, off: 1.15 }[n], to[n], k); };
-    mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.4, pitch: -.150, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
+    mix(shots.under, { pitch: .012, fov: 50, high: 3.4 }); mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.4, pitch: -.150, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
     return o;
   };
-  function look(dt) { const m = metre(), d = 12030 * U - stage.s; const stays = at => stage.still > .3 && Math.abs(stage.s - at) < 40; toward("look", ask?.kind === "look" || stays(LOOK), .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little" || stays(LITTLE), 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
+  function look(dt) { const m = metre(), d = 12030 * U - stage.s; const stays = at => stage.still > .3 && Math.abs(stage.s - at) < 40; toward("look", ask?.kind === "look" || stays(LOOK), .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little" || stays(LITTLE), 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("under", kindAt(stage.s + 70) === "under" && kindAt(stage.s) === "under", .5, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
 
   let fell = .5, bloom = 0, silent = false;
   return {
     get t() { return ending.t; },
     tick(dt, o) {
       if (!ending.gone) moon.grow += ((o.menu ? 1 : 1.9) - moon.grow) * Math.min(1, dt * 1.2);
-      figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt);
-      const m = metre(), dark = smooth(13150, 13480, m); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
+      figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt, lerp(.92, .70, smooth(13150, 13480, metre())));
+      const m = metre(), dark = smooth(13150, 13480, m); G.uFull.value = Math.min(1, Math.abs(openTo(stage.s + 20)) * 1.4); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
       G.uAir.value.set(lerp(1, .05, dark) * (ending.gone ? 1 + G.uDawn.value.w * 6 : 1), 1 + bloom * 1.1, 1, fell);
       const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.sound) stage.sound.bare = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }
       sky.done(); sky.clear(); figures.done();      // the streaks of what stands along the way are added before this tick
@@ -174,7 +175,7 @@ export default function (stage) {
       if (name === "challengeDone") { if (kind === "comets") loosed = berths.length; if (kind === "chase") { loops = 0; stage.burst(moon.pos, [1, .86, .55], 70, 6); sound("caught", 1); } if (kind === "herd") stage.burst(moon.pos, [1, .9, .7], 50, 7); }
       if ((name === "challengeDone" || name === "challengeOver") && ask === d) ask = null;
       if (name === "beat" && d.do === "return" && back < 0) back = 0;
-      if (name === "enter") greeted = Math.floor(metre() / MARK_EVERY);
+      if (name === "enter") { greeted = Math.floor(metre() / MARK_EVERY); if (stage.sound) stage.sound.bare = silent; }
       if (name === "rebase") { if (little) little.position.z += d; for (const q of flight ?? []) q.p.z += d; }
     },
     dispose() { ending.dispose(); earth.dispose(); figures.dispose(); for (const q of lone.values()) q.f.dispose(); herd?.forEach(q => q.f.dispose()); crowd?.forEach(q => q?.f.dispose()); flight?.forEach(q => stage.remove(q.m)); if (little) stage.remove(little); rope.dispose(); bridle.dispose(); wings.dispose(); whirl.removeFromParent(); whirl.geometry.dispose(); whirl.material.dispose(); sky.dispose(); G.uMoonCol.value.copy(warmth); G.uDawn.value.set(0, 0, 0, 0); stage.liftBy = null; },

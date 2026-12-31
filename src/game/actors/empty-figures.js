@@ -1,5 +1,6 @@
 // The constellations: real animals, half drawn in stars. Every figure is a handful of joints that move; its lines, its stars and
-// its skin are drawn from them each frame. drawn: 0 is only stars, 1 is the whole animal, facet by facet.
+// its skin are drawn from them each frame. drawn: 0 is only stars, 1 is the whole animal, facet by facet. The skin is no more than
+// a hint: the sky seen through it, a little lighter, and it never hides the lines, which run through the middle of every limb.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Matrix4, Mesh, Quaternion, Vector3 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { pose as rowing } from "../boat.js";
@@ -93,25 +94,25 @@ export const KINDS = {
 const MOST = 64, F3 = n => new Float32Array(n * 3);
 export function makeFigures(stage, sky) {
   const { R } = stage, m4 = new Matrix4(), q4 = new Quaternion(), a = new Vector3(), b = new Vector3(), d = new Vector3(), k3 = new Vector3(), Z = new Vector3(0, 0, 1), W = F3(MOST), J = F3(MOST), ring = F3(16), MAXS = 330, MAXL = 420;
-  seed(3); const stars = R.instances(stage.geo(B => { const p = [[0, 1.5, 0], [0, -1.5, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]; for (const [t, x, y] of [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]]) B.tri(p[t], p[x], p[y], [1, .95, .84], [4, 0, .5]); }, 0), MAXS), rays = R.instances(stage.geo(B => B.tube([[0, 0, 0], [0, 0, 1]], 1, 3, [.75, .86, 1], [0, 0], [1.4, 0, .5]), 0), MAXL);
-  for (const m of [stars, rays]) { m.material = sky.paintI; m.userData.noShadow = true; R.world.add(m); } let ns = 0, nl = 0;
+  seed(3); const stars = R.instances(stage.geo(B => { const p = [[0, 1.5, 0], [0, -1.5, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]; for (const [t, x, y] of [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]]) B.tri(p[t], p[x], p[y], [1, .95, .84], [4, 0, .5]); }, 0), MAXS), rays = R.instances(stage.geo(B => B.tube([[0, 0, 0], [0, 0, 1]], 1, 3, [.75, .86, 1], [0, 0], [1.6, 0, .5]), 0), MAXL);
+  for (const m of [stars, rays]) { m.renderOrder = 11; m.material = sky.paintI; m.userData.noShadow = true; R.world.add(m); } let ns = 0, nl = 0;
 
   class Figure {
     constructor(kind) {
       const k = KINDS[kind]; Object.assign(this, { kind, rig: k.rig, size: k.size, drawn: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, q: { t: Math.random() * 60, walk: Math.random() * 6, move: 0, bow: 0, look: 0, fly: 0, u: 0 }, light: 1 });
       let n = 0; for (const l of k.rig.limbs) n += (l.j.length - 1) * l.n * 2 + l.n; n += k.rig.skins.length; this.n = n;
-      const g = this.g = new BufferGeometry(), col = new Uint8Array(n * 12), mat = new Uint8Array(n * 12); this.p = new Float32Array(n * 9); this.w = new Float32Array(n * 9); this.h = Float32Array.from({ length: n }, (_, i) => h2(i, k.rig.n)); let t = 0; const paint = (c, up = 0) => { const v = k.col[c], j = .82 + .34 * h2(t, 3) + up; for (let i = 0; i < 3; i++) { for (let e = 0; e < 3; e++) col[(t * 3 + i) * 4 + e] = Math.min(255, Math.sqrt(v[e] * j) * 255); col[(t * 3 + i) * 4 + 3] = 255; mat[(t * 3 + i) * 4] = (c === 3 ? .55 : .26 + .22 * h2(t, 7)) / 8 * 255; } t++; };
+      const g = this.g = new BufferGeometry(), col = new Uint8Array(n * 12), mat = new Uint8Array(n * 12); this.p = new Float32Array(n * 9); this.w = new Float32Array(n * 9); this.h = Float32Array.from({ length: n }, (_, i) => h2(i, k.rig.n)); let t = 0; const paint = (c, up = 0) => { const v = k.col[c], j = .82 + .34 * h2(t, 3) + up; for (let i = 0; i < 3; i++) { for (let e = 0; e < 3; e++) col[(t * 3 + i) * 4 + e] = Math.min(255, Math.sqrt(v[e] * j) * 255); col[(t * 3 + i) * 4 + 3] = 255; mat[(t * 3 + i) * 4] = (c === 3 ? .5 : .10 + .16 * h2(t, 7) ** 2) / 8 * 255; mat[(t * 3 + i) * 4 + 2] = 250; } t++; };      // the last number tells the paint: a body of nothing but sky
       for (const l of k.rig.limbs) { for (let s = 0; s < l.j.length - 1; s++) for (let i = 0; i < l.n * 2; i++) paint(l.c, l.belly && (i >> 1) > l.n / 2 ? .5 : 0); for (let i = 0; i < l.n; i++) paint(l.c); } for (const s of k.rig.skins) paint(s.c);
       for (const [name, array, size, norm] of [["position", this.p, 3, false], ["nrm", this.w, 3, false], ["col", col, 4, true], ["mat", mat, 4, true]]) { const at = new BufferAttribute(array, size, norm); if (size === 3) at.setUsage(DynamicDrawUsage); g.setAttribute(name, at); }
-      this.mesh = new Mesh(g, sky.paint); this.mesh.frustumCulled = false; this.mesh.userData.noShadow = true; R.world.add(this.mesh);
+      this.mesh = new Mesh(g, sky.paintF); this.mesh.renderOrder = 10; this.mesh.frustumCulled = false; this.mesh.userData.noShadow = true; R.world.add(this.mesh);
     }
     /** Moves the joints and draws everything anew. at: where it is, set x, y, z, yaw, pitch, size before. */
     draw(dt) {
       const { rig, q, size, drawn } = this; q.t += dt; this.mesh.visible = drawn > .02; rig.pose(J, q);
       const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cr = Math.cos(this.roll), sr = Math.sin(this.roll);
       for (let i = 0; i < rig.n; i++) { let x = J[i * 3], y = J[i * 3 + 1], z = J[i * 3 + 2], u = x * cr - y * sr; y = x * sr + y * cr; x = u; u = y * cp + z * sp; z = z * cp - y * sp; y = u; W[i * 3] = this.x + (x * cy + z * sy) * size; W[i * 3 + 1] = this.y + y * size; W[i * 3 + 2] = this.z + (z * cy - x * sy) * size; }
-      const thick = Math.max(.045, size * .0085), near = this.light, small = rig.small;
-      for (const l of rig.lines) { if (nl >= MAXL) break; a.fromArray(W, l[0] * 3); b.fromArray(W, l[1] * 3); d.subVectors(b, a); const len = d.length(); if (len < .01) continue; m4.compose(a, q4.setFromUnitVectors(Z, d.divideScalar(len)), k3.set(thick, thick, len)); rays.setMatrixAt(nl, m4); const g = near * lerp(1, .55, drawn); rays.geometry.attributes.tint.setXYZW(nl++, 1, 1, 1, g); }
+      const thick = Math.max(.055, size * .0090), near = this.light, small = rig.small;
+      for (const l of rig.lines) { if (nl >= MAXL) break; a.fromArray(W, l[0] * 3); b.fromArray(W, l[1] * 3); d.subVectors(b, a); const len = d.length(); if (len < .01) continue; m4.compose(a, q4.setFromUnitVectors(Z, d.divideScalar(len)), k3.set(thick, thick, len)); rays.setMatrixAt(nl, m4); const g = near * lerp(1, .9, drawn); rays.geometry.attributes.tint.setXYZW(nl++, 1, 1, 1, g); }
       for (let i = 0; i < rig.n; i++) { if (ns >= MAXS) break; const s = size * (i === rig.big ? .10 : small && i >= small[0] && i < small[1] ? .017 : .027 + .016 * h2(i, 5)) * (.88 + .16 * Math.sin(q.t * (1 + h2(i, 6)) + i)); a.fromArray(W, i * 3); m4.compose(a, q4.identity(), k3.setScalar(s)); stars.setMatrixAt(ns, m4); stars.geometry.attributes.tint.setXYZW(ns++, 1, lerp(1, .9, h2(i, 8)), lerp(1, .74, h2(i, 8)), near); }
       if (rig.big !== undefined) { const i = rig.big * 3; stage.halos.add(W[i], W[i + 1], W[i + 2], size * .9, [1, .80, .46], .5 * near + .5 * drawn); }
       if (this.mesh.visible) this.skin(size);

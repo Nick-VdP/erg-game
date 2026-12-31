@@ -1,7 +1,7 @@
 // What goes on all the time: water, wind, insects, rain. Loops of ten seconds and more in stereo, without a seam. They play
 // over the player's own music too, so none of them may hold a note: the filters in here are wide.
 import { mulberry, smooth } from "../maths.js";
-import { Filter, TAU, blip, finish, grain, hall, loop, looped, pink, wander } from "./tools.js";
+import { Filter, TAU, blip, grain, looped, pink, wander } from "./tools.js";
 
 /** Running water: a far rush, ripples nearby, and bubbles. */
 export const water = (rate, { length = 11, rush = 420, ripple = 900, bubbles = 16, key = 1 } = {}) => looped(rate, length, 1.2, key, (d, R) => {
@@ -26,6 +26,8 @@ export const falls = rate => looped(rate, 9, 1.5, 3, (d, R) => {
   const noise = pink(R), a = new Filter(rate), b = new Filter(rate), c = new Filter(rate), swell = wander(R, rate, .8), rough = wander(R, rate, 14), boil = wander(R, rate, 3);
   for (let i = 0; i < d.length; i++) { const x = noise(); a.run(x, 150, .7); b.run(x, 1500, .5); c.run(x, 480, .8); d[i] = a.low * 1.6 * (.8 + .4 * swell()) + b.low * 1.1 * (.75 + .5 * rough()) + c.band * .7 * boil(); }
 });
+/** A great weir, heard a long time before it is seen: only the low part of it comes this far. */
+export const weir = rate => looped(rate, 11, 2, 39, (d, R) => { const noise = pink(R), a = new Filter(rate), b = new Filter(rate), swell = wander(R, rate, .5), boil = wander(R, rate, 2.2); for (let i = 0; i < d.length; i++) { const x = noise(); a.run(x, 105, .7); b.run(x, 330, .55); d[i] = a.low * 1.5 * (.75 + .5 * swell()) + b.low * .95 * (.6 + .6 * boil()); } });
 /** Rain on water: every drop its own small tick, some with the bubble that sings after it, and the far hush of all the others. */
 export const rain = rate => looped(rate, 9, 1, 34, (d, R) => {
   const noise = pink(R), a = new Filter(rate), b = new Filter(rate), swell = wander(R, rate, .7); for (let i = 0; i < d.length; i++) { const x = noise(); a.run(x, 2600, .5); b.run(x, 420, .6); d[i] = (a.band * .55 + b.low * .30) * (.7 + .5 * swell()); }

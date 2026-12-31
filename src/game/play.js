@@ -22,7 +22,8 @@ export const FILL = 45, FIRST = 4;     // clean strokes that fill all of them, a
 export const BOOST_SECONDS = 30, POWER_SECONDS = 40, BIG = 1.15, BIG_PULLS = 3;
 export const WARM = 180, APART = 120;  // seconds until a player is warm, and between two moments that ask for strong pulls
 export const WAIT = 16;                // clean strokes after which a full boost comes by itself
-export const POWERS = [{ id: "tailwind", name: "Tailwind", says: "Double score" }, { id: "magnet", name: "Magnet", says: "Every crystal comes to you" }, { id: "calm", name: "Still water", says: "Your streak is safe" }];
+export const POWERS = [{ id: "tailwind", name: "Tailwind", says: "Points ×2" }, { id: "magnet", name: "Magnet", says: "Every crystal comes to you" }, { id: "calm", name: "Still water", says: "A bad stroke costs nothing" }];
+export const DRINK = 6;                 // seconds without a pull after which boost and power-up stand still
 export const STRONG = 1.12;             // how much stronger than usual a pull has to be in a challenge
 export const LONG = 1.95, LONGEST = 2.6;       // a long, slow recovery is this many times as long as the pull, or more for who does that anyway
 export const POINTS = 500;             // for a challenge, unless it names its own
@@ -72,7 +73,7 @@ export class Play extends EventTarget {
     if (this.ready) {
       const lets = this.glides ? slow : strong;
       this.big = lets ? this.big + 1 : Math.max(0, this.big - .34); if (clean && !c) this.wait++;
-      if (this.big >= BIG_PULLS || this.wait >= WAIT) { if (this.big >= BIG_PULLS && !this.glides) this.strongAt = this.time; this.last = this.glides ? "glides" : "pulls"; this.charge = 0; this.big = 0; this.let++; this.boost = BOOST_SECONDS; this.#emit("boost"); } else if (lets) this.#emit("big", { n: Math.round(this.big) });
+      if (this.big >= BIG_PULLS || this.wait >= WAIT) { if (this.big >= BIG_PULLS && !this.glides) this.strongAt = this.time; this.last = this.glides ? "glides" : "pulls"; this.charge = 0; this.big = 0; this.let++; this.boost = BOOST_SECONDS; this.#emit("boost"); } else if (lets) this.#emit("big", { n: Math.floor(this.big + .01) });
     } else if (clean && this.boost <= 0 && this.boosts) { this.charge += FULL / FILL * (this.night.fill ?? 1); if (this.ready) { this.big = this.wait = 0; this.choose(); this.#emit("ready"); } }
     // the average follows slowly, and strong pulls asked for by the game do not raise it
     if (power) { if (this.strokes <= 3) this.average = this.average ? (this.average + power) / 2 : power; else if (!(asked && strong) && !pushed) this.average += (clamp(power, this.average * .7, this.average * 1.3) - this.average) * .14; }
@@ -105,6 +106,7 @@ export class Play extends EventTarget {
   tick(dt) {
     const c = this.challenge; this.resting += dt; if (this.strokes) this.time += dt;
     if (c) { if (c.type === "rest" && (c.each ? !c.held && this.resting > c.each : this.resting > c.got + 1.2)) { c.held = true; this.#step(c); } if (this.challenge === c && (c.left -= dt) <= 0) { this.challenge = null; this.#emit("challengeOver", c); } }
+    if (this.resting > DRINK) return;      // what has been won waits while the player drinks
     if (this.boost > 0 && (this.boost -= dt) <= 0) { this.boost = 0; this.#emit("boostEnd"); }
     if (this.power && (this.powerLeft -= dt) <= 0) { this.power = null; this.powerLeft = 0; this.#emit("powerEnd"); }
   }

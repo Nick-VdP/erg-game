@@ -97,7 +97,6 @@ export const EFFECTS = {
   cheer: thing((s, k) => { if (k < .5) s.hit("claps", .50 * k + .04, 0, 2, .94 + .1 * Math.random()); else s.hit("cheer", .30 * k, 0, 2, .93 + .1 * Math.random()); }, null, { gap: .8 }),
   farcheer: thing((s, k) => s.hit("cheer", .09 * k, 0, 2, .8), null, { gap: 2 }),
   drums: thing((s, k, n = 0) => { const at = [[0, .5, .75, 1.25], [0, .33, .66, 1], [0, .25, .75, 1, 1.25]][n % 3]; at.forEach((t, i) => s.hit("taiko", (i ? .17 : .34) * k, t * .42, 2, i ? 1.18 : .96)); s.hit("plates", .075 * k, 0, 2); s.hit("plates", .045 * k, at.at(-1) * .42, 2, 1.2); }, null, { gap: .4 }),
-  drum: thing((s, k) => s.hit("taiko", .30 * k, 0, 2), null, { gap: .1 }),
   aria: voiced((s, k, n = 1) => { s.tone("soprano", Math.min(6, n), 66, .10 * k, 0, 2, 3); if (n > 2) s.tone("soprano", Math.min(6, n) - 2, 66, .04 * k, .05, 0, 2); }, (s, k) => s.hit("claps", .06 * k, .3), { gap: .8, lean: [.5, 2.6] }),
   forge: thing((s, k) => { s.hit("roar", .30 * k, 0, 1, .9 + .2 * Math.random()); s.hit("latch", .16 * k, .55, 2, 1.5); s.hit("latch", .11 * k, .85, 2, 1.6); }, null, { gap: .5 }),
   rocket: thing((s, k) => s.hit("launch", .15 * k, 0, 2, .9 + .2 * Math.random()), null, { gap: .15 }),
@@ -123,11 +122,11 @@ export const EFFECTS = {
   burner: thing((s, k) => s.hit("burner", .20 * k, 0, 1, .95 + .1 * Math.random()), (s, k) => s.tone("glow", 1, 50, .04 * k, .2, 1, 3), { gap: .6 }),
   balloon: thing((s, k) => { s.hit("burner", .26 * k, 0, 1, .94); s.hit("burner", .20 * k, 2.3, 1, 1.03); s.hit("cloth", .15 * k, .7, 1, .45); s.hit("cloth", .12 * k, 1.9, 1, .4); s.hit("creak", .10 * k, 3.6, 1, 1.1); }, (s, k) => run(s, "glow", [0, 1, 2, 4], 50, .045 * k, 1.1, 3), { gap: 5, lean: [.6, 4] }),
   howl: voiced((s, k) => s.hit("howl", .055 * k, 0, 2), undefined, { gap: 4 }),
-  sprite: voiced((s, k) => { s.tone("sink", -1, 26, .055 * k, 0, 1, 2); s.tone("glow", 1, 45, .012 * k, .3, 1, 2); }, (s, k) => s.hit("thunder", .03 * k, 0, 0, .5), { gap: 3 }),
+  sprite: voiced((s, k) => { s.tone("sink", -1, 26, .055 * k, 0, 1, 2); s.tone("glow", 1, 45, .012 * k, .3, 1, 2); }, (s, k) => s.hit("thunder", .03 * k, 0, 0, .5), { gap: 13 }),
   piano: voiced((s, k, n = 1) => { s.tune("piano", n - 1, .17 * k, 0, 0, 3, 0); s.tune("piano", n - 1, .07 * k, .02, 0, 2, -12); }, (s, k) => s.hit("tap", .22 * k, 0, 0, .7), { gap: .3, lean: [.4, 3] }),
   toys: thing((s, k, n = 0) => { for (let i = 0; i < 4; i++) s.hit("pop", .16 * k * (1 - .15 * i), i * (.10 + .07 * Math.random()), 1, .85 + .12 * ((n + i) % 4)); s.hit("moths", .07 * k, .15, 0, 1.5); }, null, { gap: .3 }),
   // these go on for as long as they are asked for, a few seconds at a time
-  waterfall: { stays: "falls", level: .48, own: .24 }, crowd: { stays: "crowd", level: .19, own: .08 }, wind: { stays: "gale", level: .34, own: .17 }, rain: { stays: "rain", level: .13, own: .08 }, hooves: { stays: "hooves", level: .32, own: .12 },
+  weir: { stays: "weir", level: .42, own: .26 }, waterfall: { stays: "falls", level: .38, own: .22 }, crowd: { stays: "crowd", level: .19, own: .08 }, wind: { stays: "gale", level: .34, own: .17 }, rain: { stays: "rain", level: .13, own: .08 }, hooves: { stays: "hooves", level: .32, own: .12 },
 };
 /** Other names for the same things, so a guess finds them. */
 const ALSO = { power: "big", bigCrystal: "big", landmark: "mark", arrive: "mark", enter: "world", challengeStep: "step", challengeDone: "done", ice: "crack", iceCrack: "crack", moth: "moths", falls: "waterfall", fireworks: "firework", rushed: "uneven", ropeBreak: "snap" };
@@ -140,7 +139,7 @@ export const NEEDS = ["bells", "her", "marimba", "harp", "lute", "round", "strin
 export const oarsOf = kind => { const o = OARS[kind]; return [...new Set([o.in[0], o.through[0], o.out[0]])]; };
 /** What each world asks for, so that it is ready in time. test/sound.test.js compares this with the files of the actors. */
 export const HEARD = {
-  river: ["snap", "lantern", "moths", "gate", "creak", "birds", "splash", "fish", "waterfall", "rain", "warmth", "window"],
+  river: ["snap", "lantern", "moths", "gate", "creak", "birds", "splash", "fish", "waterfall", "weir", "rain", "warmth", "window"],
   stair: ["waterfall", "splash", "leap", "gatebell", "fountain", "goats", "birds", "bloom", "creak", "warmth", "dark", "dusk", "drip"],
   wood: ["moths", "underbell", "bloom", "stag", "snort", "creak", "drip", "owl", "toad", "lantern", "farcheer", "warmth", "shimmer", "spores", "rustle", "fish", "splash"],
   city: ["cheer", "crowd", "firework", "rocket", "snap", "drums", "aria", "forge", "shatter", "glass", "splash", "gift", "dark", "window"],
@@ -148,7 +147,7 @@ export const HEARD = {
   white: ["glide", "lantern", "window", "flag", "birds", "bell", "chime", "icefall", "shatter", "crack", "groan", "scratch", "hoof", "herd", "hooves", "avalanche", "drip", "balloon", "lifted", "thunder", "whale", "splash", "rope", "waterfall", "wind", "ping", "howl", "bloom", "warmth"],
   storm: ["lift", "cranes", "burner", "handbell", "sails", "shimmer", "piano", "toys", "sprite", "gift", "thunder", "moths", "whale", "wind", "rain", "howl", "creak"],
   empty: ["figure", "comet", "glass", "skip", "caught", "stars", "whirl", "slip", "ascend", "fit", "tide", "lamp", "crack", "whale", "cheer", "firework", "moths", "splash"],
-  home: ["fish", "birds", "lantern", "window", "creak", "moths", "gate", "rain", "waterfall", "splash"],
+  home: ["fish", "birds", "lantern", "window", "creak", "moths", "gate", "rain", "weir", "waterfall", "splash"],
 };
 /** Every kit that an effect can ask for. */
 export function kitsOf(names, full = true) {

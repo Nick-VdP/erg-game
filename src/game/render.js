@@ -1,7 +1,7 @@
 // Light, water and picture-making. One flat shader for everything solid, live shadows at two distances,
 // a true reflection of the world in the water, and a soft glow around whatever shines.
 import {
-  BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, DynamicDrawUsage, GLSL3, HalfFloatType, InstancedBufferAttribute, InstancedMesh, LessEqualCompare, LinearFilter, LinearSRGBColorSpace,
+  BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, DynamicDrawUsage, GLSL3, Group, HalfFloatType, InstancedBufferAttribute, InstancedMesh, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace,
   Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RawShaderMaterial, Scene, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer,
 } from "../../lib/three.module.min.js";
 import { lerp, mix3, norm } from "./maths.js";
@@ -9,12 +9,12 @@ import { lerp, mix3, norm } from "./maths.js";
 // ---- the light of the day. sky: four colours from the horizon up; sun: direction and colour (at night: a faint light from the stars).
 // stars, aurora, nebula, hero (how bright the boat and the rower stay at least), rain, bow (a rainbow; both drawn by the actors of a world): 0 to 1. lamp: how strongly the moon on her rope lights the world around her.
 export const MOODS = {
-  dawn: { sky: [[.95, .60, .44], [.86, .66, .58], [.46, .60, .68], [.16, .32, .54]], sun: [-.80, .30, -.42], sunCol: [3.0, 1.80, 1.08], glow: [1.0, .50, .28], amb: .82, haze: 1.2, lamp: 1.4 },
+  dawn: { sky: [[.90, .50, .36], [.74, .52, .50], [.38, .51, .64], [.12, .27, .50]], sun: [-.80, .30, -.42], sunCol: [3.0, 1.80, 1.08], glow: [1.0, .50, .28], amb: .82, haze: .92, lamp: 1.4 },
   gold: { sky: [[.96, .56, .30], [.86, .66, .44], [.38, .60, .64], [.07, .30, .52]], sun: [-.86, .50, .10], sunCol: [3.0, 1.98, 1.02], glow: [1.0, .50, .18], amb: .74, haze: .80, lamp: .8 },
   day: { sky: [[.74, .82, .80], [.56, .76, .86], [.24, .54, .80], [.06, .28, .62]], sun: [-.55, .74, .32], sunCol: [2.35, 2.0, 1.48], glow: [.6, .5, .3], amb: .86, haze: .8, lamp: .7 },
   rose: { sky: [[1.0, .46, .36], [.86, .44, .50], [.42, .34, .58], [.12, .15, .40]], sun: [.84, .26, -.44], sunCol: [3.0, 1.45, .92], glow: [1.0, .36, .22], amb: .95, haze: 1.2, lamp: 1.8, stars: .15 },
   night: { sky: [[.115, .205, .34], [.066, .125, .265], [.024, .054, .160], [.007, .016, .075]], sun: [.42, .58, -.40], sunCol: [.24, .42, .84], glow: [.03, .08, .14], amb: 1.0, haze: 1.15, lamp: 4.0, stars: 1 },
-  mist: { sky: [[1.02, .74, .48], [.84, .72, .64], [.42, .59, .74], [.13, .29, .52]], sun: [-.60, .30, -.62], sunCol: [3.2, 1.92, 1.06], glow: [1.3, .72, .30], amb: .74, haze: 1.65, lamp: 1.7 },
+  mist: { sky: [[.98, .68, .44], [.76, .62, .57], [.37, .52, .68], [.11, .26, .48]], sun: [-.60, .30, -.62], sunCol: [3.2, 1.92, 1.06], glow: [1.3, .72, .30], amb: .74, haze: 1.5, lamp: 1.7 },
   rain: { sky: [[.36, .47, .52], [.26, .37, .45], [.15, .24, .34], [.07, .12, .21]], sun: [-.40, .80, .30], sunCol: [.62, .74, .84], glow: [.05, .06, .07], amb: 1.0, haze: 1.7, lamp: 2.8, rain: 1 },
   clear: { sky: [[.86, .84, .66], [.52, .78, .86], [.14, .50, .84], [.03, .20, .58]], sun: [-.70, .56, .30], sunCol: [2.9, 2.2, 1.35], glow: [.8, .55, .28], amb: .78, haze: .48, lamp: .7, bow: 1 },
 };
@@ -71,15 +71,17 @@ void main(){ ${mirror && !far ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 n=norm
 
 // The boat and its rower are what the player looks for first. However dark or gaudy the place, they never fall below a brightness
 // of their own (uHero: colour and how bright), her light reaches them more strongly than the banks, and their edges catch it.
+// Strong light is held back on them, and loses a little of its colour: white stays white, and every paint can be told from the next.
 const HERO = `vec3 L=light(vP,n,vA), q=uLamp.xyz-vP; float face=max(dot(n,v),0.); L+=uLampCol.rgb*uLamp.w*max(dot(n,normalize(q))*.65+.35,0.)*uHero.w/(3.+dot(q,q)*.06);
-  float l=dot(L,vec3(.3,.55,.15)); L+=uHero.rgb*max(0.,uHero.w*(.30+.75*face)*(.55+.45*vA)-l)*.92; c=C*L; c+=(uHero.rgb*.75+uSky[1]*.5)*(C*.7+.12)*uHero.w*pow(1.-face,3.)*(.6+.4*n.y);`;
+  float l=dot(L,vec3(.3,.55,.15)); L+=uHero.rgb*max(0.,uHero.w*(.30+.75*face)*(.55+.45*vA)-l)*.92;
+  { float m=max(L.r,max(L.g,L.b)); L=mix(L,vec3(dot(L,vec3(.3,.55,.15))),.20)*(m>1.1?(1.1+(m-1.1)*.32)/m:1.); } c=C*L; c+=(uHero.rgb*.75+uSky[1]*.5)*(C*.7+.12)*uHero.w*pow(1.-face,3.)*(.6+.4*n.y);`;
 
 const waterVS = `in vec3 position; in vec3 dat; uniform vec4 uBoat; uniform float uDrop; out float vF; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${BEND} uniform float uCalm,uSwell; out vec3 vP; out float vD; flat out float vR; flat out vec2 vQ;
 float wave(vec2 p){ return sin(p.x*.62+p.y*0.4786020+uTime*1.1)+sin(-p.x*.41+p.y*0.8958448+uTime*1.5)*.8+sin(p.x*1.3+p.y*0.2822525-uTime*1.9)*.55+sin(p.x*.2+p.y*1.7057866+uTime*2.3)*.5; }   // the second numbers repeat every 512 units, so the world can be moved back by that much unseen
 void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; p.y+=wave(p.xz)*.026*uCalm; if(uSwell!=0.){ vec2 b=p.xz-uBoat.xy; float al=dot(b,uBoat.zw), ac=dot(b,vec2(-uBoat.w,uBoat.z)); p.y+=uSwell*exp(-ac*ac*.022-al*al*(al>0.?.012:.0032))*(1.+.10*sin(p.x*1.7+p.z*1.3+uTime*3.)); }      // a hill of water under the boat, longer behind it
   vF=dat.z*smoothstep(8.,50.,uBoat.y-p.z); p.y-=uDrop*vF; vP=p; vQ=p.xz; vD=-dat.x; vR=dat.y; p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const RINGS = 14;
-const waterFS = COMMON + `in vec3 vP; in float vD,vF; flat in float vR; flat in vec2 vQ; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${RINGS}]; uniform vec4 uRingCol[${RINGS}]; uniform vec4 uBoat; uniform vec4 uWake; uniform float uCalm,uGold,uPlane,uSwell; uniform vec3 uWater[3];
+const waterFS = COMMON + `in vec3 vP; in float vD,vF; flat in float vR; flat in vec2 vQ; out vec4 o; uniform sampler2D tRef; uniform vec2 uRes; uniform vec4 uRing[${RINGS}]; uniform vec4 uRingCol[${RINGS}]; uniform vec4 uBoat; uniform vec4 uWake; uniform float uCalm,uGold,uPlane,uSwell; uniform vec3 uWater[3]; uniform vec4 uPath;
 void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(70.,190.,dist)));
   float r=vR, tw=.5+.5*sin(uTime*(.8+r)+r*40.); vec3 foam=vec3(.86,.97,.95)*smoothstep(.992,.955,n.y)*step(.42,fract(r*9.7+uTime*.4))*.8*step(.001,abs(uSwell)); float bright=0.;
   // rings where the oars were: how clean the stroke was decides how much they glow
@@ -92,7 +94,8 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cro
     float hull=smoothstep(.75,.60,abs(across)+(r-.5)*.7)*smoothstep(8.6,9.4,back)*exp(-(back-9.)*.17)*uWake.x; foam+=mix(vec3(.70,.90,.88),uWake.yzw,max(.3,uGold))*hull*(.08+.40*tw*step(.35,r)); bright+=hull*uGold; }
   float d=vD, dd=d+(r-.5)*1.1; vec3 a=mix(uWater[0],uWater[1],smoothstep(.1,2.6,dd)); a=mix(a,uWater[2],smoothstep(2.,7.5,dd)); a=mix(a,uSky[2]*vec3(.35,.6,.7),.18); a*=.86+.28*r;
   vec3 L=light(vP,normalize(vec3(n.x*2.,1.,n.z*2.)),1.); vec3 body=a*(L*.36+.08);
-  float k=clamp(7./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.42,-abs(n.z)*.34-(r-.5)*.012*uCalm)*k; vec3 rf=texture(tRef,clamp(uv,.002,.998)).rgb;
+  // the mirror picture is a little softer the further away: one facet there is smaller than a point of the screen, and sharp edges would crawl
+  float k=clamp(7./dist,.10,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x*.42,-abs(n.z)*.34-(r-.5)*.012*uCalm)*k; vec3 rf=textureLod(tRef,clamp(uv,.002,.998),1.7*smoothstep(15.,130.,dist)).rgb;
   rf=mix(rf,sky(normalize(vec3(-v.x,max(v.y,.02)+.04,-v.z))),smoothstep(2.,4.,abs(vP.y-uPlane)));      // a pool on another level mirrors the sky: the picture in tRef is true for one height only
   // round the boat the picture in the water quietens, so that nothing competes with it; and she lays her light on the facets
   float pool=exp(-(across*across*.030+along*along*.014)), lum=dot(rf,vec3(.3,.55,.15)); rf=mix(rf,rf*min(1.,(.13+.36*min(uSunCol.g,1.6))/max(lum,.001)),pool*.92);
@@ -100,6 +103,8 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cro
   { vec3 q=uLamp.xyz-vP; float m2=dot(q.xz,q.xz), k=fract(r*7.7); q=normalize(q); float gl=pow(max(dot(reflect(-v,normalize(vec3(n.x*3.6+(r-.5)*.18,1.,n.z*3.6+(k-.5)*.18))),q),0.),36.); c+=uLampCol.rgb*vec3(1.,.70,.34)*min(uLamp.w,5.)*((.005+.036*smoothstep(.50,.95,r)*(.6+.4*sin(uTime*(.6+k)+k*40.)))*exp(-m2*.036)+gl*(.04+.30*smoothstep(.55,.85,fract(r*5.7+uTime*.23)))*smoothstep(6.,15.,dist)*exp(-m2*.012))*(1.-.75*min(uSunCol.g,1.)); }
   c=mix(c,uSky[0]*vec3(1.05,1.2,1.35)*(.80+.36*r),smoothstep(80.,230.,dist)*.42);
   vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp*smoothstep(5.,18.,dist);      // close by, where facets are large, they would look like scraps of paper
+  // a full moon low over the water lays a path of light on it, from under her to the boat, and every facet decides for itself when to shine. uPath: its colour, how bright (0: none)
+  if(uPath.w>0.){ vec2 f0=normalize(vP.xz-uCam.xz), s0=normalize(uSun.xz); float off=(f0.x*s0.y-f0.y*s0.x)/(.040+1.1/(dist+7.)), lit=exp(-off*off)*step(0.,dot(f0,s0)), on=step(.34+.40*min(1.,abs(off)),fract(r*9.1+n.x*2.+uTime*(.05+.16*fract(r*5.)))); c+=uPath.rgb*uPath.w*lit*(.10+.90*on)*smoothstep(5.,26.,dist); }
   float fo=smoothstep(0.,.03,.17+.22*fract(r*7.3)*step(.4,r)+.05*sin(uTime*1.4+vP.z*.5)+dist*.0035-d); c=mix(c,vec3(.80,.95,.90)*(L*.30+.03+.15*min(uSunCol.g,1.)),fo*.80);
   c+=foam*(L*.28+.05+.17*min(uSunCol.g,1.))+foam*bright*.8; o=vec4(haze(c,vP,0.),1.); }`;
 // Ice: a hard sheet with cracks that run between facets, blown snow in patches, and a clear dark reflection where it is swept.
@@ -111,7 +116,7 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; float r=vR; vec2 w=v
   vec3 n=normalize(vec3((r-.5)*.10*(1.+snow*3.),1.,(fract(r*7.7)-.5)*.10*(1.+snow*3.))), foam=vec3(0.); float bright=0.;
   for(int i=0;i<${RINGS};i++){ vec4 q=uRing[i]; if(q.w<=0.) continue; vec2 d=vP.xz-q.xy; float l=length(d); if(l>3.4) continue; float a=q.w*exp(-q.z*.5), star=pow(abs(cos(atan(d.y,d.x)*3.+q.x)),18.)*smoothstep(1.+q.z*1.4,.1,l), dot_=smoothstep(.34,.05,l); float k=(star*.8+dot_)*a; foam+=mix(vec3(.85,.95,1.),uRingCol[i].rgb,uRingCol[i].a)*k; bright+=k*uRingCol[i].a; }
   vec2 b=vP.xz-uBoat.xy; float along=dot(b,uBoat.zw), across=dot(b,vec2(-uBoat.w,uBoat.z)), back=4.-along; if(back>0.&&back<60.){ float line=smoothstep(.09,.02,abs(abs(across)-.42))*exp(-back*.05); foam+=mix(vec3(.9,.97,1.),uWake.yzw,uGold)*line*.8*step(.02,uWake.x); bright+=line*uGold; }
-  vec3 L=light(vP,n,1.), a=mix(mix(uWater[1],uWater[0],r*.5),uWater[2],smoothstep(.2,.8,ns(w+vec2(90.,0.),26.))); vec3 body=a*(L*.42+.05); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x,-abs(n.z))*.10*clamp(9./dist,.1,1.); vec3 rf=texture(tRef,clamp(uv,.002,.998)).rgb;
+  vec3 L=light(vP,n,1.), a=mix(mix(uWater[1],uWater[0],r*.5),uWater[2],smoothstep(.2,.8,ns(w+vec2(90.,0.),26.))); vec3 body=a*(L*.42+.05); vec2 uv=gl_FragCoord.xy/uRes+vec2(n.x,-abs(n.z))*.10*clamp(9./dist,.1,1.); vec3 rf=textureLod(tRef,clamp(uv,.002,.998),1.7*smoothstep(15.,130.,dist)).rgb;
   float F=.10+.72*pow(1.-max(dot(n,v),0.),3.); vec3 c=mix(body,rf*vec3(.92,.98,1.02),F*(1.-snow)); c=mix(c,vec3(.93,.96,1.)*L*(.40+.08*r),snow); c+=vec3(.8,.95,1.)*crack*(.10+.25*L.g); c+=foam*(L*.3+.06)+foam*bright*.9; o=vec4(haze(c,vP,0.),1.); }`;
 const depthVS = inst => `in vec3 position; in vec4 mat; ${inst ? "in mat4 instanceMatrix;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${BEND} void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(sway((modelMatrix${inst ? "*instanceMatrix" : ""}*vec4(position,1.)).xyz,mat.w),1.); }`;
 
@@ -130,7 +135,7 @@ export function makeRenderer(canvas) {
   const M = () => ({ value: new Matrix4() });
   const U = {
     uSun: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Vector3() }, uGlow: { value: new Vector3() }, uSky: { value: [0, 1, 2, 3].map(() => new Vector3()) }, uCam: { value: new Vector3() }, uAmb: { value: 1 }, uHaze: { value: 1 }, uTime: { value: 0 },
-    mNear: M(), mFar: M(), tNear: { value: null }, tFar: { value: null }, uLamp: { value: new Vector4(0, 0, 0, 0) }, uLampCol: { value: new Vector4(1, .86, .60, .25) }, uLamp2: { value: new Vector4(0, 0, 0, 0) }, uLampCol2: { value: new Vector4(1, .62, .16, 1) }, uCaustic: { value: 0 }, uFlash: { value: 0 }, uReach: { value: new Vector4(0, 0, 0, 1) }, uWave: { value: new Vector4(0, 1, 0, 0) }, uRise: { value: .085 }, uPlane: { value: 0 }, uSunIn: { value: 1 }, uDrop: { value: 0 }, uSwell: { value: 0 }, uHero: { value: new Vector4(1, .93, .84, .5) }, uStars: { value: 0 }, uAurora: { value: 0 }, uNebula: { value: 0 },
+    mNear: M(), mFar: M(), tNear: { value: null }, tFar: { value: null }, uLamp: { value: new Vector4(0, 0, 0, 0) }, uLampCol: { value: new Vector4(1, .86, .60, .25) }, uLamp2: { value: new Vector4(0, 0, 0, 0) }, uLampCol2: { value: new Vector4(1, .62, .16, 1) }, uCaustic: { value: 0 }, uFlash: { value: 0 }, uReach: { value: new Vector4(0, 0, 0, 1) }, uWave: { value: new Vector4(0, 1, 0, 0) }, uRise: { value: .085 }, uPlane: { value: 0 }, uSunIn: { value: 1 }, uDrop: { value: 0 }, uSwell: { value: 0 }, uPath: { value: new Vector4(1, .93, .76, 0) }, uHero: { value: new Vector4(1, .93, .84, .5) }, uStars: { value: 0 }, uAurora: { value: 0 }, uNebula: { value: 0 },
     uWater: { value: [new Vector3(.40, .70, .52), new Vector3(.075, .50, .47), new Vector3(.018, .255, .33)] }, uWind: { value: new Vector4(.3, 1, 0, 0) },
     tRef: { value: null }, uRes: { value: new Vector2(1, 1) }, uRing: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uRingCol: { value: Array.from({ length: RINGS }, () => new Vector4()) }, uBoat: { value: new Vector4(0, 0, 0, -1) }, uWake: { value: new Vector4(0, .7, .9, .88) }, uCalm: { value: 1 }, uGold: { value: 0 },
   };
@@ -141,7 +146,8 @@ export function makeRenderer(canvas) {
     far: raw(solidVS({ far: 1 }), solidFS({ far: 1 })), farM: raw(solidVS({ far: 1, mirror: 1 }), solidFS({ far: 1, mirror: 1 })), water: raw(waterVS, waterFS), ice: raw(waterVS, iceFS), depth: raw(depthVS(0), DEPTH_FS), depthI: raw(depthVS(1), DEPTH_FS),
   };
   const MIRROR = new Map([[mat.solid, mat.solidM], [mat.hero, mat.solidM], [mat.inst, mat.instM], [mat.far, mat.farM]]), DEPTH = new Map([[mat.solid, mat.depth], [mat.hero, mat.depth], [mat.inst, mat.depthI]]);
-  const world = new Scene(), water = new Scene(), fx = new Scene();      // solid things, the surface, and what glows in the air
+  const all = new Scene(), world = new Scene(), water = new Group(), skies = new Group(), fx = new Group();      // solid things, the surface, the sky behind them, and what glows in the air
+  water.renderOrder = 1; skies.renderOrder = 1.5; fx.renderOrder = 2; all.add(world, water, skies, fx);      // drawn in this order, in one go: each new go would make the phone store and fetch all four samples of every point again
   world.matrixWorldAutoUpdate = true;
 
   // ---- full-screen passes
@@ -151,14 +157,16 @@ export function makeRenderer(canvas) {
     q.frustumCulled = false; s.add(q);
     return { u: m.uniforms, draw() { gl.render(s, flat); } };
   };
-  const skyPass = pass(COMMON + `in vec2 uv; out vec4 o; uniform mat4 uInv; uniform float uFlip,uSunIn,uStars,uAurora,uNebula;
+  const uInv = M(), skyFS = COMMON + `in vec2 uv; out vec4 o; uniform mat4 uInv; uniform float uFlip,uSunIn,uStars,uAurora,uNebula;
     float hs(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); } float ns(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z); }
     vec3 starry(vec3 d){ vec3 c=vec3(0.); for(int k=0;k<2;k++){ vec3 p=d*(k==0?64.:118.), i=floor(p), f=fract(p)-.5; float h=hs(i+float(k)*9.1); if(h>.955){ vec3 off=(vec3(hs(i+1.7),hs(i+4.3),hs(i+8.9))-.5)*.6; float l=length(f-off), b=(h-.955)/.045; c+=mix(vec3(.75,.85,1.1),vec3(1.1,.9,.7),hs(i+2.2))*smoothstep(k==0?.14:.11,.02,l)*(.35+1.9*b*b)*(.75+.25*sin(uTime*(1.+3.*b)+h*900.)); } } return c; }
     void main(){ vec4 q=uInv*vec4(uv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w-uCam); if(uFlip>.5) d=normalize(vec3(d.x,abs(d.y)+.02,d.z)); vec3 c=sky(d);
       if(uNebula>0.){ vec3 p=d*2.2+vec3(3.,1.,7.); float n1=ns(p)*.6+ns(p*2.1)*.3+ns(p*4.7)*.14, n2=ns(p*1.3+5.)*.7+ns(p*3.1+2.)*.3; c+=uNebula*(vec3(.34,.10,.42)*pow(smoothstep(.42,.86,n1),1.5)+vec3(.05,.24,.40)*pow(smoothstep(.40,.9,n2),1.4)+vec3(.55,.28,.16)*pow(smoothstep(.60,.95,n1*n2*1.9),2.)); }
       if(uStars>0.) c+=starry(d)*uStars*mix(1.,smoothstep(.02,.22,d.y),1.-uNebula);
       if(uAurora>0.&&d.y>0.){ vec2 p=d.xz/(d.y+.22); for(int k=0;k<3;k++){ float f=float(k), w=sin(p.x*(1.1+.3*f)+uTime*.10*(1.+f*.4)+sin(p.y*.9+uTime*.07+f*2.)*1.3)*.5+p.y*.5-.6-f*.55, a=exp(-w*w*34.)*(.55+.45*sin(p.x*9.+uTime*.6+f)); c+=uAurora*a*mix(vec3(.08,.72,.42),vec3(.42,.16,.72),clamp(d.y*1.5+f*.15,0.,1.))*smoothstep(.02,.22,d.y)*.55; } }
-      vec3 s=normalize(uSun); float a=max(dot(d,s),0.); c+=uSunCol*(smoothstep(.99955,.99985,a)*2.+pow(a,400.)*.35)*step(0.,d.y)*(uFlip>.5?.55*uSunIn:1.)*smoothstep(.5,1.5,uSunCol.r); c+=vec3(.7,.8,1.05)*uFlash*(.35+.4*smoothstep(-.1,.5,d.y)); o=vec4(c,1.); }`, { ...U, uInv: M(), uFlip: { value: 0 } });
+      vec3 s=normalize(uSun); float a=max(dot(d,s),0.); c+=uSunCol*(smoothstep(.99955,.99985,a)*2.+pow(a,400.)*.35)*step(0.,d.y)*(uFlip>.5?.55*uSunIn:1.)*smoothstep(.5,1.5,uSunCol.r); c+=vec3(.7,.8,1.05)*uFlash*(.35+.4*smoothstep(-.1,.5,d.y)); o=vec4(c,1.); }`;
+  // the sky comes last and lies behind everything, so it is worked out only where it is seen. [0] as it is, [1] as the water mirrors it
+  const sky = [0, 1].map(flip => { const m = new Mesh(quad, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: "in vec3 position; out vec2 uv; void main(){ uv=position.xy*.5+.5; gl_Position=vec4(position.xy,1.,1.); }", fragmentShader: skyFS, uniforms: { ...U, uInv, uFlip: { value: flip } }, depthWrite: false })); m.frustumCulled = false; skies.add(m); return m; });
   const H = "precision highp float; in vec2 uv; out vec4 o; ";
   const blurU = { t: { value: null }, d: { value: new Vector2() }, th: { value: 0 } };
   const blur = pass(H + `uniform sampler2D t; uniform vec2 d; uniform float th; void main(){ vec3 c=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float g=exp(-float(i*i)/13.); vec3 x=min(texture(t,uv+d*float(i)).rgb,vec3(12.)); if(th>0.){ float l=max(x.r,max(x.g,x.b)); x*=smoothstep(th,th*1.9,l); } c+=x*g; w+=g; } o=vec4(c/w,1.); }`, blurU);
@@ -175,7 +183,7 @@ export function makeRenderer(canvas) {
   const shadow = size => { const t = new WebGLRenderTarget(size, size); t.depthTexture = new DepthTexture(size, size, UnsignedIntType); t.depthTexture.compareFunction = LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = LinearFilter; return t; };
   const near = shadow(2048), far = shadow(2048);
   U.tNear.value = near.depthTexture; U.tFar.value = far.depthTexture;
-  const reflection = target(8, 8), frame = target(8, 8, { samples: 4 }), glow = [4, 8, 20].map(() => [target(8, 8, { depthBuffer: false }), target(8, 8, { depthBuffer: false })]);
+  const reflection = target(8, 8, { samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, resolveDepthBuffer: false }), frame = target(8, 8, { samples: 4, resolveDepthBuffer: false }), glow = [4, 8, 20].map(() => [target(8, 8, { depthBuffer: false }), target(8, 8, { depthBuffer: false })]);
   U.tRef.value = reflection.texture; finalU.t.value = frame.texture; glow.forEach((g, i) => { finalU["b" + i].value = g[1].texture; });
   let W = 0, Hh = 0;
   function resize(w, h) {
@@ -187,6 +195,8 @@ export function makeRenderer(canvas) {
     U.uRes.value.set(w, h); finalU.uAspect.value = w / h; camera.aspect = w / h; camera.updateProjectionMatrix();
   }
 
+  /** The four samples of every point have been made into one: the phone need not store them. */
+  function forget(t) { const f = gl.properties.get(t).__webglMultisampledFramebuffer, c = gl.getContext(); if (!f) return; gl.state.bindFramebuffer(c.DRAW_FRAMEBUFFER, f); c.invalidateFramebuffer(c.DRAW_FRAMEBUFFER, [c.COLOR_ATTACHMENT0, c.DEPTH_ATTACHMENT]); }
   const swapped = [];
   function withMaterials(map, keep, draw) {      // draw the same world with other shaders, leaving out what does not take part
     swapped.length = 0;
@@ -219,11 +229,13 @@ export function makeRenderer(canvas) {
     nearC.copy(o.focus); farC.copy(o.focus).addScaledVector(o.ahead, 78); farC.y = 6 + (o.level ?? 0);
     drawShadow(near, U.mNear.value, nearC, 24, 60, 60);
     if (farAt.distanceTo(farC) > 7 || farSun.distanceTo(U.uSun.value) > .02 || ++farAge > 240) { farAge = 0; farAt.copy(farC); farSun.copy(U.uSun.value); drawShadow(far, U.mFar.value, farC, 128, 230, 170); }
-    skyPass.u.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
-    gl.setRenderTarget(reflection); gl.clear(); skyPass.u.uFlip.value = 1; skyPass.draw();
-    withMaterials(MIRROR, m => !m.userData.noMirror && (!m.userData.s || Math.abs(m.userData.s() - camera.position.z) < 270), () => gl.render(world, camera));
-    gl.setRenderTarget(frame); gl.clear(); skyPass.u.uFlip.value = 0; skyPass.draw();
-    gl.render(world, camera); gl.render(water, camera); gl.render(fx, camera);
+    uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
+    skies.visible = !R.ownSky;
+    if (water.children.length) {      // no water, no mirror
+      water.visible = fx.visible = sky[0].visible = false; sky[1].visible = true; gl.setRenderTarget(reflection); gl.clear();
+      withMaterials(MIRROR, m => !m.userData.noMirror && (!m.userData.s || Math.abs(m.userData.s() - camera.position.z) < 270), () => gl.render(all, camera)); forget(reflection);
+    }
+    water.visible = fx.visible = sky[0].visible = true; sky[1].visible = false; gl.setRenderTarget(frame); gl.clear(); gl.render(all, camera); forget(frame);
     glow.forEach(([a, b], i) => {
       const src = i ? glow[i - 1][1] : frame, w = a.width, h = a.height;
       blurU.t.value = src.texture; blurU.th.value = i ? 0 : 1.25; blurU.d.value.set(1 / w, 0); gl.setRenderTarget(a); blur.draw();
@@ -242,5 +254,7 @@ export function makeRenderer(canvas) {
   gl.setClearColor(0x000000, 1);
   /** Tell how a material of your own is drawn in the reflection, and (optionally) how it casts shadows. */
   const addMirror = (own, mirrored) => MIRROR.set(own, mirrored), addDepth = (own, depth) => DEPTH.set(own, depth);
-  return { gl, camera, U, addMirror, addDepth, mat, world, water, fx, resize, render, setMood, instances, finalU, RINGS, raw, COMMON, BEND, size: () => [W, Hh] };
+  /** ownSky: this world paints its own sky all round. Reset on entering a world. */
+  const R = { ownSky: false, gl, camera, U, addMirror, addDepth, mat, world, water, fx, resize, render, setMood, instances, finalU, RINGS, raw, COMMON, BEND, size: () => [W, Hh] };
+  return R;
 }

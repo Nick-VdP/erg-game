@@ -38,7 +38,7 @@ export class Sound {
     if (!MODES.some(m => m.id === id) || id === this.settings.mode) return;
     this.settings.mode = id; this.settings.keep(); if (id !== "full") this.band?.quiet(this.ctx.currentTime);
     if (id !== "own") this.songs.pause(); else if (this.rowing) this.songs.play();
-    if (id !== "silent" && this.rowing) this.start(); this.#session(); this.#levels(.25); this.#stock(); if (this.ctx) this.#ground();
+    if (id !== "silent" && this.rowing) this.start(); this.#session(); this.#levels(.25); this.#stock(); if (this.ctx) { this.#ground(); this.hum(this.asked ?? 0); }
   }
   /** 0 to 1. Only the game: Spotify keeps its own. */
   get volume() { return this.settings.volume; }
@@ -130,7 +130,7 @@ export class Sound {
     if (b.src) this.#set(name, b, .6); else this.#roll(name, b);
   }
   #set(name, b, slow) { b.gain.gain.setTargetAtTime((this.nothing ? 0 : b.level) * (LIDDED.has(name) ? this.tide : 1) * (name === "hull" ? .30 + .85 * clamp(this.speed / 4.2) : 1), this.ctx.currentTime, slow); if (name === "hull") b.src.playbackRate.setTargetAtTime(.82 + .07 * Math.min(5, this.speed), this.ctx.currentTime, slow); }
-  #roll(name, b) { if (!this.shelf.find(name, 0)) return; const c = this.ctx, t = c.currentTime; b.src = c.createBufferSource(); b.src.buffer = this.shelf.buffer; b.src.loop = true; b.gain = c.createGain(); b.gain.gain.setValueAtTime(0, t); this.#set(name, b, .8); b.src.connect(b.gain).connect(LIDDED.has(name) ? this.bedLid : this.fx); b.src.start(t, Math.random() * 5); }
+  #roll(name, b) { if (this.mode === "silent" || !this.shelf.find(name, 0)) return; const c = this.ctx, t = c.currentTime; b.src = c.createBufferSource(); b.src.buffer = this.shelf.buffer; b.src.loop = true; b.gain = c.createGain(); b.gain.gain.setValueAtTime(0, t); this.#set(name, b, .8); b.src.connect(b.gain).connect(LIDDED.has(name) ? this.bedLid : this.fx); b.src.start(t, Math.random() * 5); }
   #ground() { const s = SCORES[this.id], own = this.mode === "own" ? .75 : 1; for (const [name, b] of this.beds) if (name !== s.bed && name !== s.near && !(name === "hull" && s.hull)) { b.stays = 0; b.until = Math.min(b.until, this.ctx.currentTime); } this.#bed(s.bed, s.bedLevel * own); if (s.near) this.#bed(s.near, s.nearLevel * own); if (s.hull) this.#bed("hull", s.hull * own); }
   #flow(hz, level, slow) { const t = this.ctx.currentTime; this.bedLid.frequency.setTargetAtTime(hz, t, slow); this.tide = level; for (const [name, b] of this.beds) if (b.src && LIDDED.has(name)) this.#set(name, b, slow); }
 
@@ -180,7 +180,7 @@ export class Sound {
   }
   /** Her hum: one pure tone, as strong as 0 to 1. It stays until you change it. */
   hum(x, slow = .35) {
-    x = clamp(+x || 0); if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    x = this.asked = clamp(+x || 0); if (this.mode !== "full") x = 0; if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
     if (!this.hummer) { if (!x) return; const o = c.createOscillator(), g = c.createGain(), slow = c.createOscillator(), bend = c.createGain(), breath = c.createGain(); o.setPeriodicWave(c.createPeriodicWave(new Float32Array(5), Float32Array.of(0, 1, .07, .022, .008), { disableNormalization: true })); o.frequency.value = 440; slow.frequency.value = .19; bend.gain.value = 1.4; breath.gain.value = .003; slow.connect(bend).connect(o.frequency); slow.connect(breath).connect(g.gain); g.gain.value = 0; o.connect(g).connect(this.music); g.connect(this.band.far); o.start(); slow.start(); this.hummer = { o, g, slow, breath, was: 0 }; }
     if (Math.abs(x - this.hummer.was) > .015 || !x) { this.hummer.was = x; this.hummer.g.gain.setTargetAtTime(.045 * x ** 1.4, t, slow); this.hummer.breath.gain.setTargetAtTime(.010 * x ** 1.4, t, slow); if (!x) { this.hummer.o.stop(t + 3); this.hummer.slow.stop(t + 3); this.hummer = null; } }
   }

@@ -19,13 +19,13 @@ export const PALS = {
 
 /** Whatever build() makes comes apart where keep(place) falls below 1: facets go missing, and some drift about, smaller. */
 export function dissolve(B, keep, build, loose = 1.6) {
-  const tri = B.tri;
+  const own = Object.hasOwn(B, "tri"), tri = B.tri;
   B.tri = (a, b, c, col, m) => {
     const q = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3], k = keep(q);
     if (k >= 1 || R() < k) return tri.call(B, a, b, c, col, m);
     if (R() < .25 + .5 * k) { const f = .25 + .5 * k, o = [rr(-1, 1) * loose * (1 - k), rr(-1, .6) * loose * (1 - k), rr(-1, 1) * loose * (1 - k)], at = p => [q[0] + (p[0] - q[0]) * f + o[0], q[1] + (p[1] - q[1]) * f + o[1], q[2] + (p[2] - q[2]) * f + o[2]]; tri.call(B, at(a), at(b), at(c), col, m); }
   };
-  build(); delete B.tri;
+  build(); if (own) B.tri = tri; else delete B.tri;
 }
 
 // Painted from the light side: pale where it looks up, deep below, with a shine along the upper edges.
@@ -76,14 +76,21 @@ export function isle(B, p, r, pal) {
   const n = 9, turn = R() * 6, ring = (y, w) => Array.from({ length: n }, (_, k) => { const a = turn + k / n * 6.283, d = r * w * rr(.84, 1.14); return [p[0] + Math.cos(a) * d, p[1] + y * r + rr(-.03, .03) * r, p[2] + Math.sin(a) * d]; });
   dissolve(B, q => smooth(-1.25, -.35, (q[1] - p[1]) / r) + .05, () => { B.loft([ring(-1.15, .12), ring(-.62, .52), ring(-.22, .88), ring(0, 1)], (q, m) => mix3(pal.deep, pal.mid, clamp(1.1 + (q[1] - p[1]) / r + rr(-.1, .1))), [0, 0], [.05, 0, 0]); const top = ring(0, 1); B.fan(top, p, mix3(pal.sand, pal.grass[0], .5), [.10, 0, 0]); }, r * .3);
 }
-/** Rock of dust in layers, with a shining ledge on every step. It stands on nothing. */
-export function crag(B, p, h, r, pal, { levels = 6, sides = 9, lean = 0, base = .34 } = {}) {
-  let ox = 0, oz = 0, q = r; const rings = [], tones = [], turn = R() * 6, ring = (y, w, j) => Array.from({ length: sides }, (_, k) => { const a = turn + k / sides * 6.283, d = w * rr(1 - j, 1 + j); return [p[0] + ox + Math.cos(a) * d, p[1] + y, p[2] + oz + Math.sin(a) * d * .86]; });
-  for (let i = 0; i <= levels; i++) { const t = i / levels, y = h * t; rings.push(ring(y, q * (i ? 1 : .55), .10)); tones.push(t); if (i < levels) { ox += lean * h / levels + rr(-.06, .06) * r; oz += rr(-.05, .05) * r; q = r * lerp(1, .42, t) * rr(.84, 1.12); rings.push(ring(y + h / levels * .10, q, .10)); tones.push(t + .02); } }
+/** Rock of dust in layers that dip to one side, cut by gullies, with light lying on some of its ledges. It stands on nothing. */
+export function crag(B, p, h, r, pal, { levels = 6, sides = 13, lean = 0, base = .34 } = {}) {
+  let ox = 0, oz = 0, y = 0; const turn = R() * 6, dip = rr(0, 6.28), steep = rr(.12, .30), gully = Array.from({ length: sides }, (_, k) => (k % 2 ? rr(.92, 1.2) : rr(.66, .94))), rings = [], tones = [], thick = Array.from({ length: levels }, () => rr(.5, 1.6)), all = thick.reduce((a, b) => a + b, 0);
+  const ring = (y, w, up) => Array.from({ length: sides }, (_, k) => { const a = turn + (k + rr(-.12, .12)) / sides * 6.283, d = w * gully[k] * rr(.95, 1.05); return [p[0] + ox + Math.cos(a) * d, p[1] + y + up * steep * w * Math.cos(a - dip) + rr(-.02, .02) * h, p[2] + oz + Math.sin(a) * d * .86]; });
+  rings.push(ring(0, r * .5, 0)); tones.push(0);
+  for (let i = 0; i < levels; i++) { const t = y / h, q = r * lerp(1.06, .46, t ** .8) * rr(.84, 1.12), dy = thick[i] / all * h; rings.push(ring(y + dy * .08, q, Math.min(1, t * 3)), ring(y + dy * .9, q * rr(.82, .95), Math.min(1, t * 3 + .4))); tones.push(t + .02, t + dy / h * .9); y += dy; ox += lean * dy + rr(-.05, .05) * r; oz += rr(-.05, .05) * r; }
   dissolve(B, k => smooth(-.02, base, (k[1] - p[1]) / h) + .04, () => {
-    for (let i = 0; i < rings.length - 1; i++) { const ledge = i % 2 === 0, t = tones[i]; for (let k = 0; k < sides; k++) { const n = (k + 1) % sides, band = mix3(mix3(pal.deep, pal.mid, smooth(0, .5, t)), mix3(pal.mid, pal.sand, .7), smooth(.35, 1, t)); B.quad(rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k], ledge ? mix3(pal.sand, pal.light, t) : mix3(band, pick([pal.deep, pal.sand, pal.mid]), .22 * R()), ledge ? [.34, 0, .15] : [.04 + .06 * t, 0, 0]); } }
-    const top = rings.at(-1), c = mul(top.reduce(add, [0, 0, 0]), 1 / sides); B.fan(top, add(c, [0, h * .02, 0]), pal.light, [.45, 0, .15]);
+    for (let i = 0; i < rings.length - 1; i++) { const ledge = i % 2 === 0, t = tones[i]; for (let k = 0; k < sides; k++) { const n = (k + 1) % sides, band = mix3(mix3(pal.deep, pal.mid, smooth(0, .5, t)), mix3(pal.mid, pal.sand, .7), smooth(.35, 1, t) * .8), lit = ledge && i && R() < .55; B.quad(rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k], ledge ? (lit ? mix3(pal.sand, pal.light, t) : mix3(pal.mid, pal.sand, t)) : mix3(mul(band, k % 2 ? 1.12 : .74), pick([pal.deep, pal.sand, pal.mid]), .16 * R()), lit ? [.24, 0, .1] : [.03 + .06 * t, 0, 0]); } }
+    const top = rings.at(-1), c = mul(top.reduce(add, [0, 0, 0]), 1 / sides); B.fan(top, add(c, [0, h * .03, 0]), mix3(pal.sand, pal.light, .6), [.16, 0, .1]);
   }, r * .18);
+}
+/** Whatever build() makes, upside down: it hangs from height y as it would stand on it. */
+export function hanging(B, y, build) {
+  const tri = B.tri, flip = q => [q[0], 2 * y - q[1], q[2]];
+  B.tri = (a, b, c, col, m) => tri.call(B, flip(a), flip(b), flip(c), typeof col === "function" ? (q, n) => col(flip(q), [n[0], -n[1], n[2]]) : col, m); build(); delete B.tri;
 }
 /** A bridge nobody built, right over the river. */
 export function arch(B, x0, x1, y0, rise, r, pal, z) {
@@ -91,18 +98,19 @@ export function arch(B, x0, x1, y0, rise, r, pal, z) {
   dissolve(B, q => smooth(y0 - 1, y0 + rise * .30, q[1]) + .05, () => B.loft(rings, painted(pal, y0, rise + r * 1.4), [0, 0], [.07, 0, 0]), r * .5);
   for (let i = 0; i < 9; i++) { const t = rr(.2, .8), a = Math.PI * t, x = lerp(x0, x1, .5 - .5 * Math.cos(a)), y = y0 + rise * Math.sin(a) ** .8 - r, l = rr(1, 5); B.sway = q => .10 * clamp((y - q[1]) / 5); B.tri([x - .05, y + .5, z], [x + .05, y + .5, z], [x, y - l, z], pal.grass[0], [.3, 0, .1]); star(B, [x, y - l - .2, z], rr(.12, .24), pal.tip, [3.2, 0, .5]); B.sway = 0; }
 }
-/** Stars that fall like water. Flat strips; gloss 1 tells the paint to let light run down them. */
-export function fall(B, a, b, drop, pal, { bow = 1.6, foot = 1 } = {}) {
-  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.1)), rows = Math.max(4, Math.round(drop / 1.8)), side = norm(cross(sub(b, a), [0, 1, 0]));
-  const at = (i, j) => { const u = i / n, v = j / rows, q = mix3(a, b, .5 + (u - .5) * (1 + .22 * foot * v)); return add(q, [side[0] * bow * Math.sqrt(v) + rr(-.1, .1), -drop * v * v * .45 - drop * v * .55, side[2] * bow * Math.sqrt(v) + rr(-.1, .1)]); }, grid = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => at(i, j)));
-  dissolve(B, q => 1.15 - .75 * smooth(.4, 1, (a[1] - q[1]) / drop), () => { for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) B.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1], mix3(pal.light, pick([pal.tip, pal.sand, pal.light]), R()), [.30, 1, .1]); }, 1.5);
+/** Stars that fall like water, in threads of different light. gloss 1 tells the paint to let light run down them. over: it runs over an edge first, nearly level, before it falls. */
+export function fall(B, a, b, drop, pal, { bow = 1.6, foot = 1, over = false } = {}) {
+  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / .8)), rows = Math.max(5, Math.round(drop / 1.9)), side = norm(cross(sub(b, a), [0, 1, 0]));
+  const at = (i, j) => { const u = i / n, v = j / rows, q = mix3(a, b, .5 + (u - .5) * (1 + .22 * foot * v)), out = bow * (over ? v ** .55 : Math.sqrt(v)), y = over ? v ** 1.9 : v * v * .45 + v * .55, edge = i % n ? .1 : .02; return add(q, [side[0] * out + rr(-edge, edge), -drop * y, side[2] * out + rr(-edge, edge)]); }, grid = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => at(i, j)));
+  const thread = Array.from({ length: n }, () => [mix3(pick([pal.light, pal.sand, pal.sand, pal.mid]), pal.tip, .35 * R()), .08 + .34 * R() ** 2, rr(.62, 1.5)]);
+  dissolve(B, q => 1.15 - .8 * smooth(.35, 1, (a[1] - q[1]) / drop), () => { for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) if (j / rows < thread[i][2]) B.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1], mul(thread[i][0], rr(.85, 1.1)), [thread[i][1], 1, .1]); }, 1.5);
 }
 /** One of the shapes she once had, lying about. part: how much of her there is, from a thin slice (.06) to nearly all. It faces +z. */
 export function oldMoon(B, p, r, part, turn, tilt, pal) {
   const c = Math.cos(turn), s = Math.sin(turn), ct = Math.cos(tilt), st = Math.sin(tilt), put = q => { const x = q[0] * ct - q[1] * st, y = q[0] * st + q[1] * ct; return add(p, [(x * c + q[2] * s) * r, y * r, (-x * s + q[2] * c) * r]); };
   const V = 9, W = Math.max(2, Math.round(part * 7)), inner = th => Math.cos(Math.PI * part) * Math.sin(th), pits = Array.from({ length: 7 }, () => [rr(-.7, .9), rr(-.8, .8), rr(.10, .24)]);
   const at = (i, j, back) => { const th = Math.PI * (i + (i % V ? rr(-.10, .10) : 0)) / V, x0 = inner(th), x1 = Math.sin(th), x = lerp(x0, x1, clamp(j / W + (j % W ? rr(-.05, .05) : 0))), y = Math.cos(th), z = Math.sqrt(Math.max(0, 1 - x * x - y * y)); return [x, y, back ? -z * .28 : z * .62]; };
-  for (const back of [0, 1]) { const g = Array.from({ length: V + 1 }, (_, i) => Array.from({ length: W + 1 }, (_, j) => at(i, j, back))); for (let i = 0; i < V; i++) for (let j = 0; j < W; j++) { const m = mul(add(g[i][j], g[i + 1][j + 1]), .5); let k = 1; for (const q of pits) { const d = Math.hypot(m[0] - q[0], m[1] - q[1]); if (d < q[2]) k = .72; } B.quad(put(g[i][j]), put(g[i + 1][j]), put(g[i + 1][j + 1]), put(g[i][j + 1]), mul(back ? pal.mid : mix3([1, .93, .80], pal.light, .25), k), back ? [.12, 0, 0] : [.42, 0, .1]); } }
+  for (const back of [0, 1]) { const g = Array.from({ length: V + 1 }, (_, i) => Array.from({ length: W + 1 }, (_, j) => at(i, j, back))); for (let i = 0; i < V; i++) for (let j = 0; j < W; j++) { const m = mul(add(g[i][j], g[i + 1][j + 1]), .5); let k = 1; for (const q of pits) { const d = Math.hypot(m[0] - q[0], m[1] - q[1]); if (d < q[2]) k = Math.min(k, .58); } B.quad(put(g[i][j]), put(g[i + 1][j]), put(g[i + 1][j + 1]), put(g[i][j + 1]), mul(back ? pal.mid : mix3([1, .93, .80], pal.light, .25), k), back ? [.12, 0, 0] : [.78, 0, .2]); } }
   for (let i = 0; i < V; i++) { const a = at(i, 0, 0), b = at(i + 1, 0, 0), d = at(i, 0, 1), e = at(i + 1, 0, 1); B.quad(put(a), put(b), put(e), put(d), pal.sand, [.18, 0, 0]); }      // where she was cut
 }
 /** A hoop of ice to row through: broken pieces on a circle, and a thin clear rim that rings. Stands at the origin, across the way. */

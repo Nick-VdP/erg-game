@@ -82,14 +82,14 @@ export default function (stage) {
     },
   });
   stage.along((s0, s1) => sidesIn(s0, s1), {
-    ahead: 330, behind: 40, make: o => waterMesh(W => S.sideFall(W, stair, o, { T: 13, G: 9.4, C: 16 }[o.kind]), true),
+    ahead: 480, behind: 40, make: o => waterMesh(W => S.sideFall(W, stair, o, { T: 13, G: 9.4, C: 16 }[o.kind]), true),
     tick(m, o, d) { m.position.z = stage.z(o.s); m.userData.noMirror = d > 120; roar(d, .45); if (d < 170) { const x = stair.centre(o.s) + o.side * (stair.halfWidth(o.s) - .8), y = stair.waterY(o.s); for (let i = 0; i < 3; i++) { const t = t01(.16, i, o.id); mist.add(x - o.side * t * 1.6, y + .3 + t * 2.4, m.position.z + (h2(i, o.id) - .5) * 3, lerp(.9, 2.4, t), .42 * Math.sin(Math.PI * t) * smooth(170, 120, d), i + stage.time * .1); } if (d < 60 && d > -20) spray.well(x, y, m.position.z, 1.1, 1, o.wide, 1.1, .07); } },
   });
 
   // ---- the caves behind the falls
   const top = p => p.top + 8.75; let parted = null, open = 0;
   stage.along((s0, s1) => pools.filter(p => p.cave && p.cave.s0 >= s0 - 120 && p.cave.s0 < s1).map(p => ({ ...p, id: p.i, s: p.cave.s0 })), {
-    ahead: 300, behind: 190, make: p => { const m = waterMesh(W => S.curtain(W, stair, p, 8.75)); return m; },
+    ahead: 480, behind: 190, make: p => { const m = waterMesh(W => S.curtain(W, stair, p, 8.75)); return m; },
     tick(m, p, d) {
       m.position.set(0, p.top, stage.z(p.s)); if (d > 160 || stage.s > p.cave.s1 + 30) return; roar(Math.max(0, d), .9);
       for (let i = 0; i < 9; i++) { const s = lerp(p.cave.s0 + 6, p.cave.s1 - 6, (i + .5) / 9), a = (s - stage.s); if (a > 70 || a < -8) continue; const t = t01(.2, i, p.i); mist.add(stair.centre(s) + p.open * (stair.halfWidth(s) * .9 - t * 1.6), p.top + .4 + t * 1.8, stage.z(s), 1 + t * 1.6, .34 * Math.sin(Math.PI * t) * (1 - open), i + stage.time * .1); }
@@ -180,7 +180,7 @@ export default function (stage) {
   // goats: on the ledges beside the falls, watching. They jump when you land.
   stage.along((s0, s1) => fallsIn(s0, s1).filter(f => !f.end && f.i && h2(f.i, 71) < .5).map(f => ({ ...f, id: f.i })), {
     ahead: 170, behind: 20, make: f => { const p = pools[f.i], side = p.open ? -p.open : f.i % 2 ? 1 : -1, n = 2 + Math.floor(h2(f.i, 72) * 3); return Array.from({ length: n }, (_, i) => { const s = f.s - 4 - 7 * h2(f.i, i + 73), d = 3.2 + 2.2 * i, c = stair.centre(s), x = c + side * (stair.halfWidth(s) + d); return { x, s, y: stair.land(x, s) + .02, turn: -side * (1.1 + .9 * h2(f.i, i + 74)), size: i === n - 1 && n > 2 ? .75 : 1.25, c: Math.floor(h2(f.i, i + 75) * 3) }; }); },
-    tick(q) { for (const [i, g] of q.entries()) { const hop = landed < 1.4 && hit > .5 ? Math.max(0, Math.sin((landed - i * .13) * 5.2)) * smooth(1.3, .8, landed) : 0; goats[g.c].add(g.x, g.y + hop * 1.1, stage.z(g.s), g.turn + Math.sin(stage.time * .3 + i * 2) * .15, g.size, { pitch: Math.max(0, Math.sin(stage.time * .7 + i * 2.4)) * -.10 + hop * .3 }); } },
+    tick(q, _, far) { const come = smooth(168, 142, far); for (const [i, g] of q.entries()) { const hop = landed < 1.4 && hit > .5 ? Math.max(0, Math.sin((landed - i * .13) * 5.2)) * smooth(1.3, .8, landed) : 0; goats[g.c].add(g.x, g.y + hop * 1.1, stage.z(g.s), g.turn + Math.sin(stage.time * .3 + i * 2) * .15, g.size * come, { pitch: Math.max(0, Math.sin(stage.time * .7 + i * 2.4)) * -.10 + hop * .3 }); } },
   });
   // salmon: the only ones that go up. Not beside the viewer, where one would fill the picture
   stage.along((s0, s1) => fallsIn(s0, s1).filter(f => !f.end && (f.bell === 3 || h2(f.i, 76) < .34)).map(f => ({ ...f, id: f.i })), {
@@ -196,7 +196,7 @@ export default function (stage) {
   }
   let high = 0;
   // herons in the shallows of the wide pools: they get up when you are near
-  stage.along((s0, s1) => islesIn(s0, s1).filter(o => o.id % 2 === 0), { ahead: 220, behind: 10, make: () => ({ gone: false }), tick(q, o, d) { if (q.gone || d > 210) return; if (d < 46) { q.gone = true; stage.sound?.play?.("birds", .45); for (let i = 0; i < 5; i++) birds.push({ t: -.12 * i, low: true, x: o.x - o.side * o.r * .7, y: stair.waterY(o.s) + .8, s: o.s + i - 2, a: o.side > 0 ? .4 + i * .15 : Math.PI - .4 - i * .15, v: 3 + i * .7 }); return; } for (let i = 0; i < 5; i++) egrets.add(o.x - o.side * o.r * (.72 + .06 * (i % 2)), stair.waterY(o.s) + .9, stage.z(o.s + (i - 2) * 1.7), o.side * (1.2 + .5 * i), .9, { flap: .12, pitch: .9 }); } });
+  stage.along((s0, s1) => islesIn(s0, s1).filter(o => o.id % 2 === 0), { ahead: 220, behind: 10, make: () => ({ gone: false }), tick(q, o, d) { if (q.gone || d > 210) return; if (d < 46) { q.gone = true; stage.sound?.play?.("birds", .45); for (let i = 0; i < 5; i++) birds.push({ t: -.12 * i, low: true, x: o.x - o.side * o.r * .7, y: stair.waterY(o.s) + .8, s: o.s + i - 2, a: o.side > 0 ? .4 + i * .15 : Math.PI - .4 - i * .15, v: 3 + i * .7 }); return; } for (let i = 0; i < 5; i++) egrets.add(o.x - o.side * o.r * (.72 + .06 * (i % 2)), stair.waterY(o.s) + .9, stage.z(o.s + (i - 2) * 1.7), o.side * (1.2 + .5 * i), .9 * smooth(210, 184, d), { flap: .12, pitch: .9 }); } });
 
   // ---- the lotus pools: flowers that open for whoever goes slowly
   let blossom = null, blown = 0;
@@ -212,7 +212,7 @@ export default function (stage) {
 
   // ---- the waterwheels: they stand still until she comes
   stage.along((s0, s1) => fallsIn(s0, s1).filter(f => pools[f.i].kind === "K" && pools[f.i + 1].kind === "K" && f.i % 2 === 0).map(f => ({ ...f, id: f.i })), {
-    ahead: 220, make: f => { seed(90 + f.i); const m = stage.mesh(B => S.wheel(B, 4.4)); m.userData.v = 0; return m; },
+    ahead: 470, make: f => { seed(90 + f.i); const m = stage.mesh(B => S.wheel(B, 4.4)); m.userData.v = 0; return m; },
     tick(m, f, d, dt) { const side = pools[f.i].open || 1; if (d < 60 && !m.userData.woke) { m.userData.woke = true; if (d > 20) stage.sound?.play?.("creak", .7); } m.userData.v += ((d < 60 ? 1 : 0) - m.userData.v) * Math.min(1, dt * .5); m.rotation.x -= m.userData.v * dt * 1.1; m.position.set(f.x + side * (f.half + 1.6), f.top - 1.6, stage.z(f.s + 3.4)); if (d < 70 && d > -20) spray.well(m.position.x, f.top - f.drop + .4, m.position.z, 2.4 * m.userData.v, 1.6, 3, 1, .09); },
   });
 
