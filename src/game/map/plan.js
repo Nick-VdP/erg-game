@@ -1,7 +1,7 @@
 // Where everything lies on the map. It is an open book of two pages: down the left one from your jetty to the bottom of
 // the sea, and up the right one from there. What is not reached yet has no place in here that anybody is told about.
 import { WORLDS } from "../worlds/index.js";
-import { clamp, h2, lerp, smooth } from "../maths.js";
+import { clamp, lerp, smooth } from "../maths.js";
 import { MOMENTS } from "./moments.js";
 
 export const WIDE = 400, FOLD = 14;                       // the map's own measure: a page, and the gap between the two
@@ -72,4 +72,3 @@ export function free(piece, x, y, r, up, near = 24) {
   for (const q of marks[piece.k]) if (q.under && q.page === piece.page && y > q.y + 4 && y - up < q.y + 58 && Math.abs(x - q.x) < q.words / 2 + r * .8) return false;
   return true;
 }
-export const jitter = (a, b) => h2(a, b) - .5;

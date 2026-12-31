@@ -24,17 +24,19 @@ export function pine(B, p, h, o = {}) {
   }
   plain(B);
 }
+/** What lies inside another part of the tree is never seen, and left out. */
+const buried = (balls, b) => q => balls.some(e => e !== b && ((q[0] - e.c[0]) / e.r[0]) ** 2 + ((q[1] - e.c[1]) / e.r[1]) ** 2 + ((q[2] - e.c[2]) / e.r[2]) ** 2 < .74);
 export function round(B, p, h, o = {}) {
   leafy(B, p, h, .45);
   const pal = o.pal || PAL.leaf, c0 = pick(pal), d = o.det ?? 1, tk = o.trunk || PAL.trunk, fork = add(p, [rr(-.04, .04) * h, h * .5, rr(-.04, .04) * h]);
   B.tube(d ? [p, add(p, [0, h * .25, 0]), fork] : [p, fork], d ? [h * .045, h * .032, h * .022] : [h * .04, h * .022], d ? 5 : 3, tk, [0, 0]);
   const n = o.n || Math.round(rr(3, 5)), balls = [];
   for (let i = 0; i < n; i++) { const a = i / n * 6.28 + R(), q = i === 0 ? 0 : h * rr(.13, .2), y = i === 0 ? h * .78 : h * rr(.5, .7), r = (i === 0 ? .25 : rr(.17, .23)) * h; balls.push({ c: [p[0] + Math.cos(a) * q, p[1] + y, p[2] + Math.sin(a) * q], r: [r, r * .86, r], col: mix3(c0, pick(pal), .3) }); }
-  // o.mid: from a little further off only the crown needs all its facets. What lies inside another part of the tree is never seen, and left out
+  // o.mid: from a little further off only the crown needs all its facets
   for (const [i, b] of balls.entries()) {
-    const det = i && o.mid ? 0 : d, inside = q => balls.some(e => e !== b && ((q[0] - e.c[0]) / e.r[0]) ** 2 + ((q[1] - e.c[1]) / e.r[1]) ** 2 + ((q[2] - e.c[2]) / e.r[2]) ** 2 < .74);
+    const det = i && o.mid ? 0 : d;
     if (i && det) B.tube([add(p, [0, h * .3, 0]), b.c], [h * .02, h * .01], 4, tk, [0, 0]);
-    B.ico(b.c, b.r, det, det ? .1 : .16, b.col, undefined, undefined, inside);
+    B.ico(b.c, b.r, det, det ? .1 : .16, b.col, undefined, undefined, buried(balls, b));
   }
   plain(B);
 }
@@ -42,7 +44,8 @@ export function poplar(B, p, h, o = {}) {
   leafy(B, p, h, .5);
   const pal = o.pal || PAL.gold, c = pick(pal), L = [rr(-.02, .02) * h, rr(-.02, .02) * h];
   B.tube([p, add(p, [0, h * .35, 0])], [h * .028, h * .02], o.far ? 3 : 5, PAL.birch, [0, 0]);
-  for (const [y, r, q] of [[.40, .155, .17], [.58, .150, .21], [.79, .095, .21]]) B.ico([p[0] + L[0] * y * 2, p[1] + h * y, p[2] + L[1] * y * 2], [h * r, h * q, h * r], o.far ? 0 : 1, .13, mix3(c, pick(pal), .35));
+  const balls = [[.40, .155, .17], [.58, .150, .21], [.79, .095, .21]].map(([y, r, q]) => ({ c: [p[0] + L[0] * y * 2, p[1] + h * y, p[2] + L[1] * y * 2], r: [h * r, h * q, h * r] }));
+  for (const b of balls) B.ico(b.c, b.r, o.far ? 0 : 1, .13, mix3(c, pick(pal), .35), undefined, undefined, buried(balls, b));
   plain(B);
 }
 export function bush(B, p, r, pal) {

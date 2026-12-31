@@ -290,6 +290,29 @@ export function iceRoot(B, p, r, h, glow = .6) {        // p: where it hangs fro
   B.loft(dims.map((k, i) => ring(8, 0, r * k * rr(.85, 1.15), undefined, twist + i * .2, .15).map(v => add(p, [v[0] + dx * (i / n) ** 2, -h * i / (n - 1), v[2] + dz * (i / n) ** 2]))), q => mix3(PAL.ice[3], mix3(pick(PAL.ice), [1, 1, 1], .2), clamp((q[1] - p[1] + h) / h * 1.2)), [0, 1], [glow * .42, .7, 0]);
 }
 
+// ---- somebody who was there before the ice, and stands in it still. Faces -z, his feet at y = 0; grey until her light has reached him
+export const SLEEPER_TURN = -2.42, SLEEPER_EYE = [2.75, 14.6, -12.4], SLEEPER_TRUNK = [0, 2.2, -19.2];
+const FUR = hexes("#9a4f2a", "#7e3d22", "#b3622f", "#6b3320"), IVORY = hexes("#fff0cf", "#f0dcb4");
+export function mammoth(B) {
+  const m = [SLEEPS(.03), 0, .1], fur = () => pick(FUR), hoop = ([z, w, y1, y0], n = 12) => Array.from({ length: n }, (_, k) => { const a = (k + .5) / n * TAU, c = Math.cos(a), s = Math.sin(a); return [c * w * rr(.95, 1.05), (y1 + y0) / 2 + s * (y1 - y0) / 2 * rr(.96, 1.04), z]; });
+  B.loft([[11, 1.6, 9.6, 6.6], [9.4, 3.8, 12.2, 4.6], [6, 4.9, 13.4, 4.0], [1, 5.3, 14.4, 3.9], [-3, 5.4, 16.6, 4.2], [-6.4, 4.7, 17.0, 5.4], [-9, 3.3, 15.8, 7.6]].map(q => hoop(q)), fur, [1, 1], m);
+  B.loft([[-7.8, 2.6, 18.2, 9.6], [-10, 3.4, 20.6, 9.0], [-12.4, 3.1, 20.4, 8.8], [-14, 2.2, 17.6, 9.2]].map(q => hoop(q, 10)), fur, [1, 1], m);
+  B.tube([[0, 12.4, -13.6], [0, 9.2, -15.6], [0, 6.0, -16.2], [0, 3.2, -15.9], [0, 1.5, -17.0], SLEEPER_TRUNK], [1.9, 1.55, 1.25, 1.0, .85, .6], 7, fur, [1, 1], m);
+  for (const s of [-1, 1]) {
+    B.tube([[s * 1.8, 10.4, -13.8], [s * 3.2, 7.0, -16.6], [s * 4.8, 5.4, -20.4], [s * 5.4, 6.6, -24.6], [s * 4.2, 10.0, -27.2], [s * 1.8, 13.0, -26.6]], [.95, .92, .82, .66, .44, .08], 7, () => pick(IVORY), [1, 1], [.16, .3, .2]);
+    for (const [z, x] of [[-5.6, 3.1], [7.4, 3.0]]) B.tube([[s * x, 7.6, z], [s * x * 1.04, 3.6, z - .3], [s * x, 0, z - .2]], [2.2, 1.7, 1.9], 8, fur, [1, 1], m);
+    B.tri([s * 3.0, 17.4, -9.8], [s * 5.6, 15.4, -7.6], [s * 3.4, 12.6, -8.8], fur, m); B.tri([s * 3.0, 17.4, -9.8], [s * 3.4, 12.6, -8.8], [s * 5.6, 15.4, -7.6], fur, m); B.ico([s * 2.95, 14.6, -12.2], [.34, .5, .5], 1, 0, PAL.dark, [0, .8, 0]);
+    for (let i = 0; i < 74; i++) { const z = rr(-9.6, 10), low = i % 3 ? 5.4 : 9.4, x = s * (low < 6 ? 4.6 : 5.35) * (1 - .30 * Math.max(0, (Math.abs(z) - 5) / 6)), l = rr(2.6, 5.2) * (low < 6 ? 1 : .8), w = rr(.5, 1.1); B.tri([x, low + rr(-.4, .8), z - w], [x, low + rr(-.4, .8), z + w], [x + s * rr(-.3, .5), low - l, z + rr(-.4, .4)], fur, m); }
+  }
+  for (let i = 0; i < 26; i++) { const top = i < 12, z = top ? rr(-12.6, -9.4) : rr(-7.5, -1.5), y = top ? 20.0 : 16.4; B.tri([rr(-1.4, 1.4) - .6, y, z], [rr(-1.4, 1.4) + .6, y, z], [rr(-2, 2), y + rr(.8, 2.1), z + rr(.6, 2.6)], fur, m); }
+  B.tube([[0, 11, 10.8], [0, 8, 12.2], [0, 5, 11.8]], [.5, .35, .7], 5, fur, [1, 1], m);
+}
+/** The clear ice round him: all but his tusks and the tip of his trunk is inside. */
+export function clearIce(B) {
+  const n = 11, rows = [[-3, 1.06], [5, 1], [14, .97], [21, .84], [26, .52]], at = (k, [y, f], j) => { const a = k / n * TAU, w = 11.5 + 2.2 * h2(k, 5), l = 17 + 2.4 * h2(k, 9); return [Math.cos(a) * w * f + (h2(k, j + 20) - .5) * 1.6, y + (j ? (h2(k, j + 40) - .5) * 3.4 : 0), -1.5 + Math.sin(a) * l * f + (h2(k, j + 30) - .5) * 1.6]; };
+  const all = rows.map((r, j) => Array.from({ length: n }, (_, k) => at(k, r, j))); B.loft(all, [1, 1, 1], [0, 0]); B.fan(all.at(-1), [0, 29, -1], [1, 1, 1]);
+}
+
 // ---- what lives here. All of them face -z, with the origin in their middle; the actors make them swim. How far a corner follows a wing beat is kept in B.sway.
 const HIDE = hexes("#5d7da2", "#4f6d92", "#6d8cab"), BELLY = hexes("#c9d6dc", "#b3c4cf", "#dbe6ea");
 /** A whale of about 128 long. Her fins reach out 34 to each side. */
@@ -371,7 +394,7 @@ export function bell(B, part) {
 /** Fills one stretch with everything that stands still in it. w: the world's own places and measures. */
 export function dress(t, w) {
   const { B, s0, s1, index, put } = t, shades = [], { centre, halfWidth, waterY, kindAt } = w, Z = s => -(s - s0), hit = s => s >= s0 && s < s1, asleep = s0 < w.FOUND;
-  const free = (x, s, r = 0) => Math.abs(s - w.FOUND) > 150 && !w.pools(s - 36, s + 36).some(p => { const o = w.poolAt(p); return Math.hypot(x - o.x, s - o.s) < o.r + r + 1; });
+  const him = w.sleeper(), free = (x, s, r = 0) => Math.abs(s - w.FOUND) > 150 && !(s > him.s - 110 && s < him.s + 34 && x < centre(s) + 14) && !w.pools(s - 36, s + 36).some(p => { const o = w.poolAt(p); return Math.hypot(x - o.x, s - o.s) < o.r + r + 1; });
   /** n tries at places d0 to d1 from the bank, more of them near it. go(x, s, d, p) builds one where the floor is of kind. */
   const sow = (kind, n, d0, d1, go, { thick = 1.5, r = 0, sink = .15 } = {}) => { for (let i = 0; i < n; i++) { const s = s0 + R() * CHUNK, side = R() < .5 ? -1 : 1, d = d0 + (d1 - d0) * R() ** thick, x = centre(s) + side * (halfWidth(s) + d), a = R(); if (kindAt(s, a) !== kind || !free(x, s, r)) continue; const p = put(x, s, sink); go(x, s, d, p, side); if (r) shades.push({ x, s, r: r * 3.4 }); } };
   const row = (kind, key, every, go) => { for (let j = Math.ceil(s0 / every); j * every < s1; j++) { const s = j * every; if (kindAt(s, .5) === kind) for (const side of [-1, 1]) go(s, side, j, k => h2(j * 2 + side, k + key)); } };
@@ -472,6 +495,7 @@ export function dress(t, w) {
   // ---- 11. ice from above: roots, then walls, then a roof
   sow("ice", 10, -8, 60, (x, s, d) => { const roof = waterY(s) + (s > w.END - 1300 ? 13 : 21); if (Math.abs(x - centre(s)) < 9) return; const h = rr(14, 36) * (.7 + d * .012); iceRoot(B, [x, roof + 4, Z(s)], h * rr(.24, .38), h, rr(.42, .66)); }, { thick: 1 });
   sow("crevasse", 6, -2, 12, (x, s, d) => { const h = rr(8, 22); if (Math.abs(x - centre(s)) > 8) iceRoot(B, [x, waterY(s) + 24, Z(s)], h * .2, h, .5); });
+  if (hit(him.s)) { B.jit = .05; stand(B, [him.x, him.y, Z(him.s)], SLEEPER_TURN, () => mammoth(B), { size: 1.2 }); plain(B); }
   roof(B, w, s0, s1, index);
 
   for (const o of w.obstacles(s0, s1)) {

@@ -1,5 +1,5 @@
 // Home River: the ferry's cable, moths that come for her light, barges that float again, lock gates, and the lights.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } from "../../../lib/three.module.min.js";
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
 import { Flock } from "../flock.js";
@@ -12,21 +12,22 @@ import { Rain } from "../weather.js";
 export default function (stage) {
   const { halos } = stage, a = new Vector3(), b = new Vector3(), c = new Vector3(), every = MARK_EVERY * UNITS_PER_METRE;
 
-  // ---- the lights: dark until she has passed. From far off they are drawn nearer and smaller, so you see them grow for a kilometre.
+  // ---- the lights: dark until she comes near, and lit while their lamp, high as it is, can still be seen in the picture. From far off they are drawn nearer and smaller, so you see them grow for a kilometre.
+  const SEEN = 300;
   const parts = i => ["body", "dark", "lit"].map(p => { seed(3 + i); const m = stage.mesh(B => M.tower(B, i, p)), a = m.geometry.attributes.mat.array; for (let k = 2; k < a.length; k += 4) a[k] = Math.max(a[k], 80); return m; });      // held back from the haze, so it stands out
   stage.along((s0, s1) => { const out = []; for (let i = Math.max(1, Math.ceil((s0 - 46) / every)); i * every + 46 < s1; i++) out.push({ s: i * every + 46, i }); return out; }, {
-    ahead: 2100, behind: 130, make: p => ({ m: parts(p.i), on: stage.home || stage.s > p.s - 46 ? 1 : 0 }), drop: t => t.m.forEach(m => stage.remove(m)),
+    ahead: 2100, behind: 130, make: p => ({ m: parts(p.i), on: stage.home || stage.s > p.s - SEEN ? 1 : 0 }), drop: t => t.m.forEach(m => stage.remove(m)),
     tick(t, p, d, dt) {
       const l = lightAt(p.i), D = Math.max(d, 1), near = D < 330 ? D : 330 + 190 * (1 - Math.exp(-(D - 330) / 800)), size = 1.25 * (D < 330 ? 1 : Math.pow(near / D, .55));
-      if (d < 46 && t.on < 1) { if (t.on === 0) { stage.event("lit", p.i); stage.sound?.play?.("lantern", 1, p.i); } t.on = Math.min(1, t.on + dt * .7); }
+      if (d < SEEN && t.on < 1) { if (t.on === 0) { stage.event("lit", p.i); stage.sound?.play?.("lantern", 1, p.i); } t.on = Math.min(1, t.on + dt * .5); }
       const x = lerp(river.centre(stage.s + near) + (l.x - river.centre(l.s)), l.x, D < 330 ? 1 : smooth(520, 330, D)), y = 22 * smooth(330, 800, D) - 2, z = stage.z(stage.s + (d < 1 ? d : near));
       t.m.forEach((m, k) => { m.position.set(x, y, z); m.scale.setScalar(size); m.rotation.y = p.i * 1.7; m.userData.noShadow = D > 200; m.visible = k === 0 || (k === 2) === t.on > 0; });
-      if (t.on > 0) { halos.add(x, y + 39.6 * size, z, (9 + 10 * (1 - t.on)) * size, [1, .78, .42], (.5 + .3 * stage.mood.stars) * t.on + (t.on < 1 ? .8 : 0)); halos.add(x, y + 39.6 * size, z, 34 * size, [1, .7, .4], .10 * t.on * (.3 + stage.mood.stars)); }
+      if (t.on > 0) { halos.add(x, y + 39.6 * size, z, (9 + 10 * (1 - t.on)) * size, [1, .78, .42], (.5 + .3 * stage.mood.stars) * t.on + 3.6 * t.on * (1 - t.on)); halos.add(x, y + 39.6 * size, z, 34 * size, [1, .7, .4], .10 * t.on * (.3 + stage.mood.stars)); }
     },
   });
 
   // ---- the cable of your own ferry, until it breaks
-  const x0 = river.centre(CABLE) - river.halfWidth(CABLE) - 1.2, x1 = river.centre(CABLE) + river.halfWidth(CABLE) + 1.2, ropes = [stage.rope(14, .05, [.5, .46, .42]), stage.rope(14, .05, [.5, .46, .42])];
+  const x0 = river.centre(CABLE) - river.halfWidth(CABLE) - 1.2, x1 = river.centre(CABLE) + river.halfWidth(CABLE) + 1.2, ropes = [stage.rope(14, .075, [.56, .50, .44]), stage.rope(14, .075, [.56, .50, .44])];
   let snapped = stage.s > CABLE ? 9 : 0;
   function cable(dt) {
     const d = CABLE - stage.s, z = stage.z(CABLE);
@@ -141,11 +142,11 @@ export default function (stage) {
   // ---- weather: rain on the second day, and a rainbow over the valley when it has passed
   const rain = new Rain(stage), arc = new BufferGeometry(), { position, at } = bow(); arc.setAttribute("position", new BufferAttribute(position, 3)); arc.setAttribute("at", new BufferAttribute(at, 2)); const uBow = { value: 0 };
   const rainbow = new Mesh(arc, stage.R.raw(`in vec3 position; in vec2 at; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; out vec2 vA; void main(){ vA=at; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
-    `precision highp float; in vec2 vA; out vec4 o; uniform float uBow; void main(){ float u=vA.x, band=floor(u*7.)/7.; vec3 c=clamp(abs(fract(mix(.78,0.,band)+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); o=vec4(c*smoothstep(0.,.12,u)*smoothstep(1.,.88,u)*smoothstep(0.,.12,vA.y)*smoothstep(1.,.88,vA.y)*uBow,1.); }`, { uniforms: { ...stage.R.U, uBow }, blending: AdditiveBlending, transparent: true, depthWrite: false })); rainbow.frustumCulled = false; stage.R.fx.add(rainbow);
+    `precision highp float; in vec2 vA; out vec4 o; uniform float uBow; void main(){ float u=vA.x, band=floor(u*7.)/7.; vec3 c=clamp(abs(fract(mix(.78,0.,band)+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); o=vec4(c*.92+.20,smoothstep(0.,.12,u)*smoothstep(1.,.88,u)*smoothstep(0.,.16,vA.y)*smoothstep(1.,.84,vA.y)*uBow); }`, { uniforms: { ...stage.R.U, uBow }, transparent: true, depthWrite: false })); rainbow.frustumCulled = false; stage.R.fx.add(rainbow);
   let humming = 0;
   function weather() {
     const wet = stage.mood.rain || 0, k = stage.mood.bow || 0; rain.tick(wet); stage.sound?.near?.("rain", wet); stage.sound?.near?.("weir", stage.home ? 0 : smooth(13450, 14950, stage.metres) ** 1.4); stage.sound?.near?.("waterfall", stage.home ? 0 : .35 * smooth(14650, 14950, stage.metres) + .65 * swell); const hum = stage.home ? 0 : .32 * smooth(11600, 12900, stage.metres) * (1 - swell); if (Math.abs(hum - humming) > .02) stage.hum?.(humming = hum);       // the weir, long before it is seen; and she, who has begun to hum
-    uBow.value = .44 * k; rainbow.visible = k > .02; if (rainbow.visible) { const cam = stage.R.camera.position, turn = river.heading(stage.s + 60) * .4 - .10; rainbow.position.set(cam.x - Math.sin(turn) * 210, cam.y - 12, cam.z - Math.cos(turn) * 210); rainbow.rotation.y = turn; rainbow.scale.setScalar(55); }      // in front of the far hills, with its feet in the valley
+    uBow.value = .60 * k; rainbow.visible = k > .02; if (rainbow.visible) { const cam = stage.R.camera.position, turn = river.heading(stage.s + 60) * .4 + .12; rainbow.position.set(cam.x - Math.sin(turn) * 210, cam.y - 12, cam.z - Math.cos(turn) * 210); rainbow.rotation.y = turn; rainbow.scale.setScalar(55); }      // in front of the far hills, with its feet in the valley
   }
 
   // ---- over the great weir: the water rises behind you and carries you across

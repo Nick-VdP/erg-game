@@ -2,7 +2,7 @@
 import { AdditiveBlending, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector2, Vector3, Vector4, Group } from "../../../lib/three.module.min.js";
 import { clamp, lerp, mulberry, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, STATUES, WHALE, bellAt, jellies, poolAt, pools, room, schools, smokers } from "../worlds/deep.js";
+import deep, { ANGLER, BED, CALF, EDGE, END, FOUND, GREAT_SHIP, STATUES, WHALE, bellAt, jellies, poolAt, pools, room, schools, sleeper, smokers } from "../worlds/deep.js";
 import * as D from "../worlds/deep-models.js";
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), COLD = [.42, .74, 1], BOXES = 512;
@@ -27,10 +27,11 @@ const DRIFT = `${FIELDS} vec3 drift(vec3 p,float w){ if(w<=0.) return p; float a
 function materials(R) {
   Object.assign(R.U, { uHer: { value: new Vector4() }, uHerGlow: { value: new Vector4(1, .70, .38, 0) }, uKindle: { value: new Vector2(0, .01) }, uBeat: { value: [0, 1, 2].map(() => new Vector4()) }, uPulse: { value: new Vector3() }, uShade: { value: new Vector4(0, 0, 60, 0) }, uPush: { value: new Vector4() }, uBelow: { value: 0 }, uShaft: { value: 0 }, uSnow: { value: 0 } });
   const DEPTH_FS = "precision highp float; out vec4 o; void main(){ o=vec4(1.); }", OUT = "out vec3 vP; flat out vec3 vN; out vec3 vC; out vec3 vM; out float vA; flat out float vH;";
-  const lit = (normal, tint = "") => R.COMMON + WATER + `in vec3 vP; flat in vec3 vN; in vec3 vC; in vec3 vM; in float vA; flat in float vH; out vec4 o;
-void main(){ vec3 n=${normal}, v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float w=woken(vP,vH), b=beat(vP); vec3 own, e=shine(vC,vM.x,w,b,own); vec3 c=own*((light(vP,n,vA)+kindled(vP,n))*dimmed(vP)+uPulse*min(b,1.2)*(.8+.9*max(n.y,0.)))+e;      // the ring of a pull shows the place itself, not only what glows in it
+  const lit = (normal, tint = "") => R.COMMON + WATER + `uniform float uPlane; in vec3 vP; flat in vec3 vN; in vec3 vC; in vec3 vM; in float vA; flat in float vH; out vec4 o;
+void main(){ vec3 n=${normal}, v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float w=woken(vP,vH), b=beat(vP); vec3 own, e=shine(vC,vM.x,w,b,own); float low=uPlane-vP.y, far=smoothstep(44.,66.,low); vec3 L=far<1.?light(vP,n,vA):vec3(0.); if(far>0.) L=mix(L,light(vP-vec3(0.,0.,4000.),n,vA),far);      // so far down nothing throws a sharp shadow
+  vec3 c=own*((L+kindled(vP,n))*dimmed(vP)+uPulse*min(b,1.2)*(.8+.9*max(n.y,0.)))+e;      // the ring of a pull shows the place itself, not only what glows in it
   if(vM.y>0.){ vec3 r=reflect(-v,n); c+=around(r)*vM.y*(.05+.55*pow(1.-max(dot(n,v),0.),4.)); } ${tint}
-  o=vec4(water(c,vP,vM.z),1.); }`;
+  c=water(c,vP,vM.z); low=max(smoothstep(108.,180.,low),smoothstep(62.,82.,low)*smoothstep(34.,112.,abs(vP.x-uBoat.x))); if(low>0.) c=mix(c,around(-v)+hers(-v,400.),low); o=vec4(c,1.); }`;      // and deeper still there is only water
   const FIELDS4 = `in vec3 position; in vec3 nrm; in vec4 col,mat; uniform mat4 modelMatrix,viewMatrix,projectionMatrix;`, PASS = "vC=col.rgb*col.rgb; vA=col.a; vM=vec3(mat.x*8.,mat.y,mat.z); vH=fract(sin(float(gl_VertexID/3)*12.9898)*43758.5453);";
   const still = R.raw(`${FIELDS4} ${R.BEND} ${DRIFT} ${OUT} void main(){ vec3 p=drift((modelMatrix*vec4(position,1.)).xyz,mat.w); vP=p; vN=normalize(mat3(modelMatrix)*nrm); ${PASS} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, lit("normalize(vN)"));
   R.addDepth(still, R.raw(`in vec3 position; in vec4 mat; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND} ${DRIFT} void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(drift((modelMatrix*vec4(position,1.)).xyz,mat.w),1.); }`, DEPTH_FS));
@@ -52,7 +53,10 @@ void main(){ vec3 a=place(uTime), f=normalize(place(uTime+.06)-a), x=normalize(c
     float r=(.5+.5*sin(a*9.+uTime*.11))*(.5+.5*sin(a*23.-uTime*.17+2.))+.6*(.5+.5*sin(a*41.+uTime*.23))*(.5+.5*sin(a*14.-uTime*.07)); c+=uSunCol*uShaft*r*(.05*pow(k,2.)+.16*pow(k,7.));
     if(uCaustic>0.&&d.y>.12){ vec2 p=d.xz/d.y*3.2; float w=sin(p.x*1.9+uTime*.7+sin(p.y*1.4+uTime*.5)*1.5)+sin(p.y*2.2-uTime*.6+sin(p.x*1.1)*1.7); c+=uSunCol*uCaustic*.22*pow(max(0.,1.-abs(w)*.6),2.)*smoothstep(.12,.7,d.y); }
     o=vec4(c+hers(d,400.),1.); }`, { depthTest: false, depthWrite: false });
-  return { still, far, jelly, swimmer, school };
+  // ice that can be looked into: clear where you look straight at it, bright along its edges, with cracks that catch the light
+  const pane = R.raw(`${FIELDS4} ${OUT} void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vP=p; vN=normalize(mat3(modelMatrix)*nrm); ${PASS} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    R.COMMON + WATER + `in vec3 vP; flat in vec3 vN; in vec3 vC; in vec3 vM; in float vA; flat in float vH; out vec4 o; void main(){ vec3 n=normalize(vN), v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; float f=1.-dot(n,v), w=woken(vP,.5); vec3 q=vP-v*2.4; float k=abs(sin(q.y*.31+1.9*sin(q.x*.23+q.z*.17)+vH*5.)), crack=smoothstep(.045,.0,k)*smoothstep(.2,.7,sin(q.x*.4-q.y*.2+vH*9.)); vec3 c=mix(vec3(.16,.50,.66),vec3(.72,.95,1.),f)*(uSky[1]*1.1+.10)+around(reflect(-v,n))*.55*f+uHerGlow.rgb*w*(.10+.34*f*f+.7*crack); float a=.13+.50*f*f+.40*crack; o=vec4(water(c,vP,0.),a); }`, { transparent: true, depthWrite: false });
+  return { still, far, jelly, swimmer, school, pane };
 }
 
 /** Beams of light that stand in the water. They stay where they are while you pass them. */
@@ -242,6 +246,14 @@ export default function (stage) {
   }
   // turtles, in no hurry
   const TURTLES = [700, 880, 1080, 1290, 1610, 12150, 12330, 12570, 12830, 13010, 13230].map((m, i) => ({ s: m * UNITS_PER_METRE, i }));
+  // ---- he who sleeps in the ice. Her light gives him his colour back; one eye opens, looks, and closes again
+  let looked = stage.s > sleeper().s - 30 ? 14 : 0, breath = 0;
+  stage.along((s0, s1) => { const p = sleeper(); return p.s >= s0 && p.s < s1 ? [{ ...p, i: 0 }] : []; }, { ahead: 330, behind: 40, make: () => { seed(77); const m = stage.mesh(D.clearIce, { mat: mats.pane, scene: R.fx }); m.userData.noShadow = m.userData.noMirror = true; m.scale.setScalar(1.2); m.rotation.y = D.SLEEPER_TURN; return m; }, drop: m => stage.remove(m), tick(m, p, d, dt) {
+    m.position.set(p.x, p.y, stage.z(p.s)); if (d < 104 && !looked) { looked = .001; sound("groan", .55); } if (looked && looked < 14) looked += dt; const open = smooth(.2, 1.1, looked) * smooth(13.4, 12.2, looked) * (Math.abs(looked - 5.2) < .13 || Math.abs(looked - 9.4) < .13 ? .1 : 1); m.updateMatrixWorld();
+    for (const s of [-1, 1]) { a.set(D.SLEEPER_EYE[0] * s, D.SLEEPER_EYE[1], D.SLEEPER_EYE[2]).applyMatrix4(m.matrixWorld); if (open > .01) { halos.add(a.x, a.y, a.z, 1.5, [1, .78, .36], 1.5 * open); halos.add(a.x, a.y, a.z, 5, [1, .62, .26], .34 * open); } }
+    breath -= dt; if (d < 130 && breath < 0) { breath = looked && looked < 12 ? .16 : 1.4 + Math.random(); b.fromArray(D.SLEEPER_TRUNK).applyMatrix4(m.matrixWorld); for (let i = 0; i < (looked && looked < 12 ? 2 : 1); i++) stage.drop(b.x + Math.random() - .5, b.y, b.z + Math.random() - .5, (Math.random() - .5) * .5, 1.6 + Math.random(), (Math.random() - .5) * .5, .10 + .16 * Math.random(), [.8, .95, 1], 4, .5, -.4); }
+  } });
+
   stage.along((s0, s1) => TURTLES.filter(t => t.s >= s0 && t.s < s1), {
     ahead: 190, behind: 40, make: p => { seed(70 + p.i); return swimmers(D.turtle, 1.5 + .5 * (p.i % 3)); }, drop: dismiss,
     tick(o, p, d, dt) { const P = (t, out) => { const s = p.s + 16 * Math.cos(t * .12 + p.i) + t * 0, side = p.i % 2 ? 1 : -1; return out.set(deep.centre(s) + side * (10 + 5 * Math.sin(t * .12 + p.i)), deep.waterY(p.s) + 2.5 + 3 * Math.sin(t * .17 + p.i * 2), stage.z(s)); }; P(stage.time, o.g.position); P(stage.time + .8, c); face(o.g, o.g.position, c); o.swim.set(o.swim.x + dt * 1.8, 0, 1.6, 3); },

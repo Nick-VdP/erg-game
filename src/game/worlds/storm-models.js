@@ -97,10 +97,14 @@ export function moth(B) {
   winged(B, .9, () => { for (const s of [-1, 1]) { const p = (x, y, z) => [s * x, y, z]; B.tri(p(.04, 0, -.22), p(.95, .05, -.52), p(.72, .02, .06), w[0], [.35, 0, 0]); B.tri(p(.04, 0, -.22), p(.72, .02, .06), p(.04, 0, .16), w[2], [.35, 0, 0]); B.tri(p(.04, 0, .10), p(.66, .02, .10), p(.42, 0, .58), w[1], [.35, 0, 0]); } });
   B.sway = .004; B.tube([[0, 0, -.34], [0, 0, 0], [0, -.02, .42]], [.05, .085, .03], 5, w[1], [1, 1]); B.ico([0, -.16, .02], .11, 0, 0, [1, .86, .5], [7, 0, .3]); B.sway = 0;
 }
-/** One feather, 1 long, from the origin along +z. */
+/** One feather, 1 long, from the origin along +z: a pale vane, one half in the shade of the other, barred a little, cream where it grows and blue-grey at the tip. */
 export function feather(B) {
-  const w = [[.95, .94, .93], [.86, .87, .93], [.98, .90, .84]], up = t => .10 * t * t, e = [[0, .02], [.22, .10], [.6, .125], [.88, .07], [1, 0]];
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const [t0, w0] = e[i], [t1, w1] = e[i + 1], a = [0, up(t0), t0], b = [0, up(t1), t1], p = [s * w0, up(t0) - .3 * w0, t0 + .05], q = [s * w1, up(t1) - .3 * w1, Math.min(1, t1 + .05)], c = i > 2 ? w[2] : s > 0 ? w[0] : w[1], m = [.10, .1, 0]; B.tri(a, b, p, c, m); if (i < 3) B.tri(b, q, p, c, m); }
+  const pale = [.94, .93, .91], cool = [.62, .69, .86], cream = [.96, .82, .62], tip = [.52, .60, .80], quill = [.60, .42, .25], up = t => .10 * t * t, e = [[0, .02], [.14, .085], [.34, .118], [.54, .126], [.74, .108], [.90, .062], [1, 0]];
+  for (const s of [-1, 1]) for (let i = 0; i < e.length - 1; i++) {
+    const [t0, w0] = e[i], [t1, w1] = e[i + 1], a = [0, up(t0), t0], b = [0, up(t1), t1], p = [s * w0, up(t0) - .3 * w0, t0 + .05], q = [s * w1, up(t1) - .3 * w1, Math.min(1, t1 + .05)], t = (t0 + t1) / 2, half = s > 0 ? pale : mix3(pale, cool, .55), c = mix3(mix3(half, cream, .7 * smooth(.30, .02, t)), tip, .75 * smooth(.72, 1, t) + (i % 2 ? .16 : 0)), m = [.06, .1, 0];
+    B.tri(a, b, p, c, m); if (i < e.length - 2) B.tri(b, q, p, c, m);
+  }
+  B.tri([-.011, .006, 0], [.011, .006, 0], [0, up(.92) + .006, .92], quill, [0, 0, 0]);
 }
 
 // ---- landmarks: great balloons, each with a pattern of its own. Its basket hangs at the origin
@@ -159,6 +163,29 @@ export function piano(B) {
 export function toy(B) { B.ico([0, 0, 0], [.72, .86, .72], 1, 0, [1, 1, 1], [.35, .4, 0]); B.tri([-.12, -.98, 0], [.12, -.98, 0], [0, -.82, 0], [1, 1, 1]); B.tube([[0, -.95, 0], [.1, -1.7, .05], [-.06, -2.5, 0]], .014, 3, [.9, .9, .9], [0, 0]); }
 /** The paper light a child let go of in Lantern City. */
 export function paperLight(B) { const c = hex("#ffb45e"); disc(B, -.6, .42, 0, .66, 7, c, [0, 0], [3.2, 0, .3]); disc(B, 0, .66, .62, .40, 7, c, [0, 1], [2.2, 0, .3]); disc(B, -.68, .43, -.6, .43, 7, PAL.wood[1]); }
+
+/** An anchor as high as a church, with one arm in the clouds and the other in the air. Its chain goes up over the way and does not end. Its foot is the origin. */
+export const ANCHOR_LAMP = [-14.6, 46.5, 8.2];
+export function anchor(B) {
+  const iron = ["#46537c", "#3c4870", "#52618c"].map(hex), rust = ["#8a5a50", "#76504e"].map(hex), frost = ["#eef2fb", "#dbe4f6"].map(hex), m = [.05, .35, 0], col = (p, n) => (n[1] > .52 ? pick(frost) : p[1] < 24 && Math.sin(p[1] * .9 + p[0] * .7) * Math.cos(p[2] * .8 + p[0] * .3) > .25 ? pick(rust) : pick(iron));
+  const lean = .30, turn = -.52, cl = Math.cos(lean), sl = Math.sin(lean), ct = Math.cos(turn), st = Math.sin(turn), was = B.tf, stand = ([x, y, z]) => { const [a, b] = [x * cl - y * sl, x * sl + y * cl]; return [a * ct + z * st, b, -a * st + z * ct]; };
+  B.tf = q => { const p = stand(q); return was ? was(p) : p; };
+  B.tube([[0, 1, 0], [0, 6, 0], [0, 26, 0], [0, 43, 0], [0, 47, 0]], [3.1, 2.5, 2.0, 1.7, 2.2], 6, col, [1, 1], m);
+  for (const s of [-1, 1]) {
+    const arm = [0, .2, .4, .6, .8, 1].map(t => [s * 21 * Math.sin(t * 1.25) / .949, 2 + 17 * (1 - Math.cos(t * 1.25)) / .685, 0]); B.tube(arm, [3.0, 2.8, 2.4, 2.0, 1.6, .5], 6, col, [1, 1], m);
+    const p = (u, v, z) => [s * (13.4 + 12.1 * u + v * 1.6), 10.8 + 13.2 * u - v * 3.0, z], leaf = [[0, 1.2], [.18, 5.6], [.42, 7.2], [.68, 5.2], [.88, 2.3], [1, 0]]; for (let i = 0; i + 1 < leaf.length; i++) for (const z of [-1, 1]) { const [u0, w0] = leaf[i], [u1, w1] = leaf[i + 1], a = p(u0, -.6, 0), b = p(u1, -.6, 0), c = p(u0, .8, z * w0), d = p(u1, .8, z * w1); B.quad(a, b, d, c, col, m); B.quad(p(u0, 1.6, 0), p(u1, 1.6, 0), d, c, col, m); }      // the palm, a leaf across the end of the arm
+  }
+  B.tube([[0, 39, -15], [0, 39, -5], [0, 39, 5], [0, 39, 15]], [1.0, 1.5, 1.5, 1.0], 6, col, [1, 1], m); for (const z of [-15.6, 15.6]) B.ico([0, 39, z], 2.0, 1, .04, col, m);
+  const loop = (c, long, wide, thick, u, v, n = 10) => { const ring = Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832; return c.map((q, k) => q + u[k] * Math.cos(a) * long + v[k] * Math.sin(a) * wide); }); for (let i = 0; i < n; i++) B.tube([ring[i], ring[(i + 1) % n]], thick, 5, col, [0, 0], m); };
+  loop([0, 51.5, 0], 5.2, 5.2, 1.05, [0, 1, 0], [1, 0, 0]); B.tf = was;
+  for (let i = 0; i < 34; i++) { const a = i * 2.4, y = 4 + 20 * random(), r = 2.6; const p = stand([Math.cos(a) * r, y, Math.sin(a) * r]); B.ico(p, .35 + .55 * random(), 0, .2, pick([PAL.cream, hex("#d8cfc4")])); }      // it has been in the sea
+  // the chain: from the ring over the way, back over your head and up
+  const c0 = stand([0, 56, 0]), path = t => [c0[0] - 60 * t - 26 * t * t, c0[1] + 34 * t + 210 * t * t, c0[2] + 70 * t + 40 * t * t]; let t = .012;
+  for (let i = 0; i < 46 && t < 1.25; i++) {
+    const a = path(t), b = path(t + .01), d = norm([0, 1, 2].map(k => b[k] - a[k])), side = norm([d[2], 0, -d[0]]), up = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]], k = smooth(1.25, .75, t) * .82 + .18; loop(a, 5.4 * k, 3.1 * k, .92 * k, d, i % 2 ? side : up, 8); t += .01 * 8.3 * k / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  }
+  B.tube([[ANCHOR_LAMP[0], ANCHOR_LAMP[1] + 4, ANCHOR_LAMP[2]], ANCHOR_LAMP], .10, 3, PAL.rope, [0, 0]); B.ico(ANCHOR_LAMP, [.8, 1.1, .8], 1, 0, PAL.lamp, [7, 0, .3]);      // the keepers have hung a lamp on it
+}
 
 /** Everything you have rowed through, far below and very small: the river with its lights, the stair, the wood, the city, the ice. 440 long, along -z. */
 export function below(B) {

@@ -4,13 +4,13 @@ import { awaken, connect, known, supported } from "../bluetooth.js";
 import { SimErg } from "../sim.js";
 
 const SAYS = { connecting: "Connecting…", reconnecting: "Connection lost. Reconnecting…", lost: "The PM5 is out of reach or asleep. Pull the handle once, then connect again." };
-/** What went wrong, told as what to do now. The browser's own sentences are for whoever built it, and it calls nearly everything "not found". */
+/** What went wrong, told as what to do now. The browser's own sentences (Chromium: bluetooth_error.cc) are for whoever built it, and it calls nearly everything "not found". */
 export function advice({ name = "", message = "" }, tries = 1) {
-  if (/adapter|turned off/i.test(message)) return "Turn on Bluetooth on this device, then connect again.";
+  if (/adapter|not available/i.test(message)) return "Turn on Bluetooth on this device, then connect again.";
   if (/denied|permission to scan/i.test(message)) return "Chrome may not look for the PM5 yet. Allow it Nearby devices, in the phone's settings under Apps, Chrome, Permissions.";
-  if (/policy|disabled/i.test(message) || name === "SecurityError") return "Bluetooth is blocked here. Open this page by itself, in Chrome.";
-  if (/No (Services|Characteristics)|no longer in range|doesn't exist/i.test(message)) return "That was not a PM5. Connect again, and pick the name that begins with PM5.";
-  if (name === "NotFoundError") return "No PM5 in the list? On the PM5 choose Connect, then tap here again.";
+  if (/policy|disabled|blocked|not supported on/i.test(message) || name === "SecurityError") return "Bluetooth is blocked here. Open this page by itself, in Chrome.";
+  if (/No (Services|Characteristics)/i.test(message)) return "That was not a PM5. Connect again, and pick the name that begins with PM5.";
+  if (name === "NotFoundError" && !/doesn't exist/i.test(message)) return "No PM5 in the list? On the PM5 choose Connect, then tap here again.";
   return tries > 1 ? "Still no answer. Close other rowing apps, on every phone near the PM5, and connect again." : "The PM5 did not answer. Pull the handle once, choose Connect on the PM5, and try again.";
 }
 /** Where there is no Bluetooth for a page: what to do, and on Android a link that opens this page in Chrome. */

@@ -33,7 +33,7 @@ export class Echo {
     const glass = make(vertex(), `vec3 v=normalize(uCam-vP), n=normalize(vN); if(dot(n,v)<0.) n=-n; float f=1.-dot(n,v), l=.5+.5*n.y; vec3 c=mix(vec3(.26,.52,.74),vec3(.84,.96,1.),l*.75+f*.25); o=vec4(mix(c*.95,c*1.15,uDay),uFade*(.40+.16*l+.16*uDay));`, { transparent: true, depthWrite: false });
     const line = make(vertex("", `vec2 d=(projectionMatrix*viewMatrix*vec4(mat3(modelMatrix)*away,0.)).xy; float k=projectionMatrix[1][1]/projectionMatrix[0][0]; d=vec2(d.x*k,d.y); d/=max(length(d),1e-4); vec4 b=projectionMatrix*(q-vec4(0.,0.,.7,0.)); gl_Position.z=b.z/b.w*gl_Position.w; gl_Position.xy+=vec2(d.x/k,d.y)*min(.0088*gl_Position.w,.22);`),
       "o=vec4(mix(vec3(.80,1.05,1.20),vec3(.015,.11,.21),uDay),uFade*.96);", { transparent: true });
-    this.boat = makeBoat(depth, geometry); const { group, parts } = this.boat; group.visible = false; R.fx.add(group);
+    this.boat = makeBoat(depth, geometry); const { group, parts } = this.boat; group.visible = false; group.renderOrder = R.fx.renderOrder; R.fx.add(group);      // a group inside a group is drawn in its own order: without one it would come before the water, and leave a hole in it
     for (const m of Object.values(parts)) {
       if (m === parts.crew) this.boat.crew.outline(); else outward(m.geometry);
       for (const [mat, order] of [[line, 1], [glass, 2]]) { const c = new Mesh(m.geometry, mat); c.matrix = m.matrix; c.matrixAutoUpdate = false; c.frustumCulled = false; c.renderOrder = order; group.add(c); }      // moves with the part it is a copy of

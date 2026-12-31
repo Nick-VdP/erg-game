@@ -112,7 +112,7 @@ export default function (stage) {
     const low = tired(s);
     if (low > .3 && i < 34) { const at = s + 9 + (i >> 1) * 7; out.set(middle(at) + (i % 2 ? 1 : -1) * 3.7, .95 + Math.sin(t * 1.2 + i * .8) * .22, stage.z(at)); return 1.2; }      // two rows of lights to steer between
     if (i < 24) { const at = s + 9 + (i * 5.3 + Math.sin(t * .23 + i) * 8) % 62; out.set(middle(at) + Math.sin(t * .6 + i * 1.9) * (2.6 + (i % 5) * 1.2), 1.7 + (i % 6) * .8 + Math.sin(t * 1.3 + i) * .5, stage.z(at)); return .7; }
-    if (i < 29) { const a = f.a * .5, r = moon.size + 1.1 + (i % 3) * .4; out.set(moon.pos.x + Math.cos(a) * r, moon.pos.y + .5 + Math.sin(a * 1.7 + i) * .6, moon.pos.z + Math.sin(a) * r); return .25; }
+    if (i < 29) { const a = f.a * .5, r = moon.size + 1.1 + (i % 3) * .4; out.set(moon.pos.x + Math.sin(a) * r * .5, moon.pos.y + .7 + Math.sin(a * 1.7 + i) * .7, moon.pos.z + Math.sin(a) * r * .5).addScaledVector(stage.right, -Math.abs(Math.cos(a)) * r); return .25; }      // on her side, not in front of the rower
     return null;
   }
   /** Some of them take a little of her light and carry it to (x, y, s). */
@@ -132,7 +132,7 @@ export default function (stage) {
       f.show += (want - f.show) * Math.min(1, dt * (want ? 1.6 : 1.1)); f.lit += (shine - f.lit) * Math.min(1, dt * 2);
       if (f.show < .02) continue;
       v2.subVectors(f.p, v2); if (v2.lengthSq() > 1e-6) f.d.lerp(v2.normalize(), Math.min(1, dt * 5));
-      const e = f.show * (.56 + (f.i % 3) * .10), flap = .25 + .75 * Math.abs(Math.sin(t * 12 + f.a * 5)); m4.compose(f.p, q4.setFromAxisAngle(UP, Math.atan2(-f.d.x, -f.d.z)).multiply(q5.setFromAxisAngle(RIGHT, .75 + .2 * Math.sin(t * 1.7 + f.i * 2))).multiply(q5.setFromAxisAngle(AHEAD, .45 * Math.sin(t * 2.3 + f.i))), k3.set(e * flap, e, e)); wings.setMatrixAt(n, m4); tint.setXYZW(n, 1, lerp(1, .88, f.lit), lerp(1, .62, f.lit), .10 + f.lit * 2.4); n++;
+      const e = f.show * (.56 + (f.i % 3) * .10) * (.55 + .45 * smooth(5, 15, f.p.distanceTo(stage.pos))), flap = .25 + .75 * Math.abs(Math.sin(t * 12 + f.a * 5)); m4.compose(f.p, q4.setFromAxisAngle(UP, Math.atan2(-f.d.x, -f.d.z)).multiply(q5.setFromAxisAngle(RIGHT, .75 + .2 * Math.sin(t * 1.7 + f.i * 2))).multiply(q5.setFromAxisAngle(AHEAD, .45 * Math.sin(t * 2.3 + f.i))), k3.set(e * flap, e, e)); wings.setMatrixAt(n, m4); tint.setXYZW(n, 1, lerp(1, .88, f.lit), lerp(1, .62, f.lit), .10 + f.lit * 2.4); n++;
       if (f.lit > .4 && lights < 44 && !(f.to && f.i % 3)) { halos.add(f.p.x, f.p.y, f.p.z, .75 + f.lit * .5, GOLD, .34 * f.lit * f.show); lights++; }
     }
     wings.count = n; wings.instanceMatrix.needsUpdate = tint.needsUpdate = true;

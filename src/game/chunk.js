@@ -1,7 +1,7 @@
 // Builds one stretch of any world: ground, surface and everything that stands still on it. Runs in a worker,
 // so building the next stretch never makes the picture stutter.
 import "../../lib/delaunator.min.js";
-import { Builder, R, cross, h2, norm, seed, sub } from "./maths.js";
+import { Builder, cross, h2, norm, seed, sub } from "./maths.js";
 import { CHUNK } from "./course.js";
 import { WORLDS } from "./worlds/index.js";
 

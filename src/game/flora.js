@@ -20,7 +20,7 @@ export function trees(w, look, s0, s1, o = {}) {
   return out;
 }
 export function plant(B, look, t, p) {
-  const l = look(t.s), far = t.d > 34, k = t.kind, leaf = { det: far ? 0 : 1, mid: t.d > 17 }, many = t.d > 80 ? 3 : far ? 4 : 5;      // the further from the water, the fewer facets
+  const l = look(t.s), far = t.d > 30, k = t.kind, leaf = { det: far ? 0 : 1, mid: t.d > 12, n: t.d > 60 ? 3 : undefined }, many = t.d > 60 ? 3 : 4 + (t.d < 17);      // the further from the water, the fewer facets
   seed(t.seed);
   if (l.blossom > .5 && k < .5) return M.round(B, p, t.h * .9, { pal: PAL.blossom, ...leaf, n: many });
   if (l.autumn > .5 && k < .78) return k < .38 ? M.poplar(B, p, t.h * 1.1, { far, pal: PAL.gold }) : M.round(B, p, t.h * .95, { pal: k < .6 ? PAL.rust : PAL.gold, ...leaf });

@@ -1,6 +1,6 @@
 // The big moments of worlds 5 to 8, painted like those in pictures.js.
 import { h2 } from "../maths.js";
-import { at, box, cloud, cut, disc, falls, glow, lighter, limb, line, mix, pen, ring, shade, star, wash } from "./brush.js";
+import { at, box, cloud, cut, disc, glow, lighter, limb, line, mix, pen, ring, star, wash } from "./brush.js";
 import { GOLD, facade, fish, her, moth, pond, you } from "./pictures.js";
 
 const bubble = (x, y, r) => { glow(x, y, r * 1.2, "#a8e4ff", .3); line([...ring(20, r, x, y), [x, y - r]], "#c8f0ff", 1.2, .75); line(ring(20, r * .84, x, y, -160).slice(0, 5), "#ffffff", 1.6, .8); };

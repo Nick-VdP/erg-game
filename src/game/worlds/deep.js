@@ -6,7 +6,7 @@ import * as D from "./deep-models.js";
 const U = UNITS_PER_METRE, at = m => m * U;
 // ---- places, in world units
 export const FOUND = at(7500), END = at(15000), EDGE = at(1720);
-export const WHALE = at(2110), CALF = at(11560), TOWER = at(236), GREAT_SHIP = at(3400), HULL = [at(3560), at(3622)], STATUES = [at(4560), at(10600)], ANGLER = at(5190);
+export const WHALE = at(2110), CALF = at(11560), TOWER = at(236), GREAT_SHIP = at(3400), HULL = [at(3560), at(3622)], STATUES = [at(4560), at(10600)], ANGLER = at(5190), SLEEPER = at(14186);
 const hums = spread([1010, 4330, 6200, 6790]), arches = spread([2560, 2700, 2860, 2985, 4950, 5075, 5290, 9790, 9930, 10070, 10190]);
 const reefs = spread([1330, 1560, 5620, 8590, 8850, 12900, 13130]), schools = spread([1470, 5715, 9010, 11830, 13040]), pools = spread([6080, 6190, 6330, 6455, 7930, 8130, 8290]);
 
@@ -31,7 +31,9 @@ const wander = s => 30 * Math.sin(s / 190 + .6) + 15 * Math.sin(s / 83 + 2) + 4 
 // and beside the whales, who do not bend easily
 const centre = s => { const k = smooth(110, 460, Math.abs(s - FOUND)), e = smooth(200, 520, END - s); let x = wander(s); for (const w of [WHALE, CALF]) if (s > w - 200 && s < w + 480) x = lerp(x, lerp(wander(w - 200), wander(w + 480), (s - w + 200) / 680), smooth(w - 200, w - 60, s) * smooth(w + 480, w + 330, s)); if (k < 1) x = lerp(wander(FOUND), x, k); if (e < 1) x = lerp(wander(END), x, e); return x; };
 const WIDTH = { street: 10, kelp: 13, reef: 13, blue: 20, canyon: 10.5, ships: 18, meadow: 19, ruins: 11.5, vents: 15, bones: 17, ice: 20, crevasse: 11 };
-const halfWidth = s => blend(s, k => WIDTH[k]) + (noise(s / 60, 3) - .5) * 3;
+const halfWidth = s => blend(s, k => WIDTH[k]) + (noise(s / 60, 3) - .5) * 3 + 17 * Math.exp(-(((s - SLEEPER + 20) / 46) ** 2));      // the crevasse widens where somebody sleeps in the ice
+/** Where he stands: on a ledge of ice at the end of the bend, straight ahead of whoever comes. */
+export const sleeper = () => ({ s: SLEEPER, x: centre(SLEEPER) - 37, y: waterY(SLEEPER) - 10 });
 // How deep: [metres, height]. Down over the edge, down the canyons, and from her on up to the ice.
 const DEPTHS = [[0, 0], [500, -5], [1250, -15], [1660, -19], [2060, -82], [2440, -86], [3060, -104], [3700, -108], [4260, -112], [4840, -118], [5400, -138], [5960, -140], [7060, -146], [7560, -146], [7800, -141], [8380, -132], [9080, -122], [9700, -118], [10300, -88], [10880, -82], [11380, -76], [12060, -52], [12720, -40], [13300, -28], [13950, -16], [14450, -6], [14900, 1], [15000, 6], [15400, 40]];
 const waterY = s => { const m = s / U; let i = 0; while (i < DEPTHS.length - 2 && DEPTHS[i + 1][0] <= m) i++; const [m0, y0] = DEPTHS[i], [m1, y1] = DEPTHS[i + 1]; return y0 + (y1 - y0) * smooth(m0, m1, m); };
@@ -43,14 +45,14 @@ const FLOOR = {
   street: (x, s, d) => -12.5 + 1.0 * smooth(-1.2, -.2, d) + .3 * rough(x, s) + smooth(48, 130, d) * 24 * fbm(x * .014, s * .014),
   kelp: (x, s, d) => -13 + 2.4 * rough(x, s) + smooth(-4, 40, d) * (2 + 9 * fbm(x * .02 + 9, s * .02)) + smooth(50, 140, d) * 18 * fbm(x * .015, s * .015 + 4),
   reef: (x, s, d) => -13 + 2 * rough(x, s) + smooth(-7, 10, d) * 6 * noise(x * .07, s * .07 + 3) + smooth(8, 64, d) * 30 * fbm(x * .024 + 3, s * .024) ** 1.5,
-  blue: (x, s, d) => -96 + 3 * rough(x, s) + (x < centre(s) && whales(s) ? 0 : smooth(8, 36, d) * 96 * smooth(.60, .92, noise(x * .026 + 2, s * .026 + 11))),
+  blue: (x, s, d) => -96 + 3 * rough(x, s) - 110 * smooth(80, 150, d) + (x < centre(s) && whales(s) ? 0 : smooth(8, 36, d) * 96 * smooth(.60, .92, noise(x * .026 + 2, s * .026 + 11))),
   canyon: (x, s, d) => -17 + 2.4 * rough(x, s) + wall(x, s, d, 1),
   ships: (x, s, d) => -13 + 2.6 * noise(s * .05 + x * .02, x * .025) + 1.2 * rough(x, s) + smooth(14, 120, d) * 20 * fbm(x * .013 + 7, s * .013),
   meadow: (x, s, d) => -12 + 2.6 * noise(x * .035, s * .035 + 5) + smooth(20, 120, d) * 16 * fbm(x * .014 + 2, s * .014),
   ruins: (x, s, d) => -13.5 + 1.2 * smooth(-1, -.3, d) + 1.5 * smooth(8, 8.7, d) + 1.5 * smooth(17, 17.8, d) + 2 * smooth(27, 28, d) + smooth(50, 130, d) * 26 * fbm(x * .015 + 5, s * .015) + .3 * rough(x, s),
   vents: (x, s, d) => -14 + 3 * rough(x, s) + smooth(2, 70, d) * 20 * fbm(x * .02 + 8, s * .02) ** 1.4,
   bones: (x, s, d) => -17 + 1.3 * rough(x, s) + smooth(10, 80, d) * (9 + 14 * fbm(x * .02, s * .02 + 2)) + BED * Math.exp(-((x - centre(s)) ** 2 + (s - FOUND) ** 2) / 75),
-  ice: (x, s) => -96 + 3 * rough(x, s),
+  ice: (x, s, d) => -96 + 3 * rough(x, s) - 110 * smooth(80, 150, d),
   crevasse: (x, s, d) => -52 + 4 * rough(x, s) + wall(x, s, d, 2.1),
 };
 /** She lies on a little heap of silt, this high above the floor. */
@@ -62,7 +64,7 @@ export const whales = s => (s > WHALE - 130 && s < WHALE + 520) || (s > CALF - 1
 export const smokers = (s0, s1) => { const out = []; for (let i = Math.floor(s0 / 43); i * 43 < s1; i++) { const s = i * 43 + 17 * h2(i, 71), side = h2(i, 72) < .5 ? -1 : 1; if (s >= s0 && s < s1 && kindAt(s, .5) === "vents" && !pools(s - 12, s + 12).length) out.push({ i, s, h: 9 + 6 * h2(i, 73), x: centre(s) + side * (halfWidth(s) + 2 + 16 * h2(i, 74) ** 1.6) }); } return out; };
 /** The lakes on the sea floor: water too heavy to mix with the rest, with a shore of its own. */
 export const poolAt = p => { const side = p.i % 2 ? 1 : -1, great = p.i === 1 || p.i === 5, r = great ? 25 : 9 + 4 * h2(p.i, 61), x = centre(p.s) + (great ? 0 : side * (7 + 6 * h2(p.i, 62))); p.great = great; return { ...p, x, r, y: waterY(p.s) - 14.4 }; };
-const land = (x, s, d = deep.bank(x, s)) => { const y = waterY(s) + blend(s, k => FLOOR[k](x, s, d)), k = pooled(x, s); return k > 0 ? lerp(y, waterY(s) - 15.4, k) : y; };
+const land = (x, s, d = deep.bank(x, s)) => { const y = waterY(s) + blend(s, k => FLOOR[k](x, s, d)), k = pooled(x, s); if (Math.abs(s - SLEEPER) < 40) { const q = sleeper(), on = smooth(21, 14, Math.hypot(x - q.x, (s - q.s) * .9)); return lerp(y, q.y - .4, on); } return k > 0 ? lerp(y, waterY(s) - 15.4, k) : y; };
 
 /** Jellyfish hang in the canyons, thinner in the open, and rise beside you under the ice: { i, s, x, y (over the boat's level), r, hue, rises }. */
 export const jellies = (s0, s1) => { const out = []; for (let i = Math.floor(s0 / 6.5); i * 6.5 < s1; i++) { const s = i * 6.5 + 5 * h2(i, 81), k = kindAt(s, .5), many = k === "canyon" ? .95 : k === "blue" ? .16 : k === "meadow" ? .14 : k === "ice" ? .32 : k === "bones" ? .10 : 0; if (s < s0 || s >= s1 || h2(i, 82) > many || Math.abs(s - FOUND) < 220 || (s > ANGLER - 60 && s < ANGLER + 230)) continue; const side = h2(i, 83) < .5 ? -1 : 1, wide = halfWidth(s), out2 = h2(i, 84); out.push({ i, s, side, x: centre(s) + side * (7.2 + out2 * (k === "canyon" ? wide - 5 : 26)), y: -8 + 24 * h2(i, 85), r: .8 + 2.1 * h2(i, 86) ** 3, hue: h2(i, 87), rises: k === "ice" }); } return out; };
@@ -93,7 +95,7 @@ const paint = o => PAINT[kindAt(o.s, R())](o);
 
 // ---- what the boat steers round
 const STEP = 104, OBSTACLE = { kelp: "stack", canyon: "needle", ruins: "pillar", vents: "chimney", reef: "stack", crevasse: "icicle", ice: "icicle" };
-const kept = s => s < 60 || pools(s - 40, s + 40).length > 0 || Math.abs(s - FOUND) < 330 || s > END - 420 || Math.abs(s - GREAT_SHIP) < 90 || (s > HULL[0] - 60 && s < HULL[1] + 60) || Math.abs(s - ANGLER) < 90 || Math.abs(s - EDGE) < 40 || arches(s - 26, s + 26).length > 0;
+const kept = s => s < 60 || pools(s - 40, s + 40).length > 0 || Math.abs(s - FOUND) < 330 || s > END - 420 || Math.abs(s - GREAT_SHIP) < 90 || (s > HULL[0] - 60 && s < HULL[1] + 60) || Math.abs(s - ANGLER) < 90 || Math.abs(s - EDGE) < 40 || Math.abs(s - SLEEPER) < 130 || arches(s - 26, s + 26).length > 0;
 function obstacles(s0, s1) {
   const out = [];
   for (let i = Math.max(1, Math.ceil((s0 - 40) / STEP)); i * STEP < s1 + 40; i++) {
@@ -206,7 +208,7 @@ const ASKS = [
   [7473, "found", "rest", 5, "Stop. Be still.", "Her"],
   [7560, "haul", "hold", 6, "6 equal pulls", "Off the bottom", "Now lift. Steady, or the knot slips."],
   [8640, "reef", "even", 8, "8 even strokes", "Awake", "It was never grey down here. Only dark."],
-  [9330, "ships", "hold", 6, "6 equal pulls", "All hands lit", "Those lamps went out with their crews. See if they remember."],
+  [9330, "ships", "hold", 6, "6 equal pulls", "All hands lit", "Those lamps drowned too. Remind them."],
   [9860, "jelly", "even", 6, "6 even strokes", "They'll come along"],
   [10170, "haul", "strong", 6, "6 strong pulls", "Over the ledge", "This is the heavy part. I remember it."],
   [10950, "hum", "soft", 5, "5 long glides", "She is humming"],
@@ -221,7 +223,7 @@ const BEATS = [
   { at: 6, do: "dive" }, { at: 1720, do: "edge" }, { at: 2110, do: "whale" }, { at: 5100, do: "angler" }, { at: 7000, do: "near" },
   { at: 7700, say: "It was very quiet up here without you two." }, { at: 7930, say: "The rope broke. Not you. Ropes do that." }, { at: 9640, say: "From here on, everything is up." },
   { at: 10556, say: "That is older than writing. Look what is on the rope." }, { at: 11550, say: "Here comes a big one, with a small one." }, { at: 11780, say: "They only sing when she is in the water." }, { at: 12420, say: "Green. I had forgotten green." },
-  { at: 13060, say: "You have not let go once. I noticed." }, { at: 14060, say: "There is no way out up there. You make one." },
+  { at: 13060, say: "You have not let go once. I noticed." }, { at: 14020, say: "There is no way out up there. You make one." }, { at: 14144, say: "He is waiting for summer. Leave him be." },
 ];
 const BEFORE = [
   [0, "The rope broke, and every light went out with her. There is one way to look for her, and it is down."],
@@ -233,7 +235,7 @@ const BEFORE = [
   [13300, "The light above is white, and it does not move. Ice."],
 ];
 
-const scenery = t => D.dress(t, { kindAt, kept, obstacles, arches, reefs, pools, poolAt, waterY, centre, halfWidth, TOWER, GREAT_SHIP, HULL, STATUES, FOUND, END, ANGLER, whales, smokers });
+const scenery = t => D.dress(t, { kindAt, kept, obstacles, arches, reefs, pools, poolAt, waterY, centre, halfWidth, TOWER, GREAT_SHIP, HULL, STATUES, FOUND, END, ANGLER, sleeper, whales, smokers });
 
 const deep = defineWorld({
   id: "deep", name: "The Deep", metres: 15000, travel: "dive", surface: "none", range: 7, rise: 0, horizon: false, avoid: 3.4,

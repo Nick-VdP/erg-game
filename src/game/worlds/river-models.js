@@ -24,7 +24,7 @@ export function swan(B, young = false) {
 /** The same duck in the air, wings out to the sides: the beat narrows it. */
 export function flier(B) {
   B.tube([[0, .02, .42], [0, 0, .15], [0, 0, -.2], [0, .04, -.42], [0, .06, -.62]], [.04, .15, .15, .07, .08], 6, BROWN[0], [1, 1]); B.ico([0, .07, -.66], [.09, .09, .12], 0, 0, GREEN); B.tri([-.04, .06, -.76], [.04, .06, -.76], [0, .05, -.90], BILL);
-  for (const s of [-1, 1]) { B.tri([s * .1, .04, -.22], [s * .62, .16, -.14], [s * .12, .03, .16], BROWN[1]); B.tri([s * .62, .16, -.14], [s * 1.1, .10, .12], [s * .12, .03, .16], hex("#5b7bb5")); }
+  for (const s of [-1, 1]) { const tip = [s * 1.15, .10, .10], elbow = [s * .62, .16, -.14], back = [s * .12, .03, .16], mid = [s * .60, .08, .13]; B.tri([s * .1, .04, -.22], elbow, back, hex("#f3e6d2")); B.tri(elbow, tip, mid, hex("#cdbba6")); B.tri(elbow, mid, back, hex("#e2d0b8")); B.tri(mid, [s * .30, .055, .15], [s * .46, .06, .24], hex("#4f78b8")); }
 }
 /** A goose, seen from far below. */
 export function goose(B) {

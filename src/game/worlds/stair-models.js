@@ -173,7 +173,6 @@ export function ruin(B, p, turn) {
 }
 
 /** The bell gate that stands on the lip at every thousandth metre. half: from the middle to the inner face. The bell itself swings, so it is drawn apart. */
-export const BELL = [0, 37.2, 0];
 export function gate(B, i, half) {
   const at = (x, y, z) => [x, y, z], st = () => pick(PAL.marble), dark = () => mix3(pick(PAL.stone), PAL.marble[1], .4), h = 15.5, r = half, W = 4.6, roof = PAL.roofs[i % 4], n = 16;
   B.jit = .06;
@@ -218,7 +217,7 @@ export function egret(B) { const w = PAL.white; for (const s of [-1, 1]) { B.tri
 /** Collects triangles of falling water. Each corner: place, then u (across) and v (along the flow) in units; kind 0 curtain, 1 lines on smooth water, 2 foam on the pool, 3 thin veil. */
 export class Water {
   constructor() { this.P = []; this.D = []; }
-  tri(a, b, c, kind, whole = 1) { const r = Math.random(); for (const p of [a, b, c]) { this.P.push(p[0], p[1], p[2]); this.D.push(p[3], p[4], kind + r * .99, whole); } }
+  tri(a, b, c, kind, whole = 1) { const r = Math.random(); for (const p of [a, b, c]) { this.P.push(p[0], p[1], p[2]); this.D.push(p[3], p[4], kind + r * .99, p[5] ?? whole); } }      // p[5]: above 1 at the edge of a patch of foam, where it frays
   quad(a, b, c, d, kind, whole) { if (Math.random() < .5) { this.tri(a, b, c, kind, whole); this.tri(a, c, d, kind, whole); } else { this.tri(a, b, d, kind, whole); this.tri(b, c, d, kind, whole); } }
   /** rows of places, each row the same length: a sheet of water running from the first row to the last */
   sheet(rows, kind, whole = 1) { for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < rows[j].length - 1; i++) this.quad(rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i], kind, whole); }
@@ -237,10 +236,10 @@ export function mainFall(W, w, f, tongue) {
     const flank = []; for (let s = -.4; s <= f.run + .4; s += 1.1) { const top = y(s), fall = f.drop + top; flank.push([0, .35, .7, 1].map(t => [f.x + side * (tongue - .5 + t * (1.5 + .10 * fall) + jit(.1)), Math.max(-f.drop + .06, top + .1 - fall * t * t), -s + jit(.2), s * side, fall * t * t + t])); }
     if (flank.length > 1) W.sheet(flank, 0);
     // foam where it lands
-    const foam = []; for (let k = 0; k <= 5; k++) foam.push(Array.from({ length: cols + 2 }, (_, i) => { const u = lerp(from + 1.2, half + 3.5, i / (cols + 1)); return [f.x + side * (u + jit(.4)), -f.drop + .13, -(1.0 + k * 1.9 + jit(.6)), u * side, k * 1.9]; }));
+    const foam = []; for (let k = 0; k <= 5; k++) foam.push(Array.from({ length: cols + 2 }, (_, i) => { const u = lerp(from + 1.2, half + 3.5, i / (cols + 1)); return [f.x + side * (u + jit(.4)), -f.drop + .13, -(1.0 + k * 1.9 + jit(.6)), u * side, k * 1.9, 1 + (i === 0 || i > cols ? 1 : i === cols ? .35 : 0)]; }));
     W.sheet(foam, 2);
   }
-  const foot = []; for (let k = 0; k <= 6; k++) foot.push(Array.from({ length: 9 }, (_, i) => { const u = lerp(-1, 1, i / 8) * (tongue + .5 + k * .9); return [f.x + u + jit(.4), -f.drop + .14, -(f.run - 2.5 + k * 2.2 + jit(.6)), u, k * 2.0]; }));
+  const foot = []; for (let k = 0; k <= 6; k++) foot.push(Array.from({ length: 9 }, (_, i) => { const u = lerp(-1, 1, i / 8) * (tongue + .5 + k * .9); return [f.x + u + jit(.4), -f.drop + .14, -(f.run - 2.5 + k * 2.2 + jit(.6)), u, k * 2.0, 1 + (i % 8 ? k ? 0 : .6 : 1)]; }));
   W.sheet(foot, 2);
   // lines on the water that is being drawn toward the edge, and down the tongue
   const lines = []; for (let s = -34; s <= f.run + 3; s += s < -4 ? 3 : 1.5) { const h = s < -1 ? lerp(w.halfWidth(f.s + s) - .6, tongue - .2, clamp((s + 6) / 5)) : tongue - .2; lines.push(Array.from({ length: 9 }, (_, i) => { const u = lerp(-1, 1, i / 8) * h; return [w.centre(f.s + s) + u, y(s) + .12, -s, u, s]; })); }

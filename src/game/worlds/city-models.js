@@ -354,6 +354,7 @@ export function person(B, kind) {
   B.loft([E(1.12, kind === 1 ? .2 : .25, .18), E(1.62, .31, .2), E(1.76, .12, .11)], cloth, [0, 1], m);
   B.ico(P(0, 2.02, 0), kind === 2 ? .22 * 1.12 : .21, 1, 0, skin, h);
   const hair = [.05, .03, .03]; if (kind === 0) { turned(B, [0, 2.1, 0], [[.34, 0], [.33, .05], [.2, .06], [.17, .32]], 6, [.16, .12, .2], [1, 1], h); } else if (kind === 1) { B.ico(P(0, 2.1, .05), P(.24, .2, .24), 0, 0, hair, h); B.ico(P(0, 2.33, .1), .11, 0, 0, hair, h); } else B.ico(P(0, 2.12, .06), P(.25, .2, .25), 0, 0, hair, h);
+  { const r = kind === 2 ? .246 : .21, y = kind === 2 ? 1.374 : 2.02; for (const s of [-1, 1]) B.quad([s * r * .22, y - r * .02, -r * 1.0], [s * r * .52, y - r * .02, -r * .93], [s * r * .52, y + r * .30, -r * .90], [s * r * .22, y + r * .30, -r * .97], [.02, .015, .02], [0, 0, 1]); B.fan([[-r * .15, y - r * .16, -r * .96], [r * .15, y - r * .16, -r * .96], [0, y + r * .1, -r * .97]], [0, y - r * .13, -r * 1.22], skin, h); }      // eyes and a nose: some of them stand close by
   for (const s of [-1, 1]) { B.sway = 1; B.tube([P(s * .32, 1.6, 0), P(s * .37, 1.25, 0), P(s * .38, 1.0, 0)], [.085 * small, .075 * small, .06 * small], 4, cloth, [1, 0], m); B.ico(P(s * .38, .9, 0), .085 * small, 0, 0, skin, h); B.sway = 0; }
   B.jit = .05;
 }
@@ -369,7 +370,9 @@ export function paperBoat(B) {
 }
 /** A racing boat for four, without its crew and oars. Bow toward -z. */
 export function racer(B, col) { hull(B, 13, .42, .34, C.trim, { n: 10, sheer: .12, fine: 3, band: col, trim: col }); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) B.tube([[s * .3, .36, -2.9 + i * 1.9], [s * 1.25, .62, -3.1 + i * 1.9]], .03, 3, C.iron, [0, 0]); lantern(B, [0, 1.3, -6.3], .2, 0, C.lamp[2], 0, 0, 3); B.tube([[0, .4, -6.2], [0, 1.0, -6.3]], .03, 3, C.iron, [0, 0]); }
-export function crew(B) { const E = (y, z, a, b) => Array.from({ length: 6 }, (_, k) => { const t = (k + .5) / 6 * 6.283; return [Math.cos(t) * a, y, z + Math.sin(t) * b]; }); B.loft([E(0, 0, .3, .24), E(.55, 0, .3, .2), E(.98, 0, .4, .22), E(1.12, 0, .14, .12)], [1, 1, 1], [1, 1], [0, 0, 0]); B.ico([0, 1.4, .02], .22, 1, 0, hex("#d99a72")); B.loft([E(1.46, 0, .24, .26), E(1.66, 0, .14, .14)], C.trim, [1, 1]); }      // sits at the origin, faces +z
+export function crew(B) { const E = (y, z, a, b) => Array.from({ length: 6 }, (_, k) => { const t = (k + .5) / 6 * 6.283; return [Math.cos(t) * a, y, z + Math.sin(t) * b]; }); B.loft([E(0, 0, .3, .24), E(.55, 0, .3, .2), E(.98, 0, .4, .22), E(1.12, 0, .14, .12)], [1, 1, 1], [1, 1], [0, 0, 0]); const skin = hex("#d99a72"); B.ico([0, 1.4, .02], .22, 1, 0, skin); B.loft([E(1.46, 0, .24, .26), E(1.66, 0, .14, .14)], C.trim, [1, 1]); B.quad([-.17, 1.47, .22], [.17, 1.47, .22], [.13, 1.44, .40], [-.13, 1.44, .40], C.trim);
+  for (const s of [-1, 1]) { B.tube([[s * .36, .98, .02], [s * .40, .72, .26], [s * .26, .62, .56]], [.10, .08, .06], 5, [[1, 1, 1], skin], [0, 1]); B.quad([s * .05, 1.39, .238], [s * .115, 1.39, .222], [s * .115, 1.455, .215], [s * .05, 1.455, .232], [.03, .02, .02]); }
+}      // sits at the origin, faces +z
 export function sweep(B) { B.tube([[0, 0, -.9], [0, 0, 1.2], [0, 0, 2.7]], [.05, .05, .04], 4, [C.wood[2], C.trim], [1, 1]); B.box([0, 0, 3.2], [.07, .44, 1.15], C.trim, 0, [.12, 0, .1]); }
 /** A paper dragon carried on poles: head, one piece of the body, tail. */
 export function dragon(B, part) {

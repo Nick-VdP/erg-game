@@ -19,13 +19,16 @@ vec3 cloud(vec3 p,vec3 n,vec3 v,float ao,float h,vec3 C){ float a=dot(n,uSun), s
   q=uLamp2.xyz-p; d2=dot(q,q); L+=uLampCol2.rgb*uLamp2.w*max(dot(n,normalize(q))*.6+.4,0.)/(1.2+d2*uLampCol2.w);
   L/=1.+.27*dot(L,vec3(.3,.6,.1));      // even in full sun a cloud keeps its shape
   L+=bolts(p,n)*(.45+.55*h)+vec3(.75,.85,1.1)*uFlash*(.5+.5*n.y); return C*L; }
+// large soft patches of light and shade, drawn out by the wind, across the single triangles: that is what tells a wall of cloud from a wall of rock
+vec3 drawn(vec3 p,vec3 n){ vec3 q=vec3(p.x,p.y,uBase-p.z); float w=1.6*sin(q.x*.031+q.z*.017)+1.1*sin(q.z*.047-q.x*.013), a=sin(q.y*.155+w+.6*sin(q.z*.09+q.x*.06)), b=sin(q.z*.052+q.x*.045+1.7*sin(q.y*.06+q.z*.021)); return mix(vec3(1.),mix(vec3(.60,.66,.94),vec3(1.12,1.07,1.),smoothstep(-1.15,1.2,a+.9*b)),.85-.34*smoothstep(.45,.95,abs(n.y))); }
 vec3 air(vec3 c,vec3 p,float keep){ vec3 d=p-uCam; float l=length(d); d/=l; c=haze(c,p,keep); float near=step(keep,.3), m=uMist.z*exp(-max(p.y-uMist.x,0.)/uMist.y)*smoothstep(30.,150.,l)*near; c=mix(c,mix(uSky[0],uBelly,.45),m); return mix(c,sky(d),smoothstep(400.,486.,l)*near); }`;
 const vs = inst => R => `in vec3 position; in vec3 nrm; in vec4 col,mat; ${inst ? "in mat4 instanceMatrix; in vec4 tint;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND}
 out vec3 vP; flat out vec3 vN; out vec3 vC; out vec4 vM; out float vA; ${inst ? "flat out vec4 vT;" : ""}
 void main(){ mat4 m=modelMatrix${inst ? "*instanceMatrix" : ""}; vec3 p=(m*vec4(position,1.)).xyz; vP=p; vN=normalize(mat3(m)*nrm); vC=col.rgb*col.rgb; vA=col.a; vM=vec4(mat.x*8.,mat.y,mat.z,mat.w); ${inst ? "vT=tint;" : ""} p.y+=bend(p.xz); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const fs = inst => R => R.COMMON + CLOUD + `in vec3 vP; flat in vec3 vN; in vec3 vC; in vec4 vM; in float vA; ${inst ? "flat in vec4 vT;" : ""} out vec4 o;
 void main(){ vec3 n=normalize(vN), v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; vec3 C=vC${inst ? "*vT.rgb" : ""}, c;
-  if(vM.w>.05) c=cloud(vP,n,v,vA,(vM.w-.1)/.9,C);
+  if(vM.w>.05){ c=cloud(vP,n,v,vA,(vM.w-.1)/.9,C*drawn(vP,n)); float e=1.-max(dot(n,v),0.); c=mix(c,sky(-v)*1.05,.42*e*e*e); }      // where it turns away from you its edge goes over into the air
+
   else { c=C*(light(vP,n,vA)+bolts(vP,n)*.6); if(vM.y>0.){ vec3 r=reflect(-v,n); c+=sky(r)*vM.y*(.05+.5*pow(1.-max(dot(n,v),0.),4.)); } }
   c=mix(c,c*vec3(.34,.46,.72),uFar.w*smoothstep(uFar.z+75.,uFar.z+45.,vP.y)); c+=C*vM.x${inst ? "*vT.a" : ""}; o=vec4(air(c,vP,vM.z),1.); }`;
 // Two endless floors, far away: the sea of clouds out to the horizon (uFar: its height, how whole it is) and, under it, the dark sea.
@@ -33,7 +36,7 @@ const FLOOR = `in vec3 position; uniform mat4 modelMatrix,viewMatrix,projectionM
 const farVS = R => `${FLOOR} ${R.BEND} out vec3 vP; out float vH;
 void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vec2 q=vec2(p.x,uBase-p.z); float d=length(p.xz-uCam.xz), a=abs(sin(q.x*.021+sin(q.y*.013)*1.9)), b=abs(sin(q.y*.024+sin(q.x*.011+2.)*2.1)), c=sin(q.x*.006+1.)*sin(q.y*.0071); vH=clamp(.15+.5*a*b+.3*c,0.,1.); float e=abs(sin(q.x*.067+sin(q.y*.05)*1.3)*sin(q.y*.071+sin(q.x*.043)*1.2)); vH=clamp(vH*.75+.35*e,0.,1.); p.y=uFar.x+(a*b-.4)*17.+c*14.+e*9.-26.*smoothstep(520.,380.,d); vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const farFS = R => R.COMMON + CLOUD + `in vec3 vP; in float vH; out vec4 o;
-void main(){ if(length(vP.xz-uCam.xz)<290.) discard; vec2 q=vec2(vP.x,uBase-vP.z); if(uFar.y<.99){ float t=.5+.28*sin(q.x*.017+sin(q.y*.011)*2.)+.22*sin(q.y*.021+sin(q.x*.014)*2.); if(t>uFar.y*1.05) discard; } vec3 d=vP-uCam; float l=length(d); d/=l; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(n+vec3(0.,1.5,0.)); vec3 c=cloud(vP,n,-d,.55+.45*vH,vH,vec3(.93)); c=haze(c,vP,0.); o=vec4(mix(c,sky(d),smoothstep(750.,1500.,l)),1.); }`;
+void main(){ vec2 q=vec2(vP.x,uBase-vP.z); float open=length(vP.xz-uCam.xz)-290.-uMist.w*(1.+.13*sin(q.x*.021+1.5*sin(q.y*.013))+.09*sin(q.y*.037+q.x*.019)+.03*sin(q.x*.11+q.y*.07)); if(open<0.) discard; if(uFar.y<.99){ float t=.5+.28*sin(q.x*.017+sin(q.y*.011)*2.)+.22*sin(q.y*.021+sin(q.x*.014)*2.); if(t>uFar.y*1.05) discard; } vec3 d=vP-uCam; float l=length(d); d/=l; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; n=normalize(n+vec3(0.,1.5,0.)); vec3 c=cloud(vP,n,-d,.55+.45*vH,vH,vec3(.93)); c+=c*1.4*step(1.,uMist.w)*exp(-open*.045); c=haze(c,vP,0.); o=vec4(mix(c,sky(d),smoothstep(750.,1500.,l)),1.); }`;
 const deepVS = R => `${FLOOR} ${R.BEND} out vec3 vP; void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; vec2 q=vec2(p.x,uBase-p.z); p.y=uFar.z+3.2*sin(q.x*.09+uTime*.5+sin(q.y*.05))+2.6*sin(q.y*.12-uTime*.4+q.x*.03); vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 const deepFS = R => R.COMMON + CLOUD + `in vec3 vP; out vec4 o; uniform vec3 uDeep; void main(){ vec3 d=vP-uCam; float l=length(d); d/=l; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n; vec3 r=reflect(d,normalize(vec3(n.x*.8,1.,n.z*.8))); float f=.06+.6*pow(1.-max(-d.y,0.),3.); vec3 c=uDeep*(.6+.6*max(n.x*uSun.x+n.z*uSun.z,0.)+.25*n.y); c=mix(c,sky(vec3(r.x,abs(r.y)+.03,r.z)),f*.55); c+=uSunCol*pow(max(dot(r,normalize(vec3(uSun.x,uSun.y+.1,uSun.z))),0.),26.)*.55; c+=bolts(vP,n)*.12; c*=mix(vec3(1.),vec3(.10,.17,.32),uFar.w); vec3 h=haze(c,vP,.25+.6*uFar.w); o=vec4(mix(h,sky(d),smoothstep(700.,1500.,l)),1.); }`;
 /** Rain that falls from a cloud, seen from afar. at: x, top, z, how wide. fall: how long, slant, strength, a number of its own. */
@@ -81,7 +84,7 @@ export default function (stage) {
   function horizon() {
     const s = stage.s, y = storm.waterY(s), cam = R.camera.position, open = here.sea + here.keepers + here.rain + here.lost + here.top + .4 * here.gates;
     for (const m of [plain, deep]) { const g = m.userData.cell, z = stage.base - cam.z; m.position.set(Math.round(cam.x / g) * g, 0, stage.base - Math.round(z / g) * g); }
-    U.uFar.value.set(floorAt(s) - 4 - 90 * smooth(EDGE - 200, EDGE + 60, s), W.WHOLE.rain * here.rain + W.WHOLE.lost * here.lost + (1 - here.rain - here.lost), y - 150, here.eye); deep.visible = s < 900 || here.rain + here.lost > .02 || (s > W.LOOKOUT[0] - 700 && s < W.LOOKOUT[1] + 300);
+    U.uFar.value.set(floorAt(s) - 4 - 90 * smooth(EDGE - 200, EDGE + 60, s), W.WHOLE.rain * here.rain + W.WHOLE.lost * here.lost + (1 - here.rain - here.lost), y - 150, Math.max(here.eye, Math.min(1, crossed))); deep.visible = s < 900 || here.rain + here.lost > .02 || crossed > .05 || (s > W.LOOKOUT[0] - 700 && s < W.LOOKOUT[1] + 300);
     banks.position.set(cam.x, U.uFar.value.x - 10, cam.z); banks.rotation.y = s * .00006; banks.scale.set(1, .55 + .75 * smooth(0, 5000 * M, s) - .75 * here.top, 1); banks.visible = open > .05 && here.hollow < .3;
     const near = smooth(200, 5700 * M, s), size = lerp(.42, 1.9, near * near); giant.visible = s < 5900 * M && open > .05; giant.position.set(cam.x * .4 - 250 + 60 * near, U.uFar.value.x - 8, cam.z - lerp(1050, 760, near)); giant.scale.setScalar(size);
   }
@@ -102,7 +105,7 @@ export default function (stage) {
     calm -= dt; if (calm < 0) {
       calm = lerp(7, 2.6, wild) * (.75 + .7 * Math.random()); const side = Math.random() < .5 ? -1 : 1;
       if (stage.s < 5800 * M && stage.s > 2300 * M && giant.visible && wild < .3) { const g = giant.position, r = giant.scale.x; if (strike(-g.z + stage.z(stage.s), 0, 0, .8, { reach: 60 * r, quiet: true })) flashes.at(-1).fixed = [g.x + (Math.random() - .5) * 130 * r, g.y + (60 + Math.random() * 110) * r, g.z + 50 * r]; if (Math.random() < .5) sound("thunder", .16); }
-      else if (wild > .05 && here.top < .5) { const w = storm.halfWidth(stage.s + 100); strike(50 + Math.random() * 190, side * (w + 8 + Math.random() * 26), -8 + Math.random() * 40, (.7 + .5 * Math.random()) * Math.min(1, wild + .25), { reach: 30 + 26 * Math.random(), line: Math.random() < .4 * wild ? 55 : 0 }); }
+      else if (wild > .05 && here.top < .5) { const w = storm.halfWidth(stage.s + 100); strike(50 + Math.random() * 190, side * (w + 8 + Math.random() * 26), -8 + Math.random() * 40, (.7 + .5 * Math.random()) * Math.min(1, wild + .25), { reach: 30 + 26 * Math.random(), line: here.wall > .5 && Math.random() < .4 * wild ? 55 : 0 }); }
     }
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i]; f.t += dt; const k = f.power * (Math.min(1, f.t / .05) * Math.exp(-Math.max(0, f.t - .05) * 4.6) + (f.t > .52 ? .55 * Math.min(1, (f.t - .52) / .05) * Math.exp(-Math.max(0, f.t - .57) * 3.4) : 0));
@@ -142,7 +145,7 @@ export default function (stage) {
   }
   const larger = (dt, menu) => { grow += ((menu ? 1 : 1.9) - grow) * Math.min(1, dt * .8); stage.moon.grow = grow; };      // in the menu she floats beside you, and must leave room for you
   const looking = () => smooth(W.LOOKOUT[0] - 215, W.LOOKOUT[0] - 90, stage.s) * smooth(W.LOOKOUT[1] + 5, W.LOOKOUT[1] - 120, stage.s);
-  stage.shot = () => { const v = storm.view, l = looking(), n = crossed / 3; return { ...v, dist: v.dist + soar * .42 + 3 * l + 2.5 * n, high: v.high + soar * .36 + 3.2 * l + 4.4 * crossed + 2 * n, pitch: v.pitch - soar * .0055 - .235 * l - .10 * n, fov: v.fov + soar * .35 + 5 * l + 4 * n }; };
+  stage.shot = () => { const v = storm.view, l = looking(), n = crossed / 3; return { ...v, dist: v.dist + soar * .42 + 3 * l + 2.5 * n, high: v.high + soar * .36 + 3.2 * l + 4.4 * crossed + 2 * n, pitch: v.pitch - soar * .0055 - .235 * l - .19 * n, fov: v.fov + soar * .35 + 5 * l + 4 * n }; };
 
   // ---- she is above and ahead, and the boat hangs from her
   const lines = [stage.rope(12, .04, [.72, .56, .36]), stage.rope(12, .04, [.72, .56, .36]), stage.rope(10, .055, [.72, .56, .36])];
@@ -158,11 +161,11 @@ export default function (stage) {
   // ---- the oars grow feathers: one more pair with every long glide beside the birds
   const N = 9, plume = keep(R.instances(stage.geo(T.feather, .03), N * 2)); plume.material = paint.inst; plume.userData.noMirror = true; R.world.add(plume); let plumes = stage.s > 560 * M ? 1 : 0, grown = plumes, spread = 0; const dir = new Vector3(), sideways = new Vector3(), over = new Vector3(), foot = new Vector3();
   function wings(dt) {
-    if (stage.metres > 640) plumes = 1; grown += (plumes - grown) * Math.min(1, dt * 2); spread += ((stage.pulling ? 1 : lull > .2 ? .65 : 0) - spread) * Math.min(1, dt * 4); const g = stage.boat.group.matrixWorld; let n = 0;
+    if (stage.metres > 640) plumes = 1; grown += (plumes - grown) * Math.min(1, dt * 2); spread += ((stage.pulling ? 1 : lull > .2 ? .65 : 0) - spread) * Math.min(1, dt * 4); const g = stage.boat.group.matrixWorld, sun = stage.mood.sunCol, dull = 1 / (1 + .24 * (sun[0] * .3 + sun[1] * .6 + sun[2] * .1)); let n = 0;      // dull: in full sun white feathers would be one white patch
     for (const s of [-1, 1]) { const e = stage.boat.parts["oar" + s].matrix.elements; for (let i = 0; i < N; i++) {
       const u = i / (N - 1), k = clamp(grown * N - i); if (k <= 0) continue; const at = .10 + 1.62 * u; foot.set(e[12] + e[8] * at, e[13] + e[9] * at, e[14] + e[10] * at);
       dir.set(s * (.10 + .95 * u ** 1.8), -.20 - .16 * Math.sin(stage.time * 5 + i * .7) * .35 - .10 * spread, 1.05 - .62 * u ** 2.2).normalize(); over.set(-s * .25, 1, .22 + .3 * spread).normalize(); sideways.crossVectors(over, dir).normalize(); over.crossVectors(dir, sideways);
-      const long = k * (.62 + .55 * Math.sin(Math.PI * Math.min(1, .22 + u * .72))) * 1.02; m4.makeBasis(sideways, over, dir).scale(k3.set(s * long * 1.35, long, long)).setPosition(foot); m4.premultiply(g); plume.setMatrixAt(n, m4); plume.geometry.attributes.tint.setXYZW(n, 1, 1, 1, 1 + 2 * lull + 1.4 * (stage.mood.stars ?? 0)); n++;
+      const long = k * (.62 + .55 * Math.sin(Math.PI * Math.min(1, .22 + u * .72))) * 1.02; m4.makeBasis(sideways, over, dir).scale(k3.set(s * long * 1.35, long, long)).setPosition(foot); m4.premultiply(g); plume.setMatrixAt(n, m4); plume.geometry.attributes.tint.setXYZW(n, dull, dull, dull, 1 + 2 * lull + 1.4 * (stage.mood.stars ?? 0)); n++;
     } }
     plume.count = n; plume.visible = n > 0; plume.instanceMatrix.needsUpdate = plume.geometry.attributes.tint.needsUpdate = true;
   }
@@ -280,7 +283,13 @@ export default function (stage) {
 
   // ---- the way you came, far below in the eye of the storm
   const mid = (W.LOOKOUT[0] + W.LOOKOUT[1]) / 2, PAST = mid - 60;
-  one(PAST, T.below, m => { m.position.set(storm.centre(mid) - 6, storm.waterY(mid) - 128, stage.z(PAST)); m.scale.set(1, 1, 1); for (let i = 0; i < 15; i += 2) { const z = i * 8.6; halos.add(m.position.x + 26 * Math.sin(z / 46) + 9 * Math.sin(z / 19) + (i % 2 ? 4.6 : -4.6), m.position.y + 3, m.position.z - z, 4.2, [1, .76, .4], .55 + .15 * Math.sin(stage.time * 2 + i)); } for (let i = 0; i < 9; i++) halos.add(m.position.x - 7 + 22 * Math.sin(i * 2.4), m.position.y + 4, m.position.z - 274 + 15 * Math.cos(i * 2.4), 7, [1, .6, .32], .32 + .1 * Math.sin(stage.time * 3 + i * 2)); halos.add(m.position.x - 7, m.position.y + 12, m.position.z - 274, 13, [1, .78, .42], .6); }, { ahead: 620, behind: 330, shadow: false });
+  /** The whole way in small, with its lamps. */
+  const country = (m, x, y, z, k = 1) => { m.position.set(x, y, z); for (let i = 0; i < 15; i += 2) { const z = i * 8.6; halos.add(m.position.x + 26 * Math.sin(z / 46) + 9 * Math.sin(z / 19) + (i % 2 ? 4.6 : -4.6), m.position.y + 3, m.position.z - z, 4.2, [1, .76, .4], k * (.55 + .15 * Math.sin(stage.time * 2 + i))); } for (let i = 0; i < 9; i++) halos.add(m.position.x - 7 + 22 * Math.sin(i * 2.4), m.position.y + 4, m.position.z - 274 + 15 * Math.cos(i * 2.4), 7, [1, .6, .32], k * (.32 + .1 * Math.sin(stage.time * 3 + i * 2))); halos.add(m.position.x - 7, m.position.y + 12, m.position.z - 274, 13, [1, .78, .42], .6 * k); };
+  one(PAST, T.below, m => country(m, storm.centre(mid) - 6, storm.waterY(mid) - 128, stage.z(PAST)), { ahead: 620, behind: 330, shadow: false });
+  one(END - 60, T.below, m => { m.visible = crossed > .05; if (m.visible) country(m, storm.centre(END) + 5, storm.waterY(END) - 136, stage.z(END + 215), Math.min(1, crossed)); }, { ahead: 200, behind: 330, shadow: false });      // and once more as you leave, where the clouds part
+
+  // ---- what holds the storm where it is
+  let rung = 0; one(W.ANCHOR, T.anchor, (m, p, d) => { const x = storm.centre(p.s) + 41, y = W.seaAt(x, p.s) - 3.5; m.position.set(x, y, stage.z(p.s)); const L = T.ANCHOR_LAMP; halos.add(x + L[0], y + L[1], m.position.z + L[2], 7, [1, .74, .36], .6 + .1 * Math.sin(stage.time * 3)); if (!rung && d < 34 && d > 0) { rung = 1; sound("handbell", .7, 0); } }, { ahead: 480, behind: 150 });
 
   // ---- over the anvil, soundless red lights stand up from the clouds far off. Few people have ever seen them
   const red = many(quad, 5, { at: 4, life: 2 }, paint.sprite, R.fx), risen = []; let nextRed = 4;
@@ -315,7 +324,7 @@ export default function (stage) {
   };
   return {
     tick(dt, o) {
-      Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 1, 9, .36, 0); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
+      Object.assign(here, look(stage.s)); U.uBase.value = stage.base; U.uBelly.value.set(...stage.mood.belly); U.uMist.value.set(floorAt(stage.s + 60) + 1, 9, .36, 370 * smooth(0, 2.8, crossed)); wind *= Math.exp(-dt * .25); lamps *= Math.exp(-dt * .05);
       larger(dt, o.menu); leave(dt); stars(dt); fly(dt, o); horizon(); thunder(dt); rain(dt); ropes(o.menu); wings(dt); birds(dt); rays(dt); mothsOf(dt); windows(); whirl(); party(dt); rainbows(dt); lights(dt);
       stage.sound?.near?.("wind", .16 + .5 * here.wall + .2 * here.rain + .25 * here.gates - .1 * here.eye - .16 * crossed / 3); if (crossed > 2.3) stage.sound?.quiet?.(); stage.sound?.near?.("rain", .8 * here.rain); stage.sound?.hum?.(clamp(.75 * lull + .3 * crossed / 3)); if (here.wall > .6 && Math.random() < dt * .22) shake = Math.max(shake, .7);
     },

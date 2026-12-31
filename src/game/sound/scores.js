@@ -136,7 +136,6 @@ export const SCORES = {
     bed: "water", bedLevel: .095, hull: .090, life: [["fish", .5, 24]], oars: "water", run: "harp", theme: 0, herFrom: 0, herRoot: 74, patience: 7, rooms: [.26, .34], level: .9,
   },
 };
-export const WORLD_IDS = Object.keys(SCORES);
 
 /** The pitch of a step of a scale. */
 export const pitch = (score, step, root = score.root) => { const scale = SCALES[score.scale], n = scale.length, turn = Math.floor(step / n); return root + turn * 12 + scale[step - turn * n]; };

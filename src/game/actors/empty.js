@@ -19,12 +19,16 @@ export default function (stage) {
   // ---- the gap: ahead from the first metre on, and always a little larger. And the earth, below it, always a little smaller
   const gap = { dir: new Vector3(), size: .02 }, wide = m => (1.05 + 1.3 * smooth(0, 9000, m) + 1.5 * smooth(8000, 13400, m) + 2.0 * smooth(13200, 14950, m)) / 57.3;
   const ending = makeEnding(stage, { gap, earth });
-  function hole() {
-    const m = metre(), up = lerp(.095, .155, smooth(9000, 14900, m)); gap.dir.set(0, Math.sin(up), -Math.cos(up)); gap.size = wide(m);
-    if (stage.o?.menu && ending.gone) { const cam = R.camera, tall = cam.aspect < 1, yaw = cam.rotation.y + (tall ? .13 : -.22), e = tall ? .015 : .12; gap.dir.set(-Math.sin(yaw) * Math.cos(e), Math.sin(e), -Math.cos(yaw) * Math.cos(e)); gap.size *= tall ? .8 : 1; }
-    // (on the home screen she is where you look)
-     G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
-    v.set(Math.sin(.62), Math.cos(.62), 0).cross(gap.dir).normalize(); G.uBand.value.copy(v);
+  /** In a bend it would go behind the numbers in the corners: then it comes along a little, slowly, until the way is straight again. */
+  let swing = 0;
+  function aside(dt, m) {
+    const cam = R.camera, w = Math.max(300, 195 * cam.aspect), half = Math.tan(cam.fov * .008727) * cam.aspect, left = Math.max(0, Math.atan((w - 276) / w * half) - gap.size), right = Math.max(0, Math.atan((w - 168) / w * half) - gap.size), yaw = cam.rotation.y, k = stage.o?.menu || ending.gone ? 0 : 1 - smooth(14250, 14600, m);
+    swing += ((yaw + clamp(-yaw, -right, left)) * k - swing) * Math.min(1, dt * .9); return swing;
+  }
+  function hole(dt) {
+    const m = metre(), up = lerp(.095, .155, smooth(9000, 14900, m)); gap.size = wide(m); const to = aside(dt, m); v.set(Math.sin(.62), Math.cos(.62), 0).cross(gap.dir.set(0, Math.sin(up), -Math.cos(up))).normalize(); G.uBand.value.copy(v); gap.dir.set(-Math.sin(to) * Math.cos(up), Math.sin(up), -Math.cos(to) * Math.cos(up));
+    if (stage.o?.menu && ending.gone) { const cam = R.camera, tall = cam.aspect < 1, yaw = cam.rotation.y + (tall ? .13 : -.22), e = tall ? .015 : .12; gap.dir.set(-Math.sin(yaw) * Math.cos(e), Math.sin(e), -Math.cos(yaw) * Math.cos(e)); gap.size *= tall ? .8 : 1; G.uBand.value.copy(v.set(Math.sin(.62), Math.cos(.62), 0).cross(gap.dir).normalize()); }      // (on the home screen she is where you look)
+    G.uGap.value.set(gap.dir.x, gap.dir.y, gap.dir.z, gap.size); G.uRim.value = lerp(.75, 1.2, smooth(12900, 13600, m)) * (ending.gone ? 1.1 : 1);
     if (ending.t > 12) return; const g = earth.group, k = shots.look, cam = R.camera.position; g.visible = m < 13300; if (!g.visible) return; earth.tide = 2;
     const far = 300, open = openTo(stage.s), size = lerp(.40, .15, smooth(0, 12000, m)) * (1 + .5 * Math.abs(open)); a.set(.02 + .42 * open, -.235 - .07 * Math.abs(open), -1).normalize().multiplyScalar(far).add(cam); b.set(stage.pos.x + 40, stage.pos.y - 150, stage.pos.z - 150); a.lerp(b, k); g.position.copy(a); g.scale.setScalar(lerp(size, .92, k)); g.rotation.set(lerp(.42, .12, k), 2.5 + m * .00006, 0); g.updateMatrixWorld(); G.uEarth.value = lerp(1.25, 1.5, k);
   }
@@ -47,6 +51,7 @@ export default function (stage) {
   stage.moonAt = out => {
     const t = stage.time; const dark = smooth(13200, 13420, metre()), s = stage.s + away;
     out.copy(stage.pos).addScaledVector(stage.ahead, lerp(5.6, 2.2, dark) + Math.sin(t * .23) * .6).addScaledVector(stage.right, lerp(lerp(-4.9, 4.6, shots.little), -2.6, dark) + Math.sin(t * .31) * .4); out.y += lerp(3.4, 3.3, dark) + Math.sin(t * .47) * .3;
+    if (shots.look > .01) { spot.copy(stage.pos).addScaledVector(stage.ahead, .6).addScaledVector(stage.right, -4.4 + Math.sin(t * .31) * .3); spot.y += 1.0 + Math.sin(t * .47) * .3; out.lerp(spot, shots.look); }      // looking down she would hide behind the numbers
     // the storm has let you go: at first you still hang from her, then she comes down beside you and the lines go slack
     const hang = 1 - smooth(40, 190, stage.s); if (hang > 0) { spot.copy(stage.pos).addScaledVector(stage.ahead, 6.4).addScaledVector(stage.right, -1.5 + Math.sin(t * .31) * .5); spot.y += 7.1 + Math.sin(t * .9) * .25; out.lerp(spot, hang); }
     if (away > .5) { const k = smooth(.5, 12, away), hop = Math.abs(Math.sin(skip)); spot.set(empty.path(s) + Math.sin(skip * .5) * 4.5, empty.waterY(s) + 1.7 + hop * 7, stage.z(s)); out.lerp(spot, k); }
@@ -151,7 +156,7 @@ export default function (stage) {
   const shots = { under: 0, lake: 0, look: 0, chase: 0, little: 0, rower: 0, rings: 0 }, toward = (name, on, speed, dt) => (shots[name] += ((on ? 1 : 0) - shots[name]) * Math.min(1, dt * speed));
   stage.shot = () => {
     const end = ending.shot(); if (end) return end; const o = { side: .23 + .07 * Math.sin(stage.s / 380 + 1.2) }, mix = (k, to) => { if (k > .001) for (const n in to) o[n] = lerp(o[n] ?? { dist: 13.5, high: 4.1, pitch: -.075, fov: 45, off: 1.15 }[n], to[n], k); };
-    mix(shots.under, { pitch: .012, fov: 50, high: 3.4 }); mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.4, pitch: -.150, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
+    mix(shots.under, { pitch: .012, fov: 50, high: 3.4 }); mix(shots.rings, { fov: 50, high: 3.4, pitch: -.02 }); mix(shots.lake, { high: 8.0, pitch: -.240, dist: 15.5, fov: 48, side: .16 }); mix(shots.chase, { fov: 50, dist: 14.5, pitch: -.02, side: .12 }); mix(shots.little, { side: .40, fov: 40, pitch: -.11, dist: 12, off: 2.6 }); mix(shots.rower, { pitch: .045, fov: 52, side: .14 }); mix(shots.look, { pitch: -.66, high: 9.5, dist: 9.5, fov: 52, side: .05, off: 7.5 }); mix(smooth(DARK - 60, DARK + 160, stage.s) * (1 - smooth(14300 * U, 14600 * U, stage.s)), { dist: 11.5, high: 3.0, pitch: -.03 });
     return o;
   };
   function look(dt) { const m = metre(), d = 12030 * U - stage.s; const stays = at => stage.still > .3 && Math.abs(stage.s - at) < 40; toward("look", ask?.kind === "look" || stays(LOOK), .9, dt); toward("lake", Math.abs(stage.s - LAKE) < 330, .5, dt); toward("chase", ask?.kind === "chase" || away > 6, 1, dt); toward("little", ask?.kind === "little" || stays(LITTLE), 1, dt); toward("rower", d < 150 && d > -10, .7, dt); toward("under", kindAt(stage.s + 70) === "under" && kindAt(stage.s) === "under", .5, dt); toward("rings", kindAt(stage.s + 30) === "rings", .6, dt); }
@@ -161,7 +166,7 @@ export default function (stage) {
     get t() { return ending.t; },
     tick(dt, o) {
       if (!ending.gone) moon.grow += ((o.menu ? 1 : 1.9) - moon.grow) * Math.min(1, dt * 1.2);
-      figures.clear(); look(dt); hole(); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt, lerp(.92, .70, smooth(13150, 13480, metre())));
+      figures.clear(); look(dt); hole(dt); drift(dt); play(dt); lake(dt); small(dt); returning(dt); if (!ending.lit) { landmarks(dt); meadow(dt); watchers(dt); } ending.tick(dt); if (ending.gone) stage.skyward ??= ending.place; earth.tick(dt); cord(); wings.tick(dt, lerp(.92, .70, smooth(13150, 13480, metre())));
       const m = metre(), dark = smooth(13150, 13480, m); G.uFull.value = Math.min(1, Math.abs(openTo(stage.s + 20)) * 1.4); fell += ((ask?.kind === "falls" ? .5 + 1.6 * got("falls") : .8) - fell) * Math.min(1, dt); bloom += ((ask?.kind === "bloom" ? got("bloom") : ask?.kind === "moons" ? got("moons") : 0) - bloom) * Math.min(1, dt * .8);
       G.uAir.value.set(lerp(1, .05, dark) * (ending.gone ? 1 + G.uDawn.value.w * 6 : 1), 1 + bloom * 1.1, 1, fell);
       const hush = m > DARK / U || ending.gone; if (hush !== silent) { silent = hush; stage.quiet = stage.hush = hush; if (stage.sound) stage.sound.bare = hush; if (stage.play) stage.play.boosts = !hush && m < DARK / U; }

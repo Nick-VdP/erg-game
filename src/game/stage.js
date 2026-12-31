@@ -64,7 +64,7 @@ export class Stage {
   enter(index, metres) {
     for (const a of this.sources) for (const [k, t] of a.live) this.#leave(a, k, t);
     this.safely(() => this.actors?.dispose?.());
-    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.R.ownSky = false; this.behind = null; this.hush = false; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
+    this.sources = []; this.actors = null; this.tweak = null; this.shot = null; this.moonAt = null; this.liftBy = null; this.slopeBy = null; this.landMat = null; this.surfaceMat = null; this.R.ownSky = false; this.behind = null; this.hush = false; this.R.U.uFlash.value = 0; this.liftTo = null; this.moon.grow = this.moon.halo = 1; this.moon.dim = 0; this.moon.present = 1; this.moon.ropeOn = true; this.moon.lampOn = 1;
     for (const pair of this.chunks.values()) for (const m of pair) this.remove(m);
     this.chunks.clear(); this.waiting.clear();
     this.skyward = null; this.bare = false; this.index = index; this.w = this.home ? HOME : WORLDS[index]; this.s = metres * UNITS_PER_METRE; this.base = Math.floor(this.s / BACK) * BACK;

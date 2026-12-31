@@ -14,7 +14,6 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; backgrou
 [hidden] { display: none !important; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: var(--deep); font-size: 22px; transition: opacity .8s; z-index: 9; }
-#loading canvas { width: 150px; height: 150px; }
 .ready #loading { opacity: 0; pointer-events: none; }
 p, li { font-weight: 500; }
 b, strong { font-weight: 700; }
@@ -64,7 +63,7 @@ button.main:has(.gems) { display: flex; align-items: center; justify-content: ce
 #doors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 #doors button { position: relative; display: grid; justify-items: center; gap: 3px; min-height: 62px; padding: 6px 0; font-size: 15px; background: none; clip-path: none; color: var(--soft); }
 #doors .icon { width: 34px; height: 34px; }
-#doors .new::after, .new-dot { content: ""; position: absolute; top: 2px; right: calc(50% - 28px); width: 13px; height: 13px; background: var(--goldcut); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#doors .new::after { content: ""; position: absolute; top: 2px; right: calc(50% - 28px); width: 13px; height: 13px; background: var(--goldcut); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 #chips { position: fixed; top: calc(10px + var(--top)); left: calc(12px + var(--left)); right: calc(12px + var(--right)); display: flex; justify-content: flex-end; gap: 10px; pointer-events: none; }
 #chips button { pointer-events: auto; min-height: 48px; padding: 4px 16px; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; background: #0f3644d9; }
 #chips .icon { width: 18px; height: 18px; margin-left: -4px; }
@@ -247,6 +246,8 @@ input[type=range]::-moz-range-track { height: 10px; background: #0f3644; } input
 #tools { flex-wrap: wrap; justify-content: center; width: max-content; max-width: 58vw; }
 #tools button { min-height: clamp(64px, 9vmin, 100px); min-width: clamp(136px, 18vmin, 200px); font-size: clamp(19px, 3.4vmin, 36px); }
 #resume { display: none; flex-basis: 100%; text-align: center; font-size: calc(var(--big, 1) * clamp(22px, 8vmin, 60px)); font-weight: 700; line-height: 1.2; paint-order: stroke; -webkit-text-stroke: 8px var(--deep); }
+/* a call lies in the same place: the way on waits until it has faded, as when the boat glides past a landmark, or while the PM5 is away */
+#resume { transition: visibility 0s .4s; } #call.on ~ #tools #resume { visibility: hidden; transition: none; }
 .tools #hud .mid, .paused #hud .mid { visibility: hidden; }
 .rowing { cursor: none; } .rowing.tools, .rowing.paused { cursor: auto; }
 .tools #tools, .paused #tools { display: flex; } .paused #resume { display: block; }

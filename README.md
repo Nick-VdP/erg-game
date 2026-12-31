@@ -2,7 +2,7 @@
 
 A game played by rowing: live data from a Concept2 PM5 monitor, over Bluetooth, in a phone browser held in landscape.
 
-**Play:** https://nick-vdp.github.io/erg-game/ (Chrome on Android). The first stretch of river is playable: connect in portrait, tap Start, and row. `connection-test.html` still shows the bare numbers.
+**Play:** https://nick-vdp.github.io/erg-game/ (Chrome on Android). The whole journey is playable: connect in portrait, tap Start, and row. `connection-test.html` shows the bare numbers of the PM5, for when a connection gives trouble.
 
 | File | What it does |
 |---|---|
@@ -10,18 +10,20 @@ A game played by rowing: live data from a Concept2 PM5 monitor, over Bluetooth, 
 | `src/sim.js` | A simulated rower that sends the same bytes as a PM5 |
 | `src/screen.js` | Full screen, landscape, screen kept on |
 | `sw.js` | Keeps a whole copy of the game on the phone, for a slow network or none. A new version is taken over only once all of it has arrived |
-| `src/game/main.js`, `row.js`, `rower.js` | What ties it together; one row from Start to End; the connected or simulated rower |
+| `src/game/main.js`, `row.js`, `rower.js` | What ties it together; one row from Start to End; the connected or simulated rower, and what to do when connecting fails |
 | `src/game/screens/`, `style.css`, `draw.js` | The screens around the row, and the pictures in them |
+| `src/game/map/` | The map of the whole way: where everything lies on it, and how it is painted, one strip at a time |
 | `src/game/journey.js`, `log.js` | What is kept on the phone: a save with a second copy, older versions carried over, and every row in a few hundred characters |
-| `src/game/plans.js`, `wishes.js`, `records.js`, `medals.js`, `looks.js` | Training plans, small wishes, personal bests, medals, and the boathouse. No page in them, so they are tested alone |
+| `src/game/plans.js`, `wishes.js`, `nights.js`, `finds.js`, `records.js`, `medals.js`, `looks.js` | Training plans, small wishes, what tonight has that other nights have not, things that drift into the boat, personal bests, medals, and the boathouse. No page in them, so they are tested alone |
 | `src/game/hud.js`, `words.js`, `lessons.js`, `echo.js` | The display; calls and lines on the screen; what a new player is shown in the first rows, each thing once; a pale boat that rows one of your earlier rows beside you |
 | `src/game/play.js`, `story.js` | The rules (clean strokes, boost, crystals, power-ups, challenges) and the telling of the story. No pictures or sound, so they are tested alone |
 | `src/game/worlds/`, `src/game/actors/` | The worlds: what each place is, and what moves in it. **They hold the whole story, ending included** |
 | `src/game/course.js`, `chunk.js`, `flora.js`, `models.js`, `maths.js` | What worlds share, and the background worker that builds them 48 units at a time |
 | `src/game/stage.js`, `boat.js`, `moon.js` | What moves everywhere: boat, jointed rower, moon and rope, crystals, camera |
 | `src/game/boat-hull.js`, `boat-crew.js` | How the boat and the oars are built; the rower, whose body follows the stroke bone by bone |
-| `src/game/render.js` | Light, shadows, reflections, water, ice, sky |
-| `src/game/sound.js`, `voice.js` | Live sound and music; the spoken lines |
+| `src/game/flock.js`, `weather.js` | Many birds, fish or leaves in one go; rain |
+| `src/game/render.js`, `sharp.js` | Light, shadows, reflections, water, ice, sky; and how sharp to draw all of it, so that this phone keeps up |
+| `src/game/sound.js`, `sound/`, `voice.js` | Live sound and music, and the player's own songs; the spoken lines |
 
 How to make a world: [docs/worlds.md](docs/worlds.md).
 

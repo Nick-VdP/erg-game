@@ -139,7 +139,7 @@ export function pose(u) {
 
 /** One shape for everything that moves. empty: nobody aboard; only seat, shoes, locks and pennant. */
 export class Crew {
-  constructor(C, empty) { this.empty = empty; this.M = new Float32Array(NAMES.length * 12); this.ticks = 60; this.swing = 0; this.swung = 0; this.was = null; this.build(C); }
+  constructor(C, empty) { this.empty = empty; this.M = new Float32Array(NAMES.length * 12); this.ticks = 60; this.swing = 0; this.was = null; this.build(C); }
   build(C) {
     const B = new Skin(); B.jit = .018;
     if (!this.empty) { body(B, C); head(B, C); for (const s of [-1, 1]) { arm(B, s, C); leg(B, s, C); } }

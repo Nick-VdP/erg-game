@@ -1,6 +1,6 @@
 // The Water Stair: the falling water, the leap over each edge, spray and rainbows, the bells, whoever lives here, and the valley that shines far below.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, GreaterDepth, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, NormalBlending, PlaneGeometry, Vector3, Vector4 } from "../../../lib/three.module.min.js";
-import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
+import { clamp, h2, lerp, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "../course.js";
 import { Flock } from "../flock.js";
 import { mixMood, named } from "../render.js";
@@ -9,15 +9,15 @@ import * as S from "../worlds/stair-models.js";
 
 // ---- falling water. Flat facets like everything else, with streaks of light that run down them.
 const NOISE = `float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }`;
-const fallVS = (R, mirror) => `in vec3 position; in vec4 flow; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND} out vec3 vP; out vec2 vU; flat out vec2 vK;
-void main(){ vec3 p=(modelMatrix*vec4(position,1.)).xyz; float k=floor(flow.z); if(k==0.||k==3.) p.x+=.07*sin(flow.y*1.3-uTime*7.+flow.x*2.); vP=p; vU=flow.xy; vK=vec2(flow.z,flow.w); vec3 q=p; ${mirror ? "q.y=2.*uPlane-q.y;" : ""} q.y+=bend(q.xz); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
-const fallFS = (R, mirror) => R.COMMON + `in vec3 vP; in vec2 vU; flat in vec2 vK; out vec4 o; uniform float uPlane,uOpen; uniform vec3 uWater[3]; ${NOISE}
-void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} float kind=floor(vK.x), r=fract(vK.x), t=uTime; vec2 u=vU; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(n,uCam-vP)<0.) n=-n; float w=0., through=0.;
-  if(kind==1.){ float far=length(vP-uCam); if(far>200.) discard; float near=smoothstep(-34.,-1.,u.y), a=ns(vec2(u.x*5.5+7.,u.y*.15-t*1.05)), th=mix(.92,.69,near)+.10*smoothstep(60.,200.,far); if(a<th) discard; w=.25+.75*smoothstep(th,th+.10,a); }
-  else if(kind==2.){ if(vK.y<uOpen) discard; float a=ns(vec2(u.x*1.1+3.,u.y*.65-t*1.1))*.55+ns(vec2(u.x*2.9,u.y*1.7-t*1.7))*.45, th=.30+u.y*.040+.08*r; if(a<th) discard; w=.45+.55*smoothstep(th,th+.10,a); }
-  else { float a=ns(vec2(u.x*1.7,u.y*.20-t*1.5)), b=ns(vec2(u.x*4.9+9.,u.y*.42-t*2.6)); w=a*.6+b*.4; if(kind==3.){ if(vK.y+.10*(b-.5)<uOpen||w<.40) discard; through=1.; } w=smoothstep(.30,.60,w+.10*(r-.5)-.22*smoothstep(1.5,.0,u.y)+min(u.y,14.)*.02); w=floor(w*3.+.5)/3.; }
+const fallVS = (R, mirror) => `in vec3 position; in vec4 flow; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND} out vec3 vP; out vec2 vU; out float vE; flat out vec2 vK;
+void main(){ vE=flow.w; vec3 p=(modelMatrix*vec4(position,1.)).xyz; float k=floor(flow.z); if(k==0.||k==3.) p.x+=.07*sin(flow.y*1.3-uTime*7.+flow.x*2.); vP=p; vU=flow.xy; vK=vec2(flow.z,flow.w); vec3 q=p; ${mirror ? "q.y=2.*uPlane-q.y;" : ""} q.y+=bend(q.xz); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
+const fallFS = (R, mirror) => R.COMMON + `in vec3 vP; in vec2 vU; in float vE; flat in vec2 vK; out vec4 o; uniform float uPlane,uOpen; uniform vec3 uWater[3]; ${NOISE}
+void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} float kind=floor(vK.x), r=fract(vK.x), t=uTime; vec2 u=vU; vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(n,uCam-vP)<0.) n=-n; float w=0., through=0., cut=2.;
+  if(kind==1.){ float far=length(vP-uCam); if(far>200.) discard; float near=smoothstep(-34.,-1.,u.y), a=ns(vec2(u.x*5.5+7.,u.y*.15-t*1.05)), th=mix(.92,.69,near)+.10*smoothstep(60.,200.,far); cut=a-th; w=.25+.75*smoothstep(th,th+.10,a); }
+  else if(kind==2.){ if(vK.y<uOpen) discard; float a=ns(vec2(u.x*1.1+3.,u.y*.65-t*1.1))*.55+ns(vec2(u.x*2.9,u.y*1.7-t*1.7))*.45, th=.30+u.y*.040+.08*r+.55*max(0.,vE-1.); cut=a-th; w=.45+.55*smoothstep(th,th+.10,a); }
+  else { float a=ns(vec2(u.x*1.7,u.y*.20-t*1.5)), b=ns(vec2(u.x*4.9+9.,u.y*.42-t*2.6)); w=a*.6+b*.4; if(kind==3.){ if(vK.y+.10*(b-.5)<uOpen) discard; cut=w-.40; through=1.; } w=smoothstep(.30,.60,w+.10*(r-.5)-.22*smoothstep(1.5,.0,u.y)+min(u.y,14.)*.02); w=floor(w*3.+.5)/3.; }
   vec3 L=light(vP,n,1.), deep=mix(uWater[1],uWater[0],.45)*(.8+.4*r)*(L*.40+.09)+sky(vec3(0.,.35,-.9))*.08, lit=vec3(.84,.95,1.)*(L*.24+.15*min(uSunCol,vec3(2.1))+uSky[2]*.22+.05)*(.90+.2*r);
-  lit+=through*uSunCol*vec3(.16,.19,.20); o=vec4(haze(mix(deep,lit,w),vP,0.),1.); }`;
+  lit+=through*uSunCol*vec3(.16,.19,.20); o=vec4(haze(mix(deep,lit,w),vP,0.),cut>=1.?1.:clamp(cut/max(fwidth(cut),.0001)+.5,0.,1.)); if(o.a<.05) discard; }`;      // the edges of streaks and foam are as smooth as those of triangles: how much of a point they cover decides how many of its four samples they get
 
 /** Soft white puffs that stand between you and the light: spray and mist. Each frame: clear(), add(), done(). */
 class Mist {
@@ -58,7 +58,7 @@ class Spray {
 export default function (stage) {
   const { R, halos, moon } = stage, every = MARK_EVERY * UNITS_PER_METRE, NIGHT = named({ sky: [[.035, .055, .12], [.022, .036, .09], [.012, .022, .06], [.006, .010, .035]], sun: [.42, .66, -.40], sunCol: [.05, .08, .15], glow: [0, 0, 0], amb: .8, haze: 1.5, lamp: 3.2, stars: .25 });
   Object.assign(R.U, { uEcho: { value: 0 }, uOpen: { value: 0 }, uNight: { value: 0 }, uBow: { value: 0 } });
-  const falling = R.raw(fallVS(R, 0), fallFS(R, 0)), fallingM = R.raw(fallVS(R, 1), fallFS(R, 1)); R.addMirror(falling, fallingM);
+  const falling = R.raw(fallVS(R, 0), fallFS(R, 0), { alphaToCoverage: true }), fallingM = R.raw(fallVS(R, 1), fallFS(R, 1), { alphaToCoverage: true }); R.addMirror(falling, fallingM);
   const waterMesh = (build, mirror = false) => { const W = new S.Water(); build(W); const p = W.pack(), g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(p.position, 3)); g.setAttribute("flow", new BufferAttribute(p.flow, 4)); const m = new Mesh(g, falling); m.frustumCulled = false; m.userData.noShadow = true; m.userData.noMirror = !mirror; R.world.add(m); return m; };
   const mist = new Mist(R, 190), spray = new Spray(R), t01 = (rate, i, k = 0) => (stage.time * rate * (.8 + .4 * h2(i, k + 3)) + h2(i, k)) % 1;
   let loud = 0; const roar = (d, k) => { loud = Math.max(loud, k * Math.exp(-(((d > 0 ? d / 55 : d / 38)) ** 2))); };      // the falls, heard before they are seen
@@ -132,7 +132,7 @@ export default function (stage) {
     stage.liftBy = lift; stage.slopeBy = slope;
     dive = f ? smooth(f.bell && !f.end ? 66 : f.great || f.end ? 115 : 80, 18, f.s - s) * (f.end ? 1 : smooth(f.run + (f.great ? 34 : 16), f.run + 2, s - f.s)) : 0;
     // the camera turns round for a leap, but not before it is through the gate itself
-    const clear = !f?.bell || !stage.eye || stage.eye.z < stage.z(f.s) - 4, turn = !stage.calm && clear && ((leap && leap.power > .5) || (landed < 3.2 && hit > .5)) ? 1 : 0;
+    const clear = !f?.bell || !stage.eye || stage.eye.z < stage.z(f.s) - 4, turn = !stage.calm && clear && ((leap && leap.power > .5) || (landed < (belled ? 4.2 : 3.2) && hit > .5)) ? 1 : 0;
     swing += (turn - swing) * Math.min(1, dt * (turn ? 2.2 : 1.1));
   }
   function land(power) {
@@ -262,9 +262,9 @@ export default function (stage) {
   stage.shot = () => {
     const f = next, grand = f && f.great ? 1 : 0, here = poolAt(stage.s), k = dive * (1 - swing) * (stage.calm ? .5 : 1), foot = here.kind === "C" ? 10 : here.kind === "K" ? 12 : 14.5, base = .23 + .09 * Math.sin(stage.s / 380 + 1.2), tilt = clamp(stage.pitch * .6, -.3, .3), cave = here.cave ? smooth(here.cave.s0 - 20, here.cave.s0 + 6, stage.s) * smooth(here.cave.s1 + 22, here.cave.s1 + 6, stage.s) : 0, peer = Math.max(sees, looking ? .4 : 0), up = f?.bell && !f.end ? smooth(190, 130, f.s - stage.s) * (1 - k) * (f.s > stage.s ? 1 : 0) * (1 - swing) : 0;
     const past = f ? smooth(-9, 3, stage.s - f.s) : 0;
-    const under = belled * swing;      // after a gate it looks up from low over the water, to the bell that is still ringing
-    shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(8.2, lerp(13.5, 8, past), grand), k), lerp(4.6, 2.1, belled), swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(15, lerp(20, 12.5, past), grand), k), foot + 2 * belled, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.25, -.31, grand), k) - k * tilt * .6, lerp(-.20, .065, belled) - tilt, swing) - peer * .12 + up * .085;
-    shot.fov = lerp(45, 51, Math.max(k, swing, up)) + 10 * under; shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * 2.35, swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
+    const under = belled * swing;      // after a gate it looks up from low over the water, over the rower and between the plates of the display, to the bell that is still ringing
+    shot.high = lerp(lerp(lerp(4.3, 3.2, cave), lerp(lerp(7.1, 4.6, past), lerp(10.8, 7, past), grand), k), lerp(4.6, 2.1, belled), swing) + peer * 1.2; shot.dist = lerp(lerp(13, lerp(lerp(13.6, 11.6, past), lerp(16.6, 11.6, past), grand), k), foot + 3 * belled, swing) - peer * 1.5; shot.pitch = lerp(lerp(-.135, lerp(-.23, -.28, grand), k) - k * tilt * .6, lerp(-.20, .25, belled) - tilt, swing) - peer * .12 + up * .085;
+    shot.fov = lerp(45, 50, Math.max(k, swing, up)) + 16 * under; shot.side = lerp(lerp(base * (1 - .6 * k), -.34 * here.open, cave), swingSide * lerp(2.35, 2.98, belled), swing); shot.off = lerp(1.15 * lerp(1, here.open > 0 ? -1 : 1, cave), 0, swing); shot.roll = landed < 1 && hit > .3 ? Math.sin(landed * 26) * .012 * hit * (1 - landed) : 0;
     return shot;
   };
 

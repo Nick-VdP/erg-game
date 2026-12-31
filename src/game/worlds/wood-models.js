@@ -169,11 +169,11 @@ export function house(B, p, turn, o = {}) {
   const box = (x0, x1, y0, y1, z0, z1, col, m) => B.loft([[at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1), at(x0, y0, z1)], [at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1)]], col, [0, 1], m);
   box(-L, L, -2, e, -D, D, wall);
   for (const x of [-L, L]) { B.tri(at(x, e, -D), at(x, e, D), at(x, e + H, 0), mul(wall, .92)); const k = x > 0 ? .06 : -.06; for (const [z, y] of [[0, e + H * .34]]) { B.quad(at(x + k, y - .5, z - .5), at(x + k, y - .5, z + .5), at(x + k, y + .6, z + .5), at(x + k, y + .6, z - .5), C.amber, warm); } }
-  const rows = 4, over = .7;      // rows of tiles, with a few gone
-  for (const z of [-1, 1]) for (let i = 0; i < rows; i++) for (let k = 0; k < 6; k++) {
-    const t0 = i / rows, t1 = (i + 1) / rows + .03, x0 = lerp(-L - .5, L + .5, k / 6), x1 = lerp(-L - .5, L + .5, (k + 1) / 6), y = t => e - over * .7 + (H + over * .7 + .14) * t, w = t => z * (D + over) * (1 - t), lift = .10;
-    if (h2(k + i * 7, p[0] * 3 + z) < .05) continue;
-    B.quad(at(x0, y(t0) + lift, w(t0)), at(x1, y(t0) + lift, w(t0)), at(x1, y(t1), w(t1)), at(x0, y(t1), w(t1)), h2(i * 3 + k, p[2] + z) < .16 ? pick(C.moss) : pick(tile));
+  const rows = 6, over = .7, cols = 9;      // rows of tiles, every other row half a tile further on, with a few gone and moss from the eaves up
+  for (const z of [-1, 1]) for (let i = 0; i < rows; i++) for (let k = 0; k <= cols; k++) {
+    const t0 = i / rows, t1 = (i + 1) / rows + .03, u = v => lerp(-L - .5, L + .5, Math.min(1, Math.max(0, (v - (i % 2) * .5) / cols))), x0 = u(k), x1 = u(k + 1), y = t => e - over * .7 + (H + over * .7 + .14) * t, w = t => z * (D + over) * (1 - t), lift = .10; if (x1 - x0 < .01) continue;
+    if (i && h2(k + i * 7, p[0] * 3 + z) < .035) continue;
+    B.quad(at(x0, y(t0) + lift, w(t0)), at(x1, y(t0) + lift, w(t0)), at(x1, y(t1), w(t1)), at(x0, y(t1), w(t1)), h2(i * 3 + (k >> 1), p[2] + z) < .34 - i * .07 ? mix3(pick(C.moss), pick(tile), .35) : pick(tile));
   }
   const cx = L * .5 * (o.flip ? -1 : 1); box(cx - .5, cx + .5, e + H * .3, e + H + 1.5, -.5, .5, C.bark[1]); box(cx - .65, cx + .65, e + H + 1.5, e + H + 1.8, -.65, .65, C.wall[1]);
   for (const x of [-L * .45, L * .15]) for (const z of [-1, 1]) {      // little windows in the roof, lit by whoever still lives there
@@ -182,7 +182,6 @@ export function house(B, p, turn, o = {}) {
   }
 }
 /** The church tower, in the water up to its bell. The bell itself is drawn apart, because it swings. */
-export const BELL_UP = 1.7;
 export function spire(B, p) {
   const sq = (y, r, t = .0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => add(p, [x * r + y * t, y, z * r]));
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B.box(add(p, [x * 2.3, 1.2, z * 2.3]), [1.2, 6.4, 1.2], pick(C.wall));

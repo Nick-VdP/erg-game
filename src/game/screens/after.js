@@ -1,10 +1,10 @@
 // After the row: what it brought. Everything that matters is on the first screenful; the rest is below for those who like numbers.
-import { WORLDS, along, TOTAL } from "../worlds/index.js";
+import { WORLDS, TOTAL } from "../worlds/index.js";
 import { MARK_EVERY } from "../course.js";
 import { chosen, title } from "../plans.js";
 import { broken, clock, count, pace, remark } from "../records.js";
 import { unpack, unpackCurve } from "../log.js";
-import { MEDALS, PRIZE } from "../medals.js";
+import { PRIZE } from "../medals.js";
 import { ALL_THREE } from "../wishes.js";
 import { drawMoon, emblem, find, fullness, gem, svg, wishStar } from "../draw.js";
 import { thing } from "../finds.js";

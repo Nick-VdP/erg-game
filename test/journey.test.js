@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BROKEN, COPY, FRESH, KEY, Keeper, VERSION, migrate, anew, settle, slim, whereabouts } from "../src/game/journey.js";
+import { BROKEN, COPY, FRESH, KEY, Keeper, VERSION, anew, end, migrate, settle, slim, whereabouts } from "../src/game/journey.js";
 import { Curves, Log, fastest, metresAt, pack, thin, unpack, unpackCurve } from "../src/game/log.js";
+import { WORLDS } from "../src/game/worlds/index.js";
+import { readFileSync } from "node:fs";
 
 const LENGTHS = [15000, 15000, 15000];
 class Store { constructor(room = Infinity) { this.m = new Map(); this.room = room; } getItem(k) { return this.m.get(k) ?? null; } setItem(k, v) { let n = String(v).length; for (const [q, w] of this.m) if (q !== k) n += w.length; if (n > this.room) throw new Error("QuotaExceededError"); this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
@@ -88,4 +90,17 @@ test("a row that ends in the middle of the ending goes on from there; after it e
   j.ending = "home"; assert.equal(whereabouts(j).home, true); assert.ok(whereabouts(j).metres < 0); settle(j, r([2, 15000], { over: 1 }), LENGTHS); assert.equal(j.finished, true); assert.equal(j.ending, null); assert.deepEqual(whereabouts(j), { world: 0, metres: 0, visit: true, home: true });
   settle(j, r([0, 700], { visit: 1, home: 1 }), LENGTHS); assert.deepEqual(whereabouts(migrate(JSON.parse(JSON.stringify(j)), LENGTHS)), { world: 0, metres: 700, home: true, visit: true });
   settle(j, r([1, 700], { visit: 1 }), LENGTHS); assert.equal(whereabouts(j).home, undefined); assert.equal(j.laps, 1);
+  // the page closes right after the last line of the story: it is over, once, whether or not the row that was kept knows
+  for (const over of [{}, { over: 1 }]) { const q = Object.assign(FRESH(), { world: 2, metres: 14930, reached: 2, ending: "home" }); end(q); const back = migrate(JSON.parse(JSON.stringify(q)), LENGTHS); settle(back, r([2, 15000], over), LENGTHS); assert.deepEqual([back.finished, back.laps, back.ending], [true, 1, null]); anew(back); assert.deepEqual([back.finished, back.laps], [false, 1]); }
+});
+test("a save of every version there has been still opens with everything in it, and the journey goes on from there", () => {
+  // written by those versions themselves (named after their commits); the first two are what the player's phone really had: one row of 14 strokes. Add one here whenever the save changes
+  const saves = JSON.parse(readFileSync(new URL("./fixtures/saves.json", import.meta.url))), lengths = WORLDS.map(w => w.metres); assert.ok(Object.keys(saves).length >= 5);
+  for (const [name, kept] of Object.entries(saves)) {
+    const s = new Store(), was = JSON.parse(kept[KEY]); for (const k in kept) s.setItem(k, kept[k]); const k = new Keeper(s, lengths), j = k.load();
+    assert.equal(k.note, null, name); assert.deepEqual([j.world, j.metres, j.total, j.crystals, j.score, j.rows.length], [was.world ?? 0, was.metres, was.total ?? was.metres, was.crystals, was.score, was.rows.length], name); for (const f of ["look", "owned", "stars", "found", "medals", "seen", "settings"]) if (was[f]) assert.deepEqual(j[f], Array.isArray(was[f]) ? was[f] : { ...j[f], ...was[f] }, `${name}: ${f}`);
+    j.rows.forEach((r, i) => { for (const f in was.rows[i]) assert.deepEqual(r[f], was.rows[i][f], `${name}: row ${i}, ${f}`); if (r.t) assert.ok(unpack(r), name); });
+    const lost = k.lostRow(j.rows); assert.equal(!!lost, !!kept["erg-row"], name); if (lost) { const m = j.metres; settle(j, lost, lengths); assert.equal(j.rows.length, was.rows.length + 1); assert.ok(Math.abs(j.metres - m - lost.metres) < 2, name); }
+    assert.equal(k.save(j), true); const again = new Keeper(s, lengths).load(); assert.deepEqual([again.metres, again.total, again.rows.length], [j.metres, j.total, j.rows.length], name); const at = whereabouts(again); assert.deepEqual([at.world, at.visit], [0, false], name);
+  }
 });

@@ -1,6 +1,6 @@
 // World 3. The Drowned Wood: a flooded forest at night. She is the only light, and an even rhythm is what makes her shine.
-import { R, clamp, h2, hex, lerp, mix3, noise, pick, rr, smooth } from "../maths.js";
-import { MARK_EVERY, UNITS_PER_METRE as U, defineWorld, spread } from "../course.js";
+import { R, h2, hex, lerp, mix3, noise, pick, rr, smooth } from "../maths.js";
+import { MARK_EVERY, UNITS_PER_METRE as U, defineWorld } from "../course.js";
 import * as W from "./wood-models.js";
 const { C } = W;
 

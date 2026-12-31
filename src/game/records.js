@@ -7,7 +7,6 @@ export const far = m => (m >= 9950 ? `${Math.round(m / 1000).toLocaleString("en"
 export const count = n => Math.round(n).toLocaleString("en");
 export const pace = r => (r.metres > 0 && r.seconds > 0 ? r.seconds / r.metres * 500 : 0);
 export const perStroke = r => (r.strokes > 0 ? r.metres / r.strokes : 0);
-export const wattsAt = p => (p > 0 ? 2.8 * (500 / p) ** 3 : 0);          // Concept2's own relation between pace and power
 export const real = r => r.metres >= 200 && r.strokes >= 15;            // anything shorter was only trying out the oars
 const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 export const median = a => { const b = [...a].sort((x, y) => x - y); return b.length ? (b[(b.length - 1) >> 1] + b[b.length >> 1]) / 2 : 0; };

@@ -1,6 +1,6 @@
 # Game design
 
-What has been decided so far, and what is still a proposal.
+What was decided before anything was built, and the rules of play with their reasons. How it is made is in the [README](../README.md) and in [worlds.md](worlds.md).
 
 ## Decided by the player
 
@@ -13,7 +13,7 @@ What has been decided so far, and what is still a proposal.
 - Web app, no native app. Phone first, TV perhaps later.
 - Menus in portrait. Start goes full screen and landscape, for the phone's mount.
 
-## Proposed
+## Proposed at the time, and built
 
 Both independent brainstorms arrived at these:
 
@@ -21,7 +21,7 @@ Both independent brainstorms arrived at these:
 - Power-ups are earned by rowing well and never need a tap. Boosts multiply score, never metres.
 - Every world has its own rule, so it feels different to row and not only to look at.
 
-These worlds came before the story, so they are examples only. The story decides which ones exist:
+These worlds came before the story, so they are examples only. The story decided which ones exist (`src/game/worlds/index.js`):
 
 | World | How you travel | Its own rule |
 |---|---|---|
@@ -31,8 +31,6 @@ These worlds came before the story, so they are examples only. The story decides
 | Deep sea | Diving | Pull harder to rise, ease off to sink |
 | Ice | Between the floes | Cross in as few, long strokes as you can |
 | Space | Flying | Pull harder to climb; between pulls you drift, so long recoveries carry you far |
-
-The first version is the story's first world alone, to find out whether the game is fun.
 
 ## What the PM5 allows
 

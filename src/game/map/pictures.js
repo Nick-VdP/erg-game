@@ -1,6 +1,6 @@
 // The big moments of worlds 1 to 4 as small pictures. Each stands on (0, 0), about 130 wide and 100 high.
 import { h2 } from "../maths.js";
-import { at, box, cloud, cut, disc, falls, glow, lighter, limb, line, mix, pen, ring, shade, star } from "./brush.js";
+import { at, box, cut, disc, falls, glow, lighter, limb, line, mix, pen, ring, shade, star } from "./brush.js";
 
 // ---- who comes back in many of them
 export const NIGHT = "#0d2233", GOLD = "#ffd27a";

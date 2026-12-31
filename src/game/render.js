@@ -102,7 +102,7 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cro
   float f=1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.), F=.05+.80*pow(f,3.2); vec3 c=mix(body,rf*vec3(.90,.98,.97),F);
   { vec3 q=uLamp.xyz-vP; float m2=dot(q.xz,q.xz), k=fract(r*7.7); q=normalize(q); float gl=pow(max(dot(reflect(-v,normalize(vec3(n.x*3.6+(r-.5)*.18,1.,n.z*3.6+(k-.5)*.18))),q),0.),36.); c+=uLampCol.rgb*vec3(1.,.70,.34)*min(uLamp.w,5.)*((.005+.036*smoothstep(.50,.95,r)*(.6+.4*sin(uTime*(.6+k)+k*40.)))*exp(-m2*.036)+gl*(.04+.30*smoothstep(.55,.85,fract(r*5.7+uTime*.23)))*smoothstep(6.,15.,dist)*exp(-m2*.012))*(1.-.75*min(uSunCol.g,1.)); }
   c=mix(c,uSky[0]*vec3(1.05,1.2,1.35)*(.80+.36*r),smoothstep(80.,230.,dist)*.42);
-  vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp*smoothstep(5.,18.,dist);      // close by, where facets are large, they would look like scraps of paper
+  vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw*smoothstep(.35,.85,lum/max(dot(uSky[1],vec3(.3,.55,.15)),.001)); c+=uSunCol*.24*sp*smoothstep(5.,18.,dist);      // only where the water mirrors open sky: a tree there would hide the sun. Close by, where facets are large, they would look like scraps of paper
   // a full moon low over the water lays a path of light on it, from under her to the boat, and every facet decides for itself when to shine. uPath: its colour, how bright (0: none)
   if(uPath.w>0.){ vec2 f0=normalize(vP.xz-uCam.xz), s0=normalize(uSun.xz); float off=(f0.x*s0.y-f0.y*s0.x)/(.040+1.1/(dist+7.)), lit=exp(-off*off)*step(0.,dot(f0,s0)), on=step(.34+.40*min(1.,abs(off)),fract(r*9.1+n.x*2.+uTime*(.05+.16*fract(r*5.)))); c+=uPath.rgb*uPath.w*lit*(.10+.90*on)*smoothstep(5.,26.,dist); }
   float fo=smoothstep(0.,.03,.17+.22*fract(r*7.3)*step(.4,r)+.05*sin(uTime*1.4+vP.z*.5)+dist*.0035-d); c=mix(c,vec3(.80,.95,.90)*(L*.30+.03+.15*min(uSunCol.g,1.)),fo*.80);
@@ -129,7 +129,7 @@ export const geometry = p => {
 };
 
 export function makeRenderer(canvas) {
-  const gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", alpha: false });
+  const gl = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: "high-performance", alpha: false });      // the canvas itself only ever gets the finished picture
   gl.autoClear = false; gl.outputColorSpace = LinearSRGBColorSpace; gl.setPixelRatio(1); gl.info.autoReset = false;
   const camera = new PerspectiveCamera(42, 2, .3, 2600); camera.rotation.order = "YXZ";
   const M = () => ({ value: new Matrix4() });
@@ -183,7 +183,7 @@ export function makeRenderer(canvas) {
   const shadow = size => { const t = new WebGLRenderTarget(size, size); t.depthTexture = new DepthTexture(size, size, UnsignedIntType); t.depthTexture.compareFunction = LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = LinearFilter; return t; };
   const near = shadow(2048), far = shadow(2048);
   U.tNear.value = near.depthTexture; U.tFar.value = far.depthTexture;
-  const reflection = target(8, 8, { samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, resolveDepthBuffer: false }), frame = target(8, 8, { samples: 4, resolveDepthBuffer: false }), glow = [4, 8, 20].map(() => [target(8, 8, { depthBuffer: false }), target(8, 8, { depthBuffer: false })]);
+  const reflection = target(8, 8, { samples: 4, minFilter: LinearMipmapLinearFilter, resolveDepthBuffer: false }), frame = target(8, 8, { samples: 4, resolveDepthBuffer: false }), glow = [4, 8, 20].map(() => [target(8, 8, { depthBuffer: false }), target(8, 8, { depthBuffer: false })]);
   U.tRef.value = reflection.texture; finalU.t.value = frame.texture; glow.forEach((g, i) => { finalU["b" + i].value = g[1].texture; });
   let W = 0, Hh = 0;
   function resize(w, h) {
@@ -197,6 +197,10 @@ export function makeRenderer(canvas) {
 
   /** The four samples of every point have been made into one: the phone need not store them. */
   function forget(t) { const f = gl.properties.get(t).__webglMultisampledFramebuffer, c = gl.getContext(); if (!f) return; gl.state.bindFramebuffer(c.DRAW_FRAMEBUFFER, f); c.invalidateFramebuffer(c.DRAW_FRAMEBUFFER, [c.COLOR_ATTACHMENT0, c.DEPTH_ATTACHMENT]); }
+  /** Smaller copies of the mirror picture, for water further off: only after forget(), or the four samples would be stored after all, and no more than the two that are looked at. */
+  function soften(t) { const c = gl.getContext(); gl.state.bindTexture(c.TEXTURE_2D, gl.properties.get(t.texture).__webglTexture); c.texParameteri(c.TEXTURE_2D, c.TEXTURE_MAX_LEVEL, 2); c.generateMipmap(c.TEXTURE_2D); gl.state.unbindTexture(); }
+  /** Every pass begins with a clear, also where all of it is painted over: otherwise the phone fetches what was there before. */
+  function onto(t) { gl.setRenderTarget(t); gl.clear(); }
   const swapped = [];
   function withMaterials(map, keep, draw) {      // draw the same world with other shaders, leaving out what does not take part
     swapped.length = 0;
@@ -214,11 +218,12 @@ export function makeRenderer(canvas) {
     const mx = Math.round(rx / px) * px - rx, my = Math.round(ry / px) * px - ry;
     light.position.x += e[0] * mx + e[4] * my; light.position.y += e[1] * mx + e[5] * my; light.position.z += e[2] * mx + e[6] * my; light.updateMatrixWorld();
     matrix.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse);
-    gl.setRenderTarget(t); gl.clear();
-    withMaterials(DEPTH, m => !m.userData.noShadow && (!m.userData.s || Math.abs(m.userData.s() - centre.z) < reach), () => gl.render(world, light));
+    onto(t); withMaterials(DEPTH, m => !m.userData.noShadow && (!m.userData.s || Math.abs(m.userData.s() - centre.z) < reach), () => gl.render(world, light));
+    const c = gl.getContext(); c.invalidateFramebuffer(c.FRAMEBUFFER, [c.COLOR_ATTACHMENT0]);      // only how far everything is from the light is wanted, not a white picture of it
   }
   let farAt = new Vector3(1e9, 0, 0), farSun = new Vector3(), farAge = 0;
   const nearC = new Vector3(), farC = new Vector3();
+  canvas.addEventListener("webglcontextrestored", () => farAt.set(1e9, 0, 0));      // the far shadows went with everything else
 
   /** Shaders are made ready as soon as they are known, mostly behind the fade into a world. Otherwise the picture stumbles when a thing is seen for the first time. */
   function makeReady() { const s = new Scene(); for (const m of unready.splice(0)) s.add(new Mesh(quad, m)); gl.compile(s, camera); }
@@ -232,16 +237,16 @@ export function makeRenderer(canvas) {
     uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
     skies.visible = !R.ownSky;
     if (water.children.length) {      // no water, no mirror
-      water.visible = fx.visible = sky[0].visible = false; sky[1].visible = true; gl.setRenderTarget(reflection); gl.clear();
-      withMaterials(MIRROR, m => !m.userData.noMirror && (!m.userData.s || Math.abs(m.userData.s() - camera.position.z) < 270), () => gl.render(all, camera)); forget(reflection);
+      water.visible = fx.visible = sky[0].visible = false; sky[1].visible = true; onto(reflection);
+      withMaterials(MIRROR, m => !m.userData.noMirror && (!m.userData.s || Math.abs(m.userData.s() - camera.position.z) < 270), () => gl.render(all, camera)); forget(reflection); soften(reflection);
     }
-    water.visible = fx.visible = sky[0].visible = true; sky[1].visible = false; gl.setRenderTarget(frame); gl.clear(); gl.render(all, camera); forget(frame);
+    water.visible = fx.visible = sky[0].visible = true; sky[1].visible = false; onto(frame); gl.render(all, camera); forget(frame);
     glow.forEach(([a, b], i) => {
       const src = i ? glow[i - 1][1] : frame, w = a.width, h = a.height;
-      blurU.t.value = src.texture; blurU.th.value = i ? 0 : 1.25; blurU.d.value.set(1 / w, 0); gl.setRenderTarget(a); blur.draw();
-      blurU.t.value = a.texture; blurU.th.value = 0; blurU.d.value.set(0, 1 / h); gl.setRenderTarget(b); blur.draw();
+      blurU.t.value = src.texture; blurU.th.value = i ? 0 : 1.25; blurU.d.value.set(1 / w, 0); onto(a); blur.draw();
+      blurU.t.value = a.texture; blurU.th.value = 0; blurU.d.value.set(0, 1 / h); onto(b); blur.draw();
     });
-    gl.setRenderTarget(null); final.draw();
+    onto(null); final.draw();
   }
   function setMood(m) {
     U.uSun.value.set(...m.sun); U.uSunCol.value.set(...m.sunCol); U.uGlow.value.set(...m.glow); m.sky.forEach((c, i) => U.uSky.value[i].set(...c));

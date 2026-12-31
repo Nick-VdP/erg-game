@@ -92,8 +92,8 @@ export function vault(B, s0, len, { centre, mid, wide, high, low, ribs = 25, dep
 const BODY = {
   tower: [[.86, 0, .6], [1.02, .07, 1], [.90, .28, 1], [1.0, .44, 1.1], [.84, .60, 1], [.90, .74, 1.2], [.70, .90, 1.2], [.36, 1.0, 1], [0, 1.03, .5]],
   heap: [[.55, .02, 0], [1.02, 0, .2], [1.10, .10, .8], [1.02, .32, 1.2], [.84, .56, 1.3], [.60, .80, 1.3], [.28, .97, 1.1], [0, 1.02, .6]],
-  anvil: [[.95, 0, .6], [.80, .10, .9], [.62, .32, 1], [.58, .54, 1], [.68, .72, .8], [.98, .81, .7], [1.65, .87, .8], [2.45, .915, .6], [2.80, .94, .3], [2.72, .965, .35], [2.1, .99, .5], [1.35, 1.01, .6], [.95, 1.03, 1], [.74, 1.09, 1.2], [.36, 1.16, 1.1], [0, 1.18, .5]],
-  nimbus: [[.0, -.05, .8], [.55, -.08, 1.2], [.95, -.03, 1.1], [1.12, .06, .8], [1.10, .18, .9], [1.0, .34, 1.2], [.84, .54, 1.4], [.60, .76, 1.4], [.30, .94, 1.3], [0, 1.0, .7]],
+  anvil: [[.95, 0, .6], [.80, .10, .9], [.64, .30, 1], [.62, .48, 1.1], [.76, .62, 1.1], [1.08, .73, 1.1], [1.52, .82, 1], [2.0, .89, .8], [2.34, .935, .5], [2.30, .975, .5], [1.86, 1.01, .7], [1.34, 1.04, .9], [.98, 1.08, 1.1], [.72, 1.14, 1.2], [.36, 1.20, 1.1], [0, 1.22, .5]],
+  shelf: [[0, -.34, .8], [.40, -.40, 1.4], [.78, -.30, 1.4], [1.04, -.08, 1.2], [1.14, .16, 1.1], [1.02, .42, 1.2], [.74, .62, 1.2], [.38, .74, 1], [0, .78, .6]],
 };
 /**
  * at: its foot. h: how high, R: how wide. lean: how far its crown stands off, [x, z]. big: how large its heads are; puff: how far they bulge; flat: how much narrower it is along the way; drift: how far the wind has blown its anvil to one side; round: how round its heads are, see heads().
@@ -115,6 +115,12 @@ export function mass(B, at, h, R, { body = "tower", lean = [0, 0], big = Math.ma
 export function cumulus(B, at, h, R, seen) {
   const turn = rr(0, 6.28), o = { body: "heap", big: clamp(R * .62, 3, 9), puff: clamp(R * .30, 1.3, 4.6), round: .85, seen }; mass(B, at, h, R * .74, o); mass(B, [at[0] + rr(-.25, .25) * R, at[1] + h * .52, at[2] + rr(-.25, .25) * R], h * .78, R * .46, o);
   for (let i = 0; i < 4; i++) { const a = turn + i * 1.571 + rr(-.35, .35), q = R * rr(.38, .56); mass(B, [at[0] + Math.cos(a) * R * .74, at[1], at[2] + Math.sin(a) * R * .66], h * rr(.34, .62), q, o); }
+}
+/** A cloud that carries rain: long, low and heavy, with a rag of a belly and heads of every size along its back. */
+export function raincloud(B, at, R) {
+  mass(B, at, R * .46, R, { body: "shelf", flat: .66, cell: R * .10, big: R * .36, puff: R * .15, round: .5 }); const high = Math.floor(rr(0, 4));
+  for (let i = 0; i < 5; i++) { const u = lerp(-.78, .78, i / 4) + rr(-.09, .09), k = i === high ? 1 : rr(.34, .72) * (1 - .35 * Math.abs(u)); mass(B, [at[0] + u * R, at[1] + R * .06, at[2] + rr(-.26, .20) * R], R * .84 * k, R * (.22 + .24 * k), { body: "heap", cell: R * .085, big: R * (.12 + .16 * k), puff: R * (.05 + .09 * k), round: .8, seen: n => n[1] > -.5 }); }
+  for (let i = 0; i < 4; i++) wisp(B, [at[0] + rr(-.8, .8) * R, at[1] - R * rr(.18, .30), at[2] + rr(-.3, .4) * R], R * rr(.06, .13));
 }
 /** Plates of smooth cloud piled up by the wind, one over the other; flat on top. */
 export function plates(B, at, h, R, count, { lean = [0, 0], seen = null } = {}) {

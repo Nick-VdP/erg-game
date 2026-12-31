@@ -91,7 +91,7 @@ export class Band {
   // ---- which world
   enter(id) {
     const s = this.score = SCORES[id] || SCORES.river; this.id = SCORES[id] ? id : "river";
-    this.clear(); this.way = -1; this.left = 0; this.hold = 0; this.place = 0; this.song = -1; this.due = 9; this.arcs = []; this.arc = []; this.passage = "open"; this.shape = SHAPES.open; this.boosted = 0; this.line = LINES[0]; this.lineAt = 0; this.climbed = 0; this.rung = 0; this.nextRung = 0; this.nextCall = 9; this.sung = this.progress >= s.herFrom; this.second = false; this.heat = Math.min(this.heat, .25); this.carried = this.boost;        // a new world begins softly, even in the middle of a boost
+    this.clear(); this.way = -1; this.left = 0; this.hold = 0; this.place = 0; this.song = -1; this.due = 9; this.arcs = []; this.arc = []; this.passage = "open"; this.shape = SHAPES.open; this.boosted = 0; this.line = LINES[0]; this.lineAt = 0; this.rung = 0; this.nextRung = 0; this.nextCall = 9; this.sung = this.progress >= s.herFrom; this.second = false; this.heat = Math.min(this.heat, .25); this.carried = this.boost;        // a new world begins softly, even in the middle of a boost
     this.hers = .115 / (1 + 2 * s.rooms[1]);      // the far room makes long pure tones louder
     this.near.gain.setTargetAtTime(s.rooms[0], this.ctx.currentTime, .8); this.far.gain.setTargetAtTime(s.rooms[1], this.ctx.currentTime, .8);
     this.chord = s.ways[0][0].map(x => pitch(s, x)); this.steps = s.ways[0][0]; this.pools = s.layers.map(() => []); this.picked = s.layers.map(() => 0); this.ladder = pool(s, s.steps, s.low, s.high); this.#tune();

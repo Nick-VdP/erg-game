@@ -18,7 +18,7 @@ const AWAY = 2, GONE = 6;              // seconds without a packet: the connecti
 const COLD = 60, WON = 15;           // seconds in which nobody is asked for many strong pulls, and crystals for a challenge
 const STAR = 15, fresh = () => ({ strokes: 0, clean: 0, won: 0, run: 0 });
 const DRINK = 5, DRIFT = 16;         // seconds after a pause has been noticed until the way out is shown; and where resting is part of the rowing
-const LAST = 150, AFTER = 6;         // metres before the end of a world, and seconds after a challenge, that belong to what is seen there
+const LAST = 150, AFTER = 6;         // metres before the end of a world, and seconds after a challenge, a landmark or the way into a world, that belong to what is seen there
 const END = [WORLDS.length - 1, WORLDS.at(-1).metres];      // where the journey is while the story comes home
 /** Three stars for the way to a landmark: for getting there, for a challenge finished or twenty clean strokes in a row, and for four clean ones in five. Never for strength or speed. */
 export const starsFor = q => 1 + (q.strokes >= 30 && q.clean / q.strokes >= .8 ? 1 : 0) + (q.won > 0 || q.run >= 20 ? 1 : 0);
@@ -29,7 +29,7 @@ export class Row {
    * arrived(world): the story has moved on. ending(part): how far the ending has come. finished(): it is over. at.home: on Home River after the story.
    */
   constructor(game, { at, visit = false, plan, wishes = [], night = {}, stars = {}, stretch = null, arrived = () => {}, ending = () => {}, finished = () => {} }) {
-    Object.assign(this, { game, visit, wishes, night, stars, arrived, ending, finished, home: !!at.home, world: at.world, base: at.metres, from: at.home && !visit ? END : [at.world, at.metres], offset: 0, first: null, last: null, time: 0, rowed: 0, planned: 0, hole: null, packet: now(), hinted: 0, bonus: 0, starred: [], stretch: stretch && stretch.world === at.world && stretch.i === Math.floor(at.metres / MARK_EVERY) ? { ...stretch } : fresh(), rates: [], hearts: [], passed: 0, over: false, clock: 0, phase: null, pull: .9, stopped: null, teaching: false, told: false, level: 0 });
+    Object.assign(this, { game, visit, wishes, night, stars, arrived, ending, finished, home: !!at.home, world: at.world, base: at.metres, from: at.home && !visit ? END : [at.world, at.metres], offset: 0, first: null, last: null, time: 0, rowed: 0, planned: 0, hole: null, packet: now(), hinted: 0, bonus: 0, starred: [], stretch: stretch && stretch.world === at.world && stretch.i === Math.floor(at.metres / MARK_EVERY) ? { ...stretch } : fresh(), passed: 0, over: false, clock: 0, phase: null, pull: .9, stopped: null, teaching: false, told: false, level: 0 });
     this.erg = new Erg(); this.play = new Play(); this.play.night = night; this.plan = new Plan(plan); this.log = new Log(); this.curves = new Curves(); this.lines = []; this.watts = [];
     this.closed = false; game.stage.plain = false; this.#rower(); this.#rules(); this.#goals(); this.#tell(); if (at.ending || (this.home && !visit)) this.#close();
   }
@@ -136,7 +136,7 @@ export class Row {
       voice.queue.length = 0; voice.say(e.detail.say, !!e.detail.say); stage.event("end");         // and lines that were still waiting are not told in the next world
       if (this.home) { stage.cross(0, "mist", () => { this.offset = this.erg.state.metres; this.base = 0; this.#tell(); }, { home: true }); return; }       // your own river has no end
       if (this.world === WORLDS.length - 1) return;             // the last world ends the story in its own time: see actors/empty-ending.js
-      stage.cross(next, e.detail.crossing, () => { this.offset = this.erg.state.metres; this.base = 0; this.world = next; if (!this.visit) this.arrived(next); this.#tell(); words.call(this.w.name, "gold", 5, 3); sound.play("world"); });
+      stage.cross(next, e.detail.crossing, () => { this.offset = this.erg.state.metres; this.base = 0; this.world = next; if (!this.visit) this.arrived(next); this.#tell(); this.after = Math.max(this.after ?? 0, this.time + 2 * AFTER); words.call(this.w.name, "gold", 5, 3); sound.play("world"); });
     });
     stage.event("enter", { metres: this.base });
   }
@@ -168,7 +168,7 @@ export class Row {
   /** And after it has moved: landmarks, hints, the display. */
   show(t) {
     const { play, erg, w } = this, { stage, sound, words, hud, echo, lessons } = this.game, s = erg.state, metres = this.place, i = Math.floor(metres / MARK_EVERY) + 1, left = Math.max(0, i * MARK_EVERY - metres), c = this.closed ? null : play.challenge;      // at the end of the story there is nothing to count
-    if (i - 1 > this.reached && i - 1 <= Math.ceil(w.metres / MARK_EVERY)) { this.reached = i - 1; this.passed++; const stars = this.#star(i - 1), name = stage.quiet ? w.markName(i - 1) : `${w.markName(i - 1)} ${stars}`; if (!stage.hush && !this.closed) { if (!this.#call(name, "gold", 4, 1, stage.quiet ? [] : ["stars", 2, "Stars for the way here"])) this.#news(name, "gold", 4, 2, null, 20); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); } play.score += 500; stage.event("mark", i - 1); }
+    if (i - 1 > this.reached && i - 1 <= Math.ceil(w.metres / MARK_EVERY)) { this.reached = i - 1; this.passed++; this.after = Math.max(this.after ?? 0, this.time + AFTER + 1); const stars = this.#star(i - 1), name = stage.quiet ? w.markName(i - 1) : `${w.markName(i - 1)} ${stars}`; if (!stage.hush && !this.closed) { if (!this.#call(name, "gold", 4, 1, stage.quiet ? [] : ["stars", 2, "Stars for the way here"])) this.#news(name, "gold", 4, 2, null, 20); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); } play.score += 500; stage.event("mark", i - 1); }
     // the first big ones: three marks that fill, instead of a hint that is gone
     this.teaching = !!lessons?.fresh("big", 2) && !lessons.beat && play.boosts && play.boost <= 0 && !play.ready && !c && !this.still && stage.nextBig < 64; this.told ||= this.teaching;
     if (!this.teaching && stage.nextBig < 66 && stage.nextBig > 44 && play.run < CATCH_STREAK && play.boost <= 0 && !c && !this.still && t - this.hinted > 20) { this.hinted = t; this.#aside(`${CATCH_STREAK} clean strokes catch it`, "", 3); }

@@ -43,7 +43,7 @@ const halfWidth = s => {
 const waterY = s => 13 * smooth(EDGE - 520, EDGE + 40, s) ** 1.4;
 const SNOW = { snow: .50, waves: .40, glass: .12, bergs: .26, harbour: .46, flowers: .52, needles: .30, ridges: .50, yard: .5 };
 /** How much snow lies on the ice (0 to 1), or below zero: how clear it is, down to the bottom. */
-const dry = s => { const clear = Math.max(smooth(WHALE - 170, WHALE - 60, s) * smooth(WHALE + 330, WHALE + 220, s) * .8, smooth(HERE - 90, HERE - 20, s) * smooth(HERE + 420, HERE + 330, s)), still = smooth(9000 * U, 9120 * U, s) * smooth(10500 * U, 10400 * U, s); return lerp(blend(SNOW, s) * (1 - .8 * still), -1, clear); };
+const dry = s => { const clear = Math.max(smooth(WHALE - 170, WHALE - 60, s) * smooth(WHALE + 370, WHALE + 170, s) * .8, smooth(HERE - 110, HERE - 10, s) * smooth(HERE + 450, HERE + 190, s)), still = smooth(9000 * U, 9120 * U, s) * smooth(10500 * U, 10400 * U, s); return lerp(blend(SNOW, s) * (1 - .8 * still), -1, clear); };
 const kept = s => Math.abs(s - WHALE) < 200 || (s > 8950 * U && s < 10900 * U) || Math.abs(s - GREAT) < 220 || Math.abs(s - WALL) < 60 || s > 14350 * U;
 
 // ---- the ground
@@ -164,7 +164,7 @@ function light(s) {
 // ---- what this place asks for. Few strokes, and long ones; only once does it want force.
 const asks = [
   [130, "glide", "soft", 3, "3 long glides", "Like that", "See how far the light runs after one pull."],
-  [1555, "bolt", "hold", 5, "5 equal pulls", "At last", "That lightning never landed. Help it down."],
+  [1608, "bolt", "hold", 5, "5 equal pulls", "At last", "That lightning never landed. Help it down."],
   [2432, "beam", "even", 6, "6 even strokes", "Round it goes", "That lamp stopped in the middle of its turn."],
   [3440, "north", "soft", 5, "5 long glides", "All yours", "The sky moves when you do."],
   [WHALE / U, "whale", "rest", 8, "Rest. Look down.", "It came to see"],

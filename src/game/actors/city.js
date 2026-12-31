@@ -2,7 +2,7 @@
 import { AdditiveBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, PlaneGeometry, Quaternion, Vector2, Vector3, Vector4 } from "../../../lib/three.module.min.js";
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { CHUNK, MARK_EVERY, UNITS_PER_METRE } from "../course.js";
-import city, { BREAK, CHILD, DRAGONS, END, GLOBE, LAST, RACES, beside, crowd, look, lots, operas, towerAt } from "../worlds/city.js";
+import city, { BREAK, CHILD, DRAGONS, END, GLOBE, RACES, beside, crowd, look, lots, operas, towerAt } from "../worlds/city.js";
 import * as T from "../worlds/city-models.js";
 
 // ---- the city's own paint. Like the usual one, but what shines wakes, breathes and goes dark together.
@@ -16,8 +16,9 @@ const vs = ({ mirror = 0, inst = 0 } = {}) => R => `in vec3 position; in vec3 nr
 out vec3 vP; flat out vec3 vN; out vec3 vC; out vec4 vM; out float vA; flat out float vT; ${inst ? "flat out vec4 vI;" : ""}
 void main(){ bool own=mat.w>=.39; mat4 m=modelMatrix${inst ? "*instanceMatrix" : ""}; vec3 p=sway((m*vec4(position,1.)).xyz,own?mat.y*.6:mat.w*2.5); vP=p; vN=normalize(mat3(m)*nrm); vC=col.rgb*col.rgb; vA=col.a; vM=vec4(mat.x*8.,own?0.:mat.y,mat.z,own?1.:0.); vT=clamp((mat.w-.4)/.6,0.,1.); ${inst ? "vI=tint;" : ""}
   vec3 q=p; ${mirror ? "q.y=2.*uPlane-q.y;" : ""} q.y+=bend(q.xz); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`;
+// Only what is painted white or grey takes the colour of its own: a face stays a face
 const fs = ({ mirror = 0, inst = 0 } = {}) => R => R.COMMON + CITY + `uniform float uPlane; in vec3 vP; flat in vec3 vN; in vec3 vC; in vec4 vM; in float vA; flat in float vT; ${inst ? "flat in vec4 vI;" : ""} out vec4 o;
-void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 n=normalize(vN), e=uCam; ${mirror ? "e.y=2.*uPlane-e.y;" : ""} vec3 v=normalize(e-vP); if(dot(n,v)<0.) n=-n; vec3 C=vC${inst ? "*vI.rgb" : ""}, L=light(vP,n,vA)+blast(vP,n), c;
+void main(){ ${mirror ? "if(vP.y<uPlane-.02) discard;" : ""} vec3 n=normalize(vN), e=uCam; ${mirror ? "e.y=2.*uPlane-e.y;" : ""} vec3 v=normalize(e-vP); if(dot(n,v)<0.) n=-n; vec3 C=vC${inst ? "*mix(vec3(1.),vI.rgb,smoothstep(.12,.04,max(vC.r,max(vC.g,vC.b))-min(vC.r,min(vC.g,vC.b))))" : ""}, L=light(vP,n,vA)+blast(vP,n), c;
   if(vM.w>.5) c=C*L*.10+sky(reflect(-v,n))*.05+C*vM.x*${inst ? "vI.a*" : ""}lamp(vP,vT,vM.z);
   else { c=C*(L+vec3(1.,.56,.24)*vM.x*warmth(vP)); if(vM.y>0.){ vec3 r=reflect(-v,n); c+=sky(r)*vM.y*(.05+.5*pow(1.-max(dot(n,v),0.),4.)); } }
   o=vec4(haze(c,vP,vM.z),1.); }`;
@@ -26,7 +27,7 @@ const peopleVS = mirror => R => `in vec3 position; in vec3 nrm; in vec4 col,mat;
 out vec3 vP; out vec3 vN; out vec3 vC; float hash(float a){ return fract(sin(a*91.7)*437.58); }
 void main(){ float ph=dress.w*6.283, near=length((modelMatrix*vec4(place.xyz,1.)).xz-uBoat.xy), joy=clamp(uCheer.x*smoothstep(78.,18.,near)*(.6+.8*hash(dress.w))+uCheer.y*step(.86,hash(dress.w+3.))*smoothstep(60.,20.,near),0.,1.); float beat=uTime*(5.+2.5*hash(dress.w+1.))+ph;
   vec3 p=position, n=nrm; vec4 own=vec4(hash(dress.w+7.),hash(dress.w+8.),hash(dress.w+9.),hash(dress.w+11.)); float top=2.12;      // no two alike: tall or short, slight or stout, and what they wear on their heads
-  bool arm=mat.w>.5, crown=col.r<.42&&position.y>1.35; if(crown&&position.y>top) p.y=top+(position.y-top)*mix(.25,2.1,own.x*own.x); if(crown) p.xz*=mix(.86,1.45,own.y*own.y);
+  bool arm=mat.w>.5, crown=col.r<.42&&position.y>1.35&&mat.z<.5; if(crown&&position.y>top) p.y=top+(position.y-top)*mix(.25,2.1,own.x*own.x); if(crown) p.xz*=mix(.86,1.45,own.y*own.y); if(crown&&col.r<.30) p.z=max(p.z,-.12-.6*max(0.,position.y-2.12));
   if(!arm&&position.y<1.7) p.xz*=mix(.86,1.32,own.z*own.z); p.y*=mix(.88,1.13,own.w); if(mat.w>.5){ float s=sign(p.x), a=s*joy*(2.55+.42*sin(beat*1.6)); vec2 o=vec2(s*.31,1.6)*place.w; vec2 q=p.xy-o; p.xy=o+vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); n.xy=vec2(n.x*cos(a)-n.y*sin(a),n.x*sin(a)+n.y*cos(a)); }
   p.x+=p.y*.05*sin(uTime*1.3+ph); p.y+=joy*abs(sin(beat))*.62;
   vec3 at=(modelMatrix*vec4(place.xyz,1.)).xyz; vec2 f=normalize(uLamp.xz-at.xz); f=normalize(f+.5*vec2(sin(ph),cos(ph)));      // the front of a person is -z
@@ -155,18 +156,18 @@ export default function (stage) {
   const loss = () => lerp(.02, .34, stage.s / END);
   const sunk = out => { const t = stage.time, k = faded - .3; out.copy(stage.pos).addScaledVector(stage.ahead, -(5.7 + stage.moon.size + .6 * k)).addScaledVector(stage.right, Math.sin(t * .37) * .5).setY(stage.pos.y + 1.75 + stage.moon.size * .4 - .7 * k + Math.sin(t * 1.1) * .13); }; sunk.clear = true;
   function she(dt) {
-    faded = clamp(faded - dt * .004 * (faded > loss() + .15 ? 1 : 0)); if (gone) return;
+    faded = clamp(faded - dt * .004 * (faded > loss() + .15 ? 1 : 0)); stage.moon.halo = gone ? 1 : .58; if (gone) return;      // among so many lamps her glow would only lie over the rower like fog
     stage.moon.dim = .93 * faded; U.uMoon.value.z *= 1 - .78 * faded; U.uMoonCol.value.set(lerp(1.35, .62, faded), lerp(1.16, .66, faded), lerp(.84, .78, faded)); stage.moon.present = 1 - .42 * faded; const calm = (stage.kinds?.back ?? 0) + (stage.kinds?.garden ?? 0); stage.sound?.hum?.(.5 * calm * (1 - faded));
     stage.moonAt = faded > .3 && stage.still < 3 ? sunk : null;
   }
 
-  // ---- the towers of the quarters. Seen from a kilometre away, drawn nearer and smaller; the crown wakes when you arrive
+  // ---- the towers of the quarters. Seen from a kilometre away, drawn nearer and smaller; the crown wakes while it can still be seen: right below it, it is far above the picture
   const every = MARK_EVERY * UNITS_PER_METRE;
   stage.along((s0, s1) => { const out = []; for (let i = Math.max(1, Math.ceil((s0 - 40) / every)); i * every + 40 < s1 && i < 15; i++) out.push({ s: i * every + 40, i }); return out; }, {
-    ahead: 2060, behind: 130, make: p => { seed(300 + p.i); const m = [0, 1].map(k => stage.mesh(B => T.belfry(B, p.i, k === 1), { mat: paint.solid, shadow: false })); return { m, on: stage.s > p.s - 40 ? 1 : 0 }; }, drop: t => t.m.forEach(m => stage.remove(m)),
+    ahead: 2060, behind: 130, make: p => { seed(300 + p.i); const m = [0, 1].map(k => stage.mesh(B => T.belfry(B, p.i, k === 1), { mat: paint.solid, shadow: false })); return { m, on: stage.s > p.s - 200 ? 1 : 0 }; }, drop: t => t.m.forEach(m => stage.remove(m)),
     tick(t, p, d, dt) {
-      const q = towerAt(p.i), D = Math.max(d, 1), near = D < 300 ? D : 300 + 150 * (1 - Math.exp(-(D - 300) / 700)), size = D < 300 ? 1 : (near / D) ** .5, x = lerp(city.centre(stage.s + near) + (q.x - city.centre(q.s)), q.x, D < 300 ? 1 : smooth(480, 300, D)), z = stage.z(stage.s + (d < 1 ? d : near)); if (d < 44 && t.on < 1) t.on = Math.min(1, t.on + dt * .8);
-      t.m.forEach((m, k) => { m.position.set(x, 1, z); m.scale.setScalar(size); m.rotation.y = q.side * -.5; m.visible = k === 0 || t.on > 0; }); if (t.on > 0 && dark < 0) halos.add(x, 1 + 38.4 * size, z, (9 + 12 * (1 - t.on)) * size, [1, .74, .40], .75 * t.on + (t.on < 1 ? .8 : 0));
+      const q = towerAt(p.i), D = Math.max(d, 1), near = D < 300 ? D : 300 + 150 * (1 - Math.exp(-(D - 300) / 700)), size = D < 300 ? 1 : (near / D) ** .5, x = lerp(city.centre(stage.s + near) + (q.x - city.centre(q.s)), q.x, D < 300 ? 1 : smooth(480, 300, D)), z = stage.z(stage.s + (d < 1 ? d : near)); if (d < 200 && t.on < 1) t.on = Math.min(1, t.on + dt * .5);
+      t.m.forEach((m, k) => { m.position.set(x, 1, z); m.scale.setScalar(size); m.rotation.y = q.side * -.5; m.visible = k === 0 || t.on > 0; }); if (t.on > 0 && dark < 0) halos.add(x, 1 + 38.4 * size, z, (9 + 12 * (1 - t.on)) * size, [1, .74, .40], .75 * t.on + 3.4 * t.on * (1 - t.on));
     },
   });
   // The tower at the heart, over the roofs for the whole of the way, and the rest of the city round about.
@@ -254,7 +255,7 @@ export default function (stage) {
   }
 
   // ---- the night it all goes out
-  let gone = START > BREAK ? stage.time - 99 : 0, voice = 0, sighed = false; const sink = keep(many(quad, 1, {}, paint.sink, R.fx)), loose = stage.rope(16, .035, [.72, .56, .36]), drop = new Vector3(), fall = new Vector3(); sink.geometry.instanceCount = 1; sink.visible = false; sink.renderOrder = 9; let wet = 0, deep = 0, left = 0;
+  let gone = START > BREAK ? stage.time - 99 : 0, voice = 0, sighed = false; const sink = keep(many(quad, 1, {}, paint.sink, R.fx)), loose = stage.rope(16, .030, [.74, .58, .36]), drop = new Vector3(), fall = new Vector3(); sink.geometry.instanceCount = 1; sink.visible = false; sink.renderOrder = 9; let wet = 0, deep = 0, left = 0;
   if (gone) { stage.quiet = true; stage.moon.present = stage.moon.shown = 0; stage.moon.ropeOn = false; }
   function snap() {      // it breaks while you pull, on the hardest pull of all
     gone = stage.time; left = stage.s; stage.behind = 140; drop.copy(stage.moon.pos); fall.set(0, 1.6, 0).addScaledVector(stage.ahead, stage.speed * .5); stage.moon.ropeOn = false; stage.burst(a.copy(stage.pos).addScaledVector(stage.ahead, -4.5).setY(1), [1, .85, .6], 40, 5); sound("snap", 1); wish = null; cheer = .15; beat = 0;

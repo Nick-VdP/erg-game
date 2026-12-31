@@ -1,9 +1,9 @@
 // The journal: this week, what you have rowed, your best times, whether you are getting better, every row, and the medals.
 import { WORLDS } from "../worlds/index.js";
-import { RECORDS, bests, clock, count, far, goodWeeks, pace, perStroke, real, totals, trend, weeks } from "../records.js";
+import { RECORDS, bests, clock, count, far, goodWeeks, pace, perStroke, totals, trend, weeks } from "../records.js";
 import { unpack } from "../log.js";
 import { MEDALS } from "../medals.js";
-import { FINDS, foundIn, thing } from "../finds.js";
+import { FINDS, thing } from "../finds.js";
 import { emblem, find, wishStar } from "../draw.js";
 import { bars, line, spark } from "./charts.js";
 import { day, h, pic, pick } from "./ui.js";

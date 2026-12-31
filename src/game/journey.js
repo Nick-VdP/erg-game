@@ -31,7 +31,7 @@ export function migrate(raw, worlds) {
   const rowed = j.rows.reduce((a, r) => a + r.metres, 0);
   j.total = Math.max(num(raw.total), raw.total ? 0 : Math.max(rowed, j.metres));
   j.crystals = Math.floor(num(raw.crystals)); j.score = num(raw.score); j.earned = Math.max(num(raw.earned), j.crystals);
-  j.reached = Math.floor(Math.max(num(raw.reached, 0, 0, last), j.world)); j.finished = !!raw.finished; j.laps = Math.floor(num(raw.laps));
+  j.reached = Math.floor(Math.max(num(raw.reached, 0, 0, last), j.world)); j.finished = !!raw.finished; j.laps = Math.max(Math.floor(num(raw.laps)), j.finished ? 1 : 0);
   j.visit = raw.visit && typeof raw.visit === "object" && num(raw.visit.world, -1) >= 0 && raw.visit.world <= j.reached ? { world: Math.floor(raw.visit.world), metres: num(raw.visit.metres, 0, 0, worlds[Math.floor(raw.visit.world)]), ...(raw.visit.home ? { home: true } : {}) } : null;
   j.stretch = raw.stretch && typeof raw.stretch === "object" ? raw.stretch : null;
   for (const k of ["medals", "look", "seen", "plan", "stars", "found"]) j[k] = { ...FRESH()[k], ...object(raw[k]) };
@@ -98,6 +98,8 @@ export class Keeper {
   }
 }
 
+/** The story has come to its end. It counts once, at the moment it is told or else with the row it was rowed in, whichever is kept first. */
+export function end(j) { if (!j.finished) j.laps++; j.finished = true; j.ending = null; }
 /** Adds a finished row to the journey, and moves the journey on unless it was only a visit to a place rowed before. worlds: the length of each, in metres. */
 export function settle(j, r, worlds = []) {
   let { over, to, stretch, finds, ...kept } = r; const gained = r.crystals + (r.bonus || 0), found = find(j, r, finds || 1);
@@ -106,7 +108,7 @@ export function settle(j, r, worlds = []) {
   // stopped just as the next world was coming into view: that is where the next row begins
   if (to[1] >= worlds[to[0]]) to = r.visit ? [to[0], 0] : to[0] < worlds.length - 1 ? [to[0] + 1, 0] : to;
   if (r.visit) j.visit = { world: to[0], metres: Math.floor(to[1]), ...(r.home ? { home: true } : {}) };
-  else { [j.world, j.metres] = to; j.reached = Math.max(j.reached, j.world); if (over) { j.finished = true; j.laps++; j.ending = null; } }
+  else { [j.world, j.metres] = to; j.reached = Math.max(j.reached, j.world); if (over) end(j); }
   return j;
 }
 /**

@@ -1,7 +1,7 @@
 // Home River after the story: everything that is always there, and besides: she in the sky and on the water, the towers all
 // lit, the ferry's cable mended with her rope, and the old rower in the boat.
 import { Vector3 } from "../../../lib/three.module.min.js";
-import { clamp, hex, lerp, seed, smooth } from "../maths.js";
+import { clamp, hex, lerp, seed } from "../maths.js";
 import river, { CABLE, HOME as JETTY } from "../worlds/river.js";
 import { elder, lantern } from "../worlds/empty-models.js";
 import water from "./river.js";
@@ -18,7 +18,7 @@ export default function (stage) {
   // ---- she, where she belongs: over the river, always ahead, and whole on the water
   let yaw = null;
   stage.skyward = (out, dt) => {
-    const cam = R.camera, menu = stage.o?.menu, tall = cam.aspect < 1, want = menu ? cam.rotation.y + (tall ? .085 : .25) : river.heading(stage.s + 60) * .35 - .02, up = menu ? (tall ? .150 : .165) : .238; if (yaw === null) yaw = want; yaw += (want - yaw) * Math.min(1, dt * (menu ? 3 : .25)); if (!menu && !tall) { const c = cam.rotation.y, k = clamp(yaw - c, -.38, .26); yaw += (c + k - yaw) * Math.min(1, dt * 1.5); }      // never behind the display
+    const cam = R.camera, menu = stage.o?.menu, tall = cam.aspect < 1, want = menu ? cam.rotation.y + (tall ? -.008 : .25) : river.heading(stage.s + 60) * .35 - .02, up = menu ? (tall ? .132 : .165) : .238; if (yaw === null) yaw = want; yaw += (want - yaw) * Math.min(1, dt * (menu ? 3 : .25)); if (!menu && !tall) { const c = cam.rotation.y, w = 195 * cam.aspect, half = Math.tan(cam.fov * .008727) * cam.aspect, k = clamp(yaw - c, .118 - Math.atan((w - 168) / w * half), Math.max(0, Math.atan((w - 276) / w * half) - .095)); yaw += (c + k - yaw) * Math.min(1, dt * 1.5); }      // never behind the display, whatever the shape of the screen
    
     dir.set(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)); out.copy(dir).multiplyScalar(far).add(cam.position); const t = Math.max(0, far * Math.cos(up) - 28); out.y -= U.uRise.value * (Math.sqrt(t * t + 3600) - 60);
     moon.pos.copy(out).addScaledVector(stage.moved, -.86); moon.vel.set(0, 0, 0); moon.full = 1; moon.grow = far * (menu && tall ? .064 : .076) / .95;

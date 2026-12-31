@@ -14,8 +14,8 @@ import { Play } from "./play.js";
 import { Sharpness, due as isDue } from "./sharp.js";
 import { TOTAL, WORLDS, along } from "./worlds/index.js";
 import HOME from "./worlds/home.js";
-import { MARK_EVERY, UNITS_PER_METRE } from "./course.js";
-import { FRESH, KEY, COPY, Keeper, settle, whereabouts } from "./journey.js";
+import { UNITS_PER_METRE } from "./course.js";
+import { FRESH, KEY, COPY, Keeper, end, settle, whereabouts } from "./journey.js";
 import { chosen, expected, suits } from "./plans.js";
 import { ahead, usual, wishesFor } from "./wishes.js";
 import { award } from "./medals.js";
@@ -77,7 +77,7 @@ const game = {
     this.lessons = trying && !Q.has("learn") ? null : new Lessons(pretend || trying ? () => own : () => journey.seen);      // whoever only watches has learnt nothing yet
     this.row = new Row(this, {
       at, visit: at.visit, plan: journey.plan, wishes: this.wishes(), night: nightOf(Date.now()), stars: journey.stars, stretch: journey.stretch,
-      arrived(world) { if (pretend) return; game.catchUp(); journey.world = world; journey.metres = 0; journey.reached = Math.max(journey.reached, world); game.save(); }, ending(part) { if (pretend) return; game.catchUp(); journey.ending = part; game.save(); }, finished() { if (pretend) return; game.catchUp(); journey.finished = true; journey.ending = null; game.save(); },
+      arrived(world) { if (pretend) return; game.catchUp(); journey.world = world; journey.metres = 0; journey.reached = Math.max(journey.reached, world); game.save(); }, ending(part) { if (pretend) return; game.catchUp(); journey.ending = part; game.save(); }, finished() { if (pretend) return; game.catchUp(); end(journey); game.save(); },
     });
     this.row.pretend = pretend; if (!pretend && !trying) navigator.locks?.request(BUSY, { ifAvailable: true }, held => held && this.rowing && new Promise(done => { this.unlock = done; })).catch(() => {});
     echo.start(echoOf(journey.rows, journey.echo)); this.rowing = true; document.body.classList.add("rowing"); document.body.classList.remove("tools");

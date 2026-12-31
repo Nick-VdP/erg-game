@@ -2,7 +2,7 @@
 import { KINDS, buy, state, wear, wearing } from "../looks.js";
 import { facts } from "../medals.js";
 import { count } from "../records.js";
-import { cut, gem, lighter, mix, poly, svg } from "../draw.js";
+import { cut, lighter, mix, poly, svg } from "../draw.js";
 import { crystals, h, pic } from "./ui.js";
 
 // ---- a small picture of each thing, in its own colours (box 100 by 74)
