@@ -76,7 +76,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - `stage.hum(strength)`: her own tone. It stays until you change it.
 - `stage.sound.quiet()`: the music lets go. Called at every stroke it stays away.
 - `stage.sound.bare = true`: nothing of the row's own is heard but the oars: no ticks, no praise. The next world puts it back. `stage.sound.still(seconds)`: not a sound at all, for the one moment that needs it.
-- `stage.voice.away = true`: the old rower is not in the story here. His lines are neither said nor shown.
+- `stage.voice.away = true`: the voice is not in the story here. Its lines are neither said nor shown.
 - `stage.quiet = true`: no calls that count, praise or bring news, for places where nothing should be. They are held back by themselves in the last 150 m of a world, on the way to the next, and for a few seconds after a challenge, a landmark or the way into a world (`still` in `row.js`). `stage.play.boosts`: whether clean strokes fill the boost here.
 - `stage.sound.energy` and `.beat`: how full the music is and where its beat falls, 0 to 1, for things that glow.
 
