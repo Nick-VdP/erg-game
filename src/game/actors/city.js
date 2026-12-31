@@ -271,10 +271,10 @@ export default function (stage) {
     dark = t < 1.6 ? -60 : -8 + 22 * (t - 1.6) + 15 * (t - 1.6) ** 2; if (dark > 900) dark = 900;      // every light in the city, from near to far
     U.uCheer.value.set(0, 0);
   }
-  // A sentence that is never finished: it begins on the pull before the last one, and the rope takes the voice with it.
+  // A sentence that is never finished: it begins two pulls before the last, long enough to be heard, and the rope takes the voice with it.
   let warned = gone > 0; const warn = () => { if (!warned) { warned = true; stage.voice?.say?.("Listen to me. That rope is older than you think, and I", true); } };
   const still = t => smooth(1.2, 6, t);
-  stage.tweak = m => { if (!gone) return m; const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.hero = lerp(m.hero, .30, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
+  stage.tweak = m => { if (!gone) return m; const k = still(stage.time - gone); m.amb = lerp(m.amb, .34, k); m.hero = lerp(m.hero, .20, k); m.sky = m.sky.map((c, i) => c.map((v, j) => lerp(v, [[.030, .046, .085], [.022, .036, .075], [.012, .022, .055], [.005, .010, .032]][i][j], k))); m.sunCol = m.sunCol.map((v, i) => lerp(v, [.05, .08, .14][i], k)); m.glow = m.glow.map(v => v * (1 - k)); m.stars = lerp(m.stars, .55, k); return m; };
   // The camera stays with her for a while; the boat glides on without her.
   stage.shot = () => { if (!gone) return wish?.kind === "last" ? { pitch: -.085, fov: 49 } : fires ? { pitch: -.045, fov: 50 } : null; const t = stage.time - gone, back = smooth(10, 14, t); return t > 15 ? null : { dist: lerp(13 + (stage.s - left) + 9 * smooth(0, 3, t), 13, back), high: lerp(3.9 + 4 * smooth(.2, 3.5, t), 3.9, back), pitch: lerp(-.105 - .15 * smooth(.3, 2.6, t) - .07 * smooth(5, 9, t), -.105, back), side: .16, fov: 48 }; };
   let fires = 0;
@@ -293,7 +293,7 @@ export default function (stage) {
     else if (d.kind === "quiet") { faded = Math.max(loss(), faded - .17); beat = .5; if (n > 1) release(3, 8, 40); }
     else if (d.kind === "glide") { release(16); faded = Math.max(loss(), faded - .13); }
     else if (d.kind === "race") { rocket(165, spot().over() * .7, 24, n % 2, .1, undefined, .85); }
-    else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === d.n - 1) warn(); }
+    else if (d.kind === "last") { for (const e of [-1, 1]) rocket(130 + 50 * Math.random(), e * (14 + 20 * Math.random()), 20 + 14 * Math.random(), n % 3, .25 * (e + 1), undefined, 1.1); goal += 60; faded = clamp(Math.max(faded, .45 + .5 * n / d.n), 0, .97); if (n === d.n - 2) warn(); }
   }
   /** The furnaces answer: fire out of the arches, sparks from every chimney. */
   function forge(n) {
@@ -314,7 +314,7 @@ export default function (stage) {
   return {
     tick(dt) {
       const last = RACES.some(q => stage.s > q[0] - 20 && stage.s < q[1] + 160); if (!last) won = -99; fires += ((wish?.kind === "fire" ? 1 : 0) - fires) * Math.min(1, dt); if (fires < .02) fires = 0;
-      lamps(dt); she(dt); lists(); flash(dt); far(dt); race(dt); dragon(dt); ferry(); catwalk(); child(dt); glass(dt); night(dt); up2(sparks); up2(petals); if (!gone && stage.s > BREAK - 20) warn(); if (!gone && stage.s > END - 45) snap();
+      lamps(dt); she(dt); lists(); flash(dt); far(dt); race(dt); dragon(dt); ferry(); catwalk(); child(dt); glass(dt); night(dt); up2(sparks); up2(petals); if (!gone && stage.s > BREAK - 34) warn(); if (!gone && stage.s > END - 45) snap();
     },
     event(name, d) {
       if (name === "drive") { if (!gone && ((wish?.kind === "last" && wish.got >= wish.n - 1) || stage.s > BREAK)) return snap(); goal = Math.max(goal, stage.s + lerp(27, 62, smooth(0, 110 * UNITS_PER_METRE, stage.s))) + 7; pulse = 0; beat = Math.max(beat, .5); if (gone) stage.sound?.quiet?.(); }

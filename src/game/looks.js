@@ -9,9 +9,9 @@ const reach = n => j => j.reached >= n || j.finished;
 
 export const KINDS = [
   { id: "hull", name: "Hull", items: [
-    { id: "ferry", name: "The old ferry", about: "She has crossed more often than anyone can count.", wear: {} },
+    { id: "ferry", name: "The old ferry", about: "It has crossed more often than anyone can count.", wear: {} },
     { id: "kingfisher", name: "Kingfisher", about: "Blue back, orange belly, gone before you look.", price: 1200, wear: { hull: "#1f8f9c", stripe: "#ff8a3a", deck: "#e2b071", deckD: "#a8683a" } },
-    { id: "heron", name: "Grey heron", about: "Stands still better than she goes.", price: 2200, wear: { hull: "#8fa3b3", stripe: "#2c3c55", deck: "#d9cdb8", deckD: "#8d8272" } },
+    { id: "heron", name: "Grey heron", about: "Better at standing still than at going.", price: 2200, wear: { hull: "#8fa3b3", stripe: "#2c3c55", deck: "#d9cdb8", deckD: "#8d8272" } },
     { id: "blossom", name: "Blossom", about: "Painted the week the trees were out.", price: 3200, wear: { hull: "#ffe9ee", stripe: "#ef6f9c", deck: "#e8a8a0", deckD: "#a8606a", bands: "#f7a9c4" } },
     { id: "autumn", name: "Red leaf", about: "The last colour before winter.", price: 4500, wear: { hull: "#a8322a", stripe: "#f4b13e", deck: "#8a4a2c", deckD: "#5b2d1c", bands: "#c9512e" } },
     { id: "night", name: "Night ferry", about: "For those who set out after supper.", price: 6000, wear: { hull: "#1d2b52", stripe: "#ffc545", deck: "#3b4a78", deckD: "#1c2645", bands: "#26386a" } },

@@ -17,13 +17,13 @@ const KINDS = {
   // well rowed
   clean: { group: 0, n: (u, k) => round(u.strokes * k * u.clean, 5), text: n => `${n} clean strokes`, pay: 60 },
   streak: { group: 0, n: (u, k, a, f) => Math.min(100, round(u.best * f, 5)), text: n => `${n} clean strokes in a row`, pay: 80, when: u => u.best >= 8 },
-  calm: { group: 0, n: (u, k) => round(Math.max(.15, u.calm) * u.strokes * k, 5), text: n => `${n} long, slow recoveries`, pay: 70 },
+  calm: { group: 0, n: (u, k) => round(Math.max(.15, u.calm) * u.strokes * k, 5), text: n => `${n} long glides`, pay: 70 },
   // gathered on the way
   crystals: { group: 1, n: (u, k) => round(u.crystals * k, 10), text: n => `Gather ${n} crystals`, pay: 50 },
   big: { group: 1, n: (u, k) => Math.max(1, Math.min(20, Math.round(u.big * k))), text: n => (n === 1 ? "Catch a big crystal" : `Catch ${n} big crystals`), pay: 70 },
   won: { group: 1, n: (u, k, a) => Math.max(1, Math.min(a.challenges, Math.round(u.won * k))), text: n => (n === 1 ? "Finish a challenge" : `Finish ${n} challenges`), pay: 80, when: (u, k, a) => a.challenges > 0 },
   // how far
-  mark: { group: 2, n: (u, k, a) => Math.max(1, Math.min(a.more ?? 1, 1 + Math.floor((u.metres * k - a.markLeft) / MARK_EVERY))), text: (n, a) => `Reach ${a.name?.(n) ?? a.mark}`, pay: 70, when: (u, k, a) => a.markLeft > 250 && a.markLeft <= u.metres * k },
+  mark: { group: 2, n: (u, k, a) => Math.max(1, Math.min(a.more ?? 1, 1 + Math.floor((u.metres * k - a.markLeft) / MARK_EVERY))), text: (n, a) => ((a.name?.(n) ?? a.mark) ? `Reach ${a.name?.(n) ?? a.mark}` : "Row on into the dark"), pay: 70, when: (u, k, a) => a.markLeft > 250 && a.markLeft <= u.metres * k },
   metres: { group: 2, n: (u, k) => below(u.metres * k, 500), text: n => (n >= 1000 ? `Row ${(n / 1000).toFixed(n % 1000 ? 1 : 0)} km` : `Row ${n} m`), pay: 60 },
   minutes: { group: 2, n: (u, k) => below(u.seconds * k / 60 + .4, 5), text: n => `Row for ${n} minutes`, pay: 60 },
 };

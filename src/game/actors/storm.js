@@ -3,6 +3,7 @@ import { AdditiveBlending, DynamicDrawUsage, InstancedBufferAttribute, Instanced
 import { clamp, h2, hex, lerp, seed, smooth } from "../maths.js";
 import { MARK_EVERY, UNITS_PER_METRE as M } from "../course.js";
 import storm, * as W from "../worlds/storm.js";
+import { door } from "../worlds/storm-clouds.js";
 import * as T from "../worlds/storm-models.js";
 const { END, EDGE, floorAt, look, nimbi } = W;
 
@@ -10,12 +11,13 @@ const { END, EDGE, floorAt, look, nimbi } = W;
 // light goes a little way in, the belly has a colour of its own, edges against the sun shine, and lightning shows from within.
 const CLOUD = `uniform vec4 uFar; uniform vec3 uBelly; uniform vec4 uBolt[4]; uniform vec4 uBoltR; uniform vec3 uBoltCol; uniform vec4 uMist; uniform float uBase;
 vec3 bolts(vec3 p,vec3 n){ float k=0.; for(int i=0;i<4;i++){ if(uBolt[i].w<=0.) continue; vec3 q=p-uBolt[i].xyz; float d=length(q)/uBoltR[i]; k+=uBolt[i].w*exp(-d*d)*(.6+.4*dot(n,normalize(q))); } return uBoltCol*k; }
-vec3 cloud(vec3 p,vec3 n,vec3 v,float ao,float h,vec3 C){ float a=dot(n,uSun), s=a>-.4?sunlit(p,n):0.; vec3 up=uSky[2]*.55+uSky[3]*.45, hz=uSky[0]*.6+uSky[1]*.4;
-  vec3 L=uSunCol*(max(a,0.)*s*.52*mix(.6,1.,ao)+.09*smoothstep(-.6,.7,a)*(.35+.65*s)*ao);
+vec3 cloud(vec3 p,vec3 n,vec3 v,float ao,float h,vec3 C){ float a=dot(n,uSun), s=a>-.45?mix(.16,1.,sunlit(p,n)):0., w=clamp((a+.34)/1.34,0.,1.); vec3 up=uSky[2]*.55+uSky[3]*.45, hz=uSky[0]*.6+uSky[1]*.4;
+  vec3 L=uSunCol*(w*w*s*.46*mix(.34,1.,ao)+.06*smoothstep(-.6,.7,a)*ao);      // the light goes round the edge a little, shadows are never hard, and creases stay blue
   L+=(mix(uBelly,up*.62+hz*.22,smoothstep(-.55,.95,n.y+h*.4-.2))*uAmb)*mix(.40,1.,ao)*mix(.66,1.,h);
   float toSun=max(dot(-v,normalize(vec3(uSun.x,uSun.y*.6,uSun.z))),0.), rim=pow(1.-max(dot(n,v),0.),2.2); L+=uSunCol*rim*toSun*toSun*(.10+.55*h)*.62;
   vec3 q=uLamp.xyz-p; float d2=dot(q,q); L+=uLampCol.rgb*uLamp.w*max(dot(n,normalize(q))*.6+.4,0.)*(.7/(1.2+d2*.07)+.05*exp(-d2*.0012));
   q=uLamp2.xyz-p; d2=dot(q,q); L+=uLampCol2.rgb*uLamp2.w*max(dot(n,normalize(q))*.6+.4,0.)/(1.2+d2*uLampCol2.w);
+  L/=1.+.17*dot(L,vec3(.3,.6,.1));      // even in full sun a cloud keeps its shape
   L+=bolts(p,n)*(.45+.55*h)+vec3(.75,.85,1.1)*uFlash*(.5+.5*n.y); return C*L; }
 vec3 air(vec3 c,vec3 p,float keep){ vec3 d=p-uCam; float l=length(d); d/=l; c=haze(c,p,keep); float near=step(keep,.3), m=uMist.z*exp(-max(p.y-uMist.x,0.)/uMist.y)*smoothstep(30.,150.,l)*near; c=mix(c,mix(uSky[0],uBelly,.45),m); return mix(c,sky(d),smoothstep(400.,486.,l)*near); }`;
 const vs = inst => R => `in vec3 position; in vec3 nrm; in vec4 col,mat; ${inst ? "in mat4 instanceMatrix; in vec4 tint;" : ""} uniform mat4 modelMatrix,viewMatrix,projectionMatrix; ${R.BEND}
@@ -220,7 +222,7 @@ export default function (stage) {
   // ---- doors that the storm shuts. Three strong pulls push them open; the last one she opens, while you rest
   const solid = (build, o) => { const m = stage.mesh(build, { mat: paint.solid, mirror: false, ...o }); return m; };
   stage.along(W.doors, {
-    ahead: 400, behind: 40, make: p => ({ w: [-1, 1].map(s => { seed(400 + p.i * 2 + s); return solid(B => T.door(B, s)); }), open: stage.s > p.s - 20 ? 1 : 0 }), drop: t => t.w.forEach(m => stage.remove(m)),
+    ahead: 400, behind: 40, make: p => ({ w: [-1, 1].map(s => { seed(400 + p.i * 2 + s); return solid(B => door(B, s)); }), open: stage.s > p.s - 20 ? 1 : 0 }), drop: t => t.w.forEach(m => stage.remove(m)),
     tick(t, p, d, dt) {
       const last = p.s === W.LAST_DOOR, q = asked(last ? "last" : "door"), mineNow = q && p.s - q.s < 200, want = Math.max(mineNow ? .62 * q.got / q.n : 0, won === p.i ? 1 : 0, smooth(46, 20, d)); t.open += Math.max(0, want - t.open) * Math.min(1, dt * (last ? .8 : 1.7)); if (last) opened = d > -200 ? t.open : 0;
       t.w.forEach((m, i) => { const s = i ? 1 : -1; m.position.set(storm.path(p.s) + s * (t.open * 24 - 1.5), storm.waterY(p.s) + Math.sin(stage.time * .5 + i) * .6 * (1 - t.open), stage.z(p.s)); m.rotation.y = -s * t.open * .7; m.rotation.z = -s * t.open * .12; });

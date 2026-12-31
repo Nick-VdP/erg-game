@@ -180,7 +180,7 @@ export class Stage {
 
   #items(o, dt) {
     const w = this.w, tall = w.travel === "air" || w.travel === "dive";
-    if (this.itemsAt === null || this.s - this.itemsAt > 20) { this.itemsAt = this.s; this.items = w.treasure(this.s - 4, Math.min(w.length - 60, this.s + 270)).filter(t => !this.taken.has(t.id)); }
+    if (this.itemsAt === null || this.s - this.itemsAt > 20) { this.itemsAt = this.s; this.items = this.plain ? [] : w.treasure(this.s - 4, Math.min(w.length - 60, this.s + 270)).filter(t => !this.taken.has(t.id)); }
     const m = this.m4 ??= new Matrix4(), q = this.q4 ??= new Quaternion(), up = this.up ??= new Vector3(0, 1, 0), p = this.p3 ??= new Vector3(), k = this.k3 ??= new Vector3(), tint = this.small.geometry.attributes.tint;
     for (const b of this.big) b.visible = false;
     let n = 0, lamp = null;

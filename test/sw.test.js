@@ -52,5 +52,5 @@ test("a file that is gone, or missing, does not stand in the way of the rest", a
   const p = phone(); await p.install(); await p.visit([]);
   p.net.files.set("src/game/sharp.js", null); put(p, "two"); p.net.files.set("src/game/sharp.js", null);      // the new game asks for a file that is not there
   assert.equal((await p.visit(TWO)).length, 3); assert.equal(marks(await p.visit(TWO))[0], undefined, "a broken update is not taken");
-  p.net.files.set("src/game/main.js", read("src/game/main.js").replace(/import \{ Sharpness \}[^\n]*\n/, "")); assert.equal(marks(await p.visit([TWO[0]]))[0], "two", "one that no longer needs it is");
+  p.net.files.set("src/game/main.js", read("src/game/main.js").replace(/import \{ Sharpness[^\n]*\n/, "")); assert.equal(marks(await p.visit([TWO[0]]))[0], "two", "one that no longer needs it is");
 });

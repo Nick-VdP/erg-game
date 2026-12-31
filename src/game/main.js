@@ -10,7 +10,7 @@ import { Words } from "./words.js";
 import { Row } from "./row.js";
 import { Rower } from "./rower.js";
 import { Play } from "./play.js";
-import { Sharpness } from "./sharp.js";
+import { Sharpness, due as isDue } from "./sharp.js";
 import { TOTAL, WORLDS, along } from "./worlds/index.js";
 import HOME from "./worlds/home.js";
 import { MARK_EVERY, UNITS_PER_METRE } from "./course.js";
@@ -128,7 +128,8 @@ let fast = false, wrong = "", before = now(), ready = false, frames = 0, fpsAt =
 function frame() {
   requestAnimationFrame(frame);
   if (fast) return;
-  const t = now(), dt = Math.min(.1, t - before), covered = ready && screens.covers; if (ready && !covered && !stage.crossing) sharp.took((t - before) * 1000); before = t;
+  const t = now(); if (!isDue(t - before, journey.settings.full)) return;
+  const dt = Math.min(.1, t - before), covered = ready && screens.covers; if (ready && !covered && !stage.crossing) sharp.took((t - before) * 1000); before = t;
   R.resize(...sharp.fit(innerWidth, innerHeight)); const box = $("hud"); hud.layout(box.clientHeight ? box.clientWidth / box.clientHeight : innerWidth / innerHeight); try { step(t, dt); } catch (e) { if (e.message !== wrong) console.error(e); wrong = e.message; }       // whatever goes wrong, the row and the picture go on
   if (!covered) stage.render();          // behind a closed screen there is nothing to see, and the phone stays cool
   if (!ready) { const l = stage.loaded; $("built").textContent = stage.failed || `${Math.round(l * 100)}%`; if (l >= 1) { ready = true; document.body.classList.add("ready"); } }

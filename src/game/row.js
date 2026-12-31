@@ -29,15 +29,17 @@ export class Row {
   constructor(game, { at, visit = false, plan, wishes = [], night = {}, stars = {}, stretch = null, arrived = () => {}, ending = () => {}, finished = () => {} }) {
     Object.assign(this, { game, visit, wishes, night, stars, arrived, ending, finished, home: !!at.home, world: at.world, base: at.metres, from: at.home && !visit ? END : [at.world, at.metres], offset: 0, first: null, last: null, time: 0, rowed: 0, planned: 0, hole: null, packet: now(), hinted: 0, bonus: 0, starred: [], stretch: stretch && stretch.world === at.world && stretch.i === Math.floor(at.metres / MARK_EVERY) ? { ...stretch } : fresh(), rates: [], hearts: [], passed: 0, over: false });
     this.erg = new Erg(); this.play = new Play(); this.play.night = night; this.plan = new Plan(plan); this.log = new Log(); this.curves = new Curves(); this.lines = []; this.watts = [];
-    this.#rower(); this.#rules(); this.#goals(); this.#tell();
+    this.closed = false; game.stage.plain = false; this.#rower(); this.#rules(); this.#goals(); this.#tell(); if (at.ending || (this.home && !visit)) this.#close();
   }
+  /** From the last thing the story asks for on, until this row is ended: nobody is praised, asked or told anything any more, nothing lies on the water, and only the voice still has its lines. What was won meanwhile is told after the row. */
+  #close() { if (this.closed) return; const { play } = this; this.closed = true; this.saying = null; this.askLater = 0; this.game.stage.plain = true; play.boosts = false; play.charge = play.big = play.boost = play.powerLeft = 0; play.power = null; }
   get w() { return this.home ? HOME : WORLDS[this.world]; }
   /** Metres into the world the boat is in. */
   get place() { return this.base + this.erg.state.metres - this.offset; }
   /** A big moment, over which nothing else is said: the last stretch of a world and the way into the next, places that are kept quiet, and what follows a challenge. The one rule for all calls that are not the world's own: good news waits (#news), the rest is left out (#aside). */
-  get still() { const { stage } = this.game; return !!(stage.crossing || stage.quiet || stage.hush) || this.place > this.w.metres - LAST || this.time < (this.after ?? 0); }
+  get still() { const { stage } = this.game; return !!(this.closed || stage.crossing || stage.quiet || stage.hush) || this.place > this.w.metres - LAST || this.time < (this.after ?? 0); }
   #aside(text, kind, seconds, weight = 0) { if (!this.still) this.game.words.call(text, kind, seconds, weight); }
-  #news(text, kind, seconds, weight, sound = null, within = Infinity) { if (!this.saying || weight >= this.saying[3]) this.saying = [text, kind, seconds, weight, sound, this.time + within]; }
+  #news(text, kind, seconds, weight, sound = null, within = Infinity) { if (this.closed) return; if (!this.saying || weight >= this.saying[3]) this.saying = [text, kind, seconds, weight, sound, this.time + within]; }
   get silent() { return now() - this.packet > 1.6; }
 
   /** One packet from the rower. */
@@ -76,10 +78,10 @@ export class Row {
     on("power", d => { this.#aside(d.name, "gold", 3, 1); sound.power(); stage.event("power", d); });
     on("crystal", () => { sound.crystal(play.crystals); if (this.night.worth) this.pay(this.night.worth - 1); });
     on("missed", () => sound.missed());
-    on("challenge", c => { words.call(c.call, "gold", 5, 3); sound.play("challenge"); stage.event("challenge", c); });
-    on("challengeStep", c => { if (c.got < c.n) sound.step?.(c.got, c.n); stage.event("challengeStep", c); });
+    on("challenge", c => { if (c.kind === "gap") this.#close(); words.call(c.call, "gold", 5, 3); sound.play("challenge"); stage.event("challenge", c); });
+    on("challengeStep", c => { if (c.got < c.n && !this.closed) sound.step?.(c.got, c.n); stage.event("challengeStep", c); });
     const again = () => { if (play.ready) { play.choose(); this.askLater = 6; } };           // the boost has waited meanwhile
-    on("challengeDone", c => { words.call(c.done || "Done!", "gold", 3, 3); sound.play("done"); this.pay((c.slips ? WON : 2 * WON) * (this.night.asks ?? 1)); this.stretch.won++; this.after = this.time + AFTER; if (!c.slips) stage.burst(stage.pos, [1, .8, .4], 40, 4); stage.event("challengeDone", c); again(); });      // twice as much without a slip
+    on("challengeDone", c => { if (this.closed) return stage.event("challengeDone", c); words.call(c.done || "Done!", "gold", 3, 3); sound.play("done"); this.pay((c.slips ? WON : 2 * WON) * (this.night.asks ?? 1)); this.stretch.won++; this.after = this.time + AFTER; if (!c.slips) stage.burst(stage.pos, [1, .8, .4], 40, 4); stage.event("challengeDone", c); again(); });      // twice as much without a slip
     on("challengeOver", c => { stage.event("challengeOver", c); again(); });
   }
   #boostCall() { this.game.words.call(this.play.glides ? "3 long glides!" : this.w.boost.call, "gold", 5, 2); }
@@ -89,11 +91,11 @@ export class Row {
     const { plan, play } = this, { words, sound, stage } = this.game, on = (type, f) => plan.addEventListener(type, e => f(e.detail)), shine = n => stage.burst(stage.pos, [1, .8, .4], n, 5);
     const mode = () => { play.hard = plan.part === "hard"; const was = play.gentle; play.gentle = plan.gentle; return was !== play.gentle; };
     mode();
-    on("part", d => { const turned = mode(); this.#news(`${this.wave ? "Caught! " : ""}${d.call}`, d.part === "hard" || this.wave ? "gold" : "", 3.4, 2, null, 10); this.wave = false; (d.part === "hard" ? sound.ready : sound.step ?? sound.ready).call(sound, 1, 1); if (turned && play.ready) { play.choose(); this.askLater = 5; } });
-    on("soon", d => { this.#aside(d.call, "", 2.4, 2); sound.step?.(1, 3); });
-    on("wave", d => { if (d.caught) { this.pay(d.pay); this.wave = true; shine(50); } });
-    on("eased", d => { this.pay(d.pay); sound.crystal(play.crystals); });
-    on("ask", c => play.ask(c));
+    on("part", d => { const turned = mode(); if (this.closed) return; this.#news(`${this.wave ? "Caught! " : ""}${d.call}`, d.part === "hard" || this.wave ? "gold" : "", 3.4, 2, null, 10); this.wave = false; (d.part === "hard" ? sound.ready : sound.step ?? sound.ready).call(sound, 1, 1); if (turned && play.ready) { play.choose(); this.askLater = 5; } });
+    on("soon", d => { if (this.closed) return; this.#aside(d.call, "", 2.4, 2); sound.step?.(1, 3); });
+    on("wave", d => { if (d.caught) { this.pay(d.pay); if (this.closed) return; this.wave = true; shine(50); } });
+    on("eased", d => { this.pay(d.pay); if (!this.closed) sound.crystal(play.crystals); });
+    on("ask", c => { if (!this.closed) play.ask(c); });
     on("goal", d => { mode(); this.pay(d.pay); this.#news(d.call, "gold", 5, 3, "arrive"); });
   }
   /** Past landmark i: the stars for the way to it. Says how many, as text. */
@@ -111,8 +113,8 @@ export class Row {
 
   // ---- the story of the world we are in, from here on
   #tell() {
-    const { w } = this, { stage, voice, words, sound } = this.game, story = this.story = new Story(w, this.base); this.play.boosts = w.boosts !== false && !(this.home && !this.visit); this.reached = Math.max(0, Math.floor(this.base / MARK_EVERY)); stage.keep = part => { if (!this.visit) this.ending(part); }; stage.homeward = () => this.#homeward(); stage.play = this.play; stage.sound = sound; stage.voice = voice; stage.words = words; sound.world?.(w.id, this.base / w.metres);
-    story.addEventListener("beat", e => { voice.say(e.detail.say); if (e.detail.do) stage.event("beat", e.detail); if (e.detail.do === "home" && !this.visit && !this.over) { this.over = true; this.finished(); } });
+    const { w } = this, { stage, voice, words, sound } = this.game, story = this.story = new Story(w, this.base); this.play.boosts = w.boosts !== false && !this.closed && !(this.home && !this.visit); this.reached = Math.max(0, Math.floor(this.base / MARK_EVERY)); stage.keep = part => { this.#close(); if (!this.visit) this.ending(part); }; stage.homeward = () => this.#homeward(); stage.play = this.play; stage.sound = sound; stage.voice = voice; stage.words = words; sound.world?.(w.id, this.base / w.metres);
+    story.addEventListener("beat", e => { voice.say(e.detail.later && this.closed ? null : e.detail.say); if (e.detail.do) stage.event("beat", e.detail); if (e.detail.do === "home" && !this.visit && !this.over) { this.over = true; this.finished(); } });
     story.addEventListener("line", e => voice.say(e.detail.say));
     story.addEventListener("ask", e => { if (story.told !== e.detail.s) voice.say(e.detail.say); this.play.ask(e.detail); });
     story.addEventListener("end", e => {
@@ -147,14 +149,14 @@ export class Row {
   /** A small thing to do where the world has been silent for long. The turn goes on with every one. */
   #spare() {
     const { w, play } = this, { stage } = this.game, s = this.place * UNITS_PER_METRE;
-    if (stage.quiet || stage.hush || !play.boosts || w.kept(s) || w.kept(s + 60) || this.place > w.metres - 400 || w.challenges(s, s + CLEAR).length) return;
+    if (this.closed || stage.quiet || stage.hush || !play.boosts || w.kept(s) || w.kept(s + 60) || this.place > w.metres - 400 || w.challenges(s, s + CLEAR).length) return;
     const c = SPARE.tasks[(this.spared = (this.spared ?? Math.floor(this.from[1] / 700)) + 1) % SPARE.tasks.length]; play.ask({ kind: "spare", ...c });
   }
   /** And after it has moved: landmarks, hints, the display. */
   show(t) {
     const { play, erg, w } = this, { stage, words, sound, hud, echo } = this.game, s = erg.state, metres = this.place, i = Math.floor(metres / MARK_EVERY) + 1, left = Math.max(0, i * MARK_EVERY - metres), c = play.challenge;
-    if (i - 1 > this.reached && i - 1 <= Math.ceil(w.metres / MARK_EVERY)) { this.reached = i - 1; this.passed++; const stars = this.#star(i - 1), name = stage.quiet ? w.markName(i - 1) : `${w.markName(i - 1)} ${stars}`; if (!stage.hush) { if (!words.call(name, "gold", 4)) this.#news(name, "gold", 4, 2, null, 20); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); } play.score += 500; stage.event("mark", i - 1); }
-    if (stage.nextBig < 66 && stage.nextBig > 44 && play.run < CATCH_STREAK && play.boost <= 0 && !c && !this.still && t - this.hinted > 20) { this.hinted = t; this.#aside(`${CATCH_STREAK} clean to catch it`, "", 3); }
+    if (i - 1 > this.reached && i - 1 <= Math.ceil(w.metres / MARK_EVERY)) { this.reached = i - 1; this.passed++; const stars = this.#star(i - 1), name = stage.quiet ? w.markName(i - 1) : `${w.markName(i - 1)} ${stars}`; if (!stage.hush && !this.closed) { if (!words.call(name, "gold", 4)) this.#news(name, "gold", 4, 2, null, 20); sound.arrive(); stage.burst(stage.pos, [1, .8, .4], 80, 6); } play.score += 500; stage.event("mark", i - 1); }
+    if (stage.nextBig < 66 && stage.nextBig > 44 && play.run < CATCH_STREAK && play.boost <= 0 && !c && !this.still && t - this.hinted > 20) { this.hinted = t; this.#aside(`${CATCH_STREAK} clean strokes catch it`, "", 3); }
     const past = echo?.lead == null || this.time < 25 ? 0 : echo.lead < -3 ? 1 : echo.lead > 3 ? -1 : 0;
     if (past && past !== this.side) { if (this.side) this.#aside(past > 0 ? "Past your echo" : "Your echo comes past", past > 0 ? "gold small" : "small", 2.4); this.side = past; }
     hud.update({

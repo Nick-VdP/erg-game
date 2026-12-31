@@ -25,7 +25,7 @@ export const FINDS = {
   city: [
     ["disc", "#ffe9b8", "A paper moon", "Everybody has one. This one has a crease."], ["paper", "#f28bb0", "An opera ticket", "Row nine. You were outside, which was cheaper."],
     ["seed", "#d8432f", "A burnt-out rocket", "It was green. You remember that one."], ["feather", "#ffc545", "A dragon's eyebrow", "Paper and wire. The dragon will cope."],
-    ["jar", "#ffd873", "A cat's bell", "She took it off herself."], ["disc", "#8d79d6", "A glass marble", "With a very small canal in it."],
+    ["jar", "#ffd873", "A cat's bell", "The cat had had enough of it."], ["disc", "#8d79d6", "A glass marble", "With a very small canal in it."],
     ["cloth", "#e8d5b4", "A baker's bag", "Two crumbs left. You ate the rest without noticing."], ["cloth", "#26806f", "A racer's headband", "Thrown, not lost."],
   ],
   deep: [
@@ -36,7 +36,7 @@ export const FINDS = {
   ],
   white: [
     ["cloth", "#c94f4a", "A mitten", "The other one is still on a table somewhere."], ["disc", "#cfe9f2", "A frozen bubble", "With a little summer in it."],
-    ["feather", "#8fae5a", "A blade of woven grass", "Cut green, and still green."], ["jar", "#a9b6b6", "A tin cup", "The tea in it is solid. It is still tea."],
+    ["feather", "#8fae5a", "A blade of woven grass", "Cut green, and still green."], ["jar", "#a9b6b6", "A tin cup", "There is tea in it. Still warm, of course."],
     ["key", "#e0d2b8", "A shed antler", "The deer had another."], ["key", "#cf8443", "A wooden needle", "Good enough for sails, and for boots."],
     ["shard", "#eef7fb", "A snowflake that stays", "You have tried breathing on it."], ["paper", "#f1ede4", "A page of a logbook", "Good ice. Good ice. Good ice. Soup."],
   ],

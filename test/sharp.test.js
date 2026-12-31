@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 globalThis.document ??= { hidden: false }; globalThis.devicePixelRatio ??= 3;
-const { Sharpness } = await import("../src/game/sharp.js");
+const { Sharpness, due } = await import("../src/game/sharp.js");
 /** Lets a phone draw for so many minutes. cost(i, minute): milliseconds one picture of sharpness i takes; the screen shows it at its next beat. Returns every change: [minute, sharpness]. */
 function draw(s, minutes, cost, beat = 1000 / 120) {
   const seen = [[0, s.i]]; let ms = 0, n = 0;
@@ -23,3 +23,7 @@ test("a phone held at thirty pictures a second to save its battery is not made t
   const seen = draw(new Sharpness(), 60, () => 30, 1000 / 30); let blurred = 0; for (let k = 0; k < seen.length; k++) if (seen[k][1] < 3) blurred += (seen[k + 1]?.[0] ?? 60) - seen[k][0]; assert.ok(blurred < 2, `${blurred} minutes: ${JSON.stringify(seen)}`);
 });
 test("a chosen sharpness stays", () => { const s = new Sharpness(); s.set(1); draw(s, 5, () => 60); assert.equal(s.i, 1); s.set("auto"); draw(s, 1, () => 4); assert.ok(s.i > 1); });
+test("a fast screen draws every other picture, unless the player wants them all", () => {
+  const drawn = (hz, full) => { let n = 0, last = 0; for (let i = 1; i <= hz; i++) if (due(i / hz - last, full)) { n++; last = i / hz; } return n; };
+  assert.deepEqual([60, 90, 120, 144].map(hz => drawn(hz)), [60, 90, 60, 72]); assert.equal(drawn(120, true), 120);
+});

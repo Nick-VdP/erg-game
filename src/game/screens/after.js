@@ -18,7 +18,7 @@ export function passed(r) {
   if (!r.from || !r.to) return []; const out = [], last = r.to[0], stars = new Map((r.stars ?? []).map(([k, i, n]) => [`${k}:${i}`, n]));
   for (let k = r.from[0]; k <= last && WORLDS[k]; k++) {
     const w = WORLDS[k], a = k === r.from[0] ? r.from[1] : 0, b = k === last && (k > r.from[0] || r.to[1] >= a) ? r.to[1] : w.metres; if (k > r.from[0]) out.push({ name: w.name });
-    for (let i = Math.floor(a / MARK_EVERY) + 1; i * MARK_EVERY <= b; i++) out.push({ name: w.markName(i), stars: stars.get(`${k}:${i}`) });
+    for (let i = Math.floor(a / MARK_EVERY) + 1; i * MARK_EVERY <= b; i++) if (w.markName(i)) out.push({ name: w.markName(i), stars: stars.get(`${k}:${i}`) });
   }
   return out;
 }
@@ -31,7 +31,7 @@ export function details(r, earlier) {
     records, facts: h("div.facts",
       fact(clock(pace(r)), "per 500 m"), r.watts ? fact(`${r.watts} W`, "average") : null, r.rate ? fact(r.rate.toFixed(0), "strokes a minute") : null,
       fact(`${r.clean}%`, "clean strokes"), fact(r.best, "clean in a row", has("streak")), fact(count(r.score), "score", has("score")),
-      r.heart ? fact(r.heart, "heartbeats a minute") : null, r.strokes ? fact(`${(r.metres / r.strokes).toFixed(1)} m`, "a stroke") : null, r.slow ? fact(r.slow, "long recoveries") : null),
+      r.heart ? fact(r.heart, "heartbeats a minute") : null, r.strokes ? fact(`${(r.metres / r.strokes).toFixed(1)} m`, "a stroke") : null, r.slow ? fact(r.slow, "long glides") : null),
     way: way.length ? h("section.stack", h("h3", "On the way"), h("ul.passed", way.map(({ name, stars }) => h("li", pic(svg(gem(50, 50, 34, 48), { cls: "gem", box: "14 0 72 100" })), name, stars ? h("span.gold", { "aria-label": `${stars} of 3 stars` }, "★".repeat(stars) + "☆".repeat(3 - stars)) : null)))) : null,
     charts: d ? h("section.stack", line("Pace", slow, { show: v => clock(v), where: at, note: `${clock(pace(r))} on average`, low: true, left: "start", right: clock(r.seconds), floor: 10 }), line("Stroke rate", rates, { show: v => `${Math.round(v)} a minute`, where: at, note: r.rate ? `${r.rate.toFixed(0)} on average` : "", left: "start", right: clock(r.seconds), floor: 6, colour: "#6fd0c8" }), c ? curve(c) : null) : null,
   };

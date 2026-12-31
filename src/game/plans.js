@@ -13,7 +13,7 @@ export const PLANS = [
   { kind: "free", name: "Free row", says: "As far as you like, as easy as you like.", sizes: [] },
   { kind: "time", name: "Time", says: "A set number of minutes. Pauses don't count.", sizes: [10, 20, 30, 45], unit: "min" },
   { kind: "distance", name: "Distance", says: "A set distance, however long it takes.", sizes: [2, 5, 10], unit: "km" },
-  { kind: "easy", name: "Easy", says: "Long, slow recoveries. You could hold a conversation.", sizes: [15, 25, 40], unit: "min" },
+  { kind: "easy", name: "Easy", says: "Light pulls and long glides. You could hold a conversation.", sizes: [15, 25, 40], unit: "min" },
   { kind: "steady", name: "Steady", says: "One even pull after another, a little warmer than easy.", sizes: [15, 25, 40], unit: "min" },
   { kind: "waves", name: "Waves", says: "One minute strong, one minute easy.", sizes: [4, 6, 8], unit: "waves" },
 ];

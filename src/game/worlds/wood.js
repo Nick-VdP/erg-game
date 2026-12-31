@@ -5,7 +5,7 @@ import * as W from "./wood-models.js";
 const { C } = W;
 
 // ---- places, in rowed metres where nothing else is said
-export const LENGTH = 15000 * U, WAKE = 30, HOLLOW = 7024 * U, HOLLOW_HALF = 46;       // where she wakes; the middle of the moths' tree and half its length (world units)
+export const LENGTH = 15000 * U, WAKE = 44, HOLLOW = 7024 * U, HOLLOW_HALF = 46;       // where she wakes; the middle of the moths' tree and half its length (world units)
 const at = m => m * U;
 export const LOGS = [345, 3880, 11840].map(at), CHURCH = [2400, 8180, 13060].map(at), LIFT = 5385 * U, VINES = 8690 * U, GATE = 10500 * U;
 /** Seen once, and nowhere else. */
@@ -204,25 +204,25 @@ function scenery({ B, s0, s1, len }) {
 
 // What the wood asks for, once each, in rowed metres. Mostly rhythm and patience.
 const ASKS = [
-  { m: WAKE, kind: "wake", type: "even", n: 6, call: "6 even strokes", done: "There she is", say: "I can't see a thing. Row evenly. She will hear it." },
-  { m: 930, kind: "moths", type: "soft", n: 4, call: "4 long glides", done: "Let them go", say: "Moths. Leave them be this time. Come forward slowly." },
+  { m: WAKE, kind: "wake", type: "even", n: 6, call: "6 even strokes", done: "There she is", say: "Still there? Just row. She will hear it." },
+  { m: 930, kind: "moths", type: "soft", n: 4, call: "4 long glides", done: "Let them go", say: "Moths. Leave them be, this time." },
   { m: 1190, kind: "roots", type: "even", n: 6, call: "6 even strokes", done: "Lit to the end" },
-  { m: 2316, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "They heard you", say: "There's a bell down there. Row in time. Let it ring." },
-  { m: 3340, kind: "flies", type: "soft", n: 5, call: "5 long glides", done: "They remember her", say: "Fireflies. They follow anyone who is patient." },
+  { m: 2316, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "They heard you", say: "That was a church. The bell is under water now." },
+  { m: 3340, kind: "flies", type: "soft", n: 5, call: "5 long glides", done: "They remember her", say: "Fireflies follow anyone who is patient." },
   { m: 4320, kind: "caps", type: "hold", n: 5, call: "5 equal pulls", done: "Breathe in" },
-  { m: 5300, kind: "lift", type: "hold", n: 6, call: "6 equal pulls", done: "Under you go", say: "The way is shut. Keep rowing the same. Trust me on this." },
-  { m: 5870, kind: "drink", type: "rest", n: 5, call: "Rest for 5", done: "Thank you", say: "It wants to drink. Stop pulling. Let it." },
-  { m: 6926, kind: "hollow", type: "even", n: 8, call: "8 even strokes", done: "All of it", say: "Into the tree. Quietly. Evenly." },
+  { m: 5300, kind: "lift", type: "hold", n: 6, call: "6 equal pulls", done: "Under you go", say: "The way is shut. Row on. Trust me on this." },
+  { m: 5870, kind: "drink", type: "rest", n: 5, call: "Rest. Let it drink", done: "Thank you" },
+  { m: 6926, kind: "hollow", type: "even", n: 8, call: "8 even strokes", done: "All of it", say: "Into the tree. Quietly now." },
   { m: 7480, kind: "bloom", type: "soft", n: 5, call: "5 long glides", done: "In flower" },
   { m: 8096, kind: "bell", type: "even", n: 8, call: "8 even strokes", done: "Rung clean" },
   { m: 8630, kind: "vines", type: "strong", n: 4, call: "4 strong pulls", done: "Through" },
   { m: 9300, kind: "caps", type: "hold", n: 6, call: "6 equal pulls", done: "Breathe in" },
-  { m: 9960, kind: "dark", type: "soft", n: 6, call: "6 long glides", done: "She's back", say: "She's worn out. Let her sleep. Follow the moths, and go gently." },
-  { m: 10240, kind: "walk", type: "hold", n: 6, call: "6 equal pulls", done: "In step", say: "Our friend again. Keep in step with it." },
+  { m: 9960, kind: "dark", type: "soft", n: 6, call: "6 long glides", done: "She's back", say: "She is worn out. Let her sleep. Follow the moths." },
+  { m: 10240, kind: "walk", type: "hold", n: 6, call: "6 equal pulls", done: "In step", say: "Our friend again. Keep it company." },
   { m: 11180, kind: "nave", type: "even", n: 8, call: "8 even strokes", done: "Every last one" },
   { m: 12340, kind: "lotus", type: "even", n: 10, call: "10 even strokes", done: "All in flower" },
   { m: 12990, kind: "bell", type: "soft", n: 6, call: "6 long glides", done: "Good night, all" },
-  { m: 13560, kind: "spores", type: "strong", n: 5, call: "5 strong pulls", done: "What a mess", say: "Shake those caps. Go on. Nobody is looking." },
+  { m: 13560, kind: "spores", type: "strong", n: 5, call: "5 strong pulls", done: "What a mess", say: "Give those caps a shake. Go on. I won't tell." },
   { m: 14894, kind: "lanterns", type: "even", n: 10, call: "10 even strokes", done: "Good evening", say: "Lamps, a long way off. They are keeping time with you." },
 ].map((c, i) => ({ s: c.m * U, id: i, ...c }));
 
@@ -241,17 +241,17 @@ const wood = defineWorld({
     [2700, "People lived here once. Something bigger than their houses is still walking about."],
     [5450, "It lifted a tree for you and asked for nothing. You have been afraid of the wrong things."],
     [7100, "Now you know where the moths take it. They have kept every bit."],
-    [10500, "You rowed in the dark and nobody led you. She knows that now."],
-    [13900, "There is a glow between the trees that is not hers."],
+    [10500, "She slept, and you rowed on in the dark. She knows that now."],
+    [13900, "The trees are getting thinner, and the air smells of smoke and sugar."],
   ],
   beats: [
-    { at: 6, say: "Still there? Good. So is she." }, { at: 175, say: "Keep that beat. It is all she needs." }, { at: 318, say: "Mind your head." }, { at: 520, say: "Eyes. They only open for her." },
-    { at: 1004, say: "Odd. That tree was dead a minute ago." }, { at: 1596, say: "Did that tree just move?" }, { at: 1800, say: "A boat. Up there. The water has been higher." },
-    { at: 4180, say: "Don't eat anything in here." }, { at: 4538, say: "It is only looking. So are you." }, { at: 5560, say: "All that size, and it was only helping." }, { at: 6200, say: "The moths are all going one way." },
+    { at: 175, say: "Keep that beat. It is all she needs." }, { at: 318, say: "Mind your head." }, { at: 520, say: "Don't worry about the eyes. They are looking at her." },
+    { at: 1016, say: "Odd. That tree was dead a minute ago." }, { at: 1596, say: "Did that tree just move?" },
+    { at: 4180, say: "Don't eat anything in here." }, { at: 4538, say: "It is only looking. So are you." }, { at: 5560, say: "All that size, and it was only helping." }, { at: 5848, say: "It wants to drink." }, { at: 6200, say: "The moths are all going one way." },
     { at: 7060, say: "Every scrap they ever took. They kept it for her." }, { at: 7240, say: "You chased them off, back on your river. Everyone does." },
-    { at: 10440, say: "That was blind, all of it. Neither of you stopped." }, { at: 12080, say: "Look at the eyes now. They have stopped hiding." },
-    { at: 13900, say: "That glow ahead is not hers." }, { at: 14470, say: "It goes no further than this. You do." },
+    { at: 10440, say: "You did all that blind. Neither of you stopped." }, { at: 12080, say: "The eyes have stopped hiding. They are used to you." },
+    { at: 13900, say: "That glow ahead is not hers." }, { at: 14470, say: "Our friend stops here. You don't." },
   ],
-  after: { crossing: "dark", say: "You woke a whole city. Try to look innocent." },
+  after: { crossing: "dark" },
 });
 export default wood;

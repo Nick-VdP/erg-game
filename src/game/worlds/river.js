@@ -8,7 +8,7 @@ const { PAL } = M;
 
 // ---- places, in rowed metres
 export const HOME = 14, CABLE = 90, WEIR = 15000 * UNITS_PER_METRE;    // your jetty, the cable of your ferry, and the end (world units)
-const locks = spread([2400], 6450, 3300, 300, 31), barges = spread([1260, 3300], 5350, 2300, 400, 32), moths = spread([520, 1780, 2880], 4150, 1240, 360, 33), rings = spread([3020, 9040]);
+const locks = spread([2400], 6450, 3300, 300, 31), barges = spread([1260, 3300], 5350, 2300, 400, 32), moths = spread([520, 1780, 2880], 4150, 1240, 360, 33), rings = spread([3060, 9200]);
 const dries = spread([1175, 2350, 3280], 5300, 1950, 300, 34), DRY_HALF = 340;
 
 // ---- the course: always forward, never round
@@ -124,7 +124,7 @@ function scenery(t) {
 
 // Between moths and locks the river asks for what it is about: long glides past the barges, equal pulls on the straights.
 const CALM = [
-  [3260, "barge", "soft", 5, "5 long glides", "Afloat", "That one wants to float. Give her time."], [4690, "straight", "hold", 6, "6 equal pulls", "That's the way", "A long straight. Make every pull like the last."],
+  [3260, "barge", "soft", 5, "5 long glides", "Afloat", "That one wants to float. Slide forward slowly."], [4690, "straight", "hold", 6, "6 equal pulls", "That's the way", "A long straight. Each pull as strong as the one before."],
   [7575, "barge", "soft", 5, "5 long glides", "Afloat"], [8440, "straight", "hold", 6, "6 equal pulls", "Just like that"], [9890, "barge", "soft", 6, "6 long glides", "Afloat"],
   [10920, "straight", "hold", 7, "7 equal pulls", "Like a ferry"], [12175, "barge", "soft", 6, "6 long glides", "Afloat"], [13500, "straight", "hold", 7, "7 equal pulls", "Steady hands"],
 ].map(([m, kind, type, n, call, done, say]) => ({ s: m * UNITS_PER_METRE, kind, type, n, call, done, say }));
@@ -137,28 +137,28 @@ const river = defineWorld({
   marks: ["Low", "Heron", "Mill", "Pine", "Red Rock", "Blossom", "Fiddler's", "Otter", "Kettle", "Long", "Crooked", "Orchard", "Stone", "Willow", "Weir"], markWord: "Light",
   places: { locks, barges, moths, rings },
   challenges: (s0, s1) => [
-    ...moths(s0, s1).map(o => ({ s: o.s, kind: "moths", type: "strong", n: 5, call: "Moths! 5 strong pulls", done: "Easy now", say: ["Moths. They eat light. Five strong pulls.", "Moths again. Five strong ones."][o.i ? 1 : 0] })),
-    ...locks(s0 + 130, s1 + 130).map(o => ({ s: o.s - 130, kind: "lock", type: "even", n: 6, call: "6 even strokes", done: "Through you go", say: o.i ? "Another lock. Nice and even." : "That lock has been shut for years. Row evenly. Let the water do it." })),
+    ...moths(s0, s1).map(o => ({ s: o.s, kind: "moths", type: "strong", n: 5, call: "Moths! 5 strong pulls", done: "Easy now", say: o.i ? null : "Moths. They eat light, and she is all light." })),
+    ...locks(s0 + 130, s1 + 130).map(o => ({ s: o.s - 130, kind: "lock", type: "even", n: 6, call: "6 even strokes", done: "Through you go", say: o.i ? null : "That lock has been shut for years. Keep a steady beat." })),
     ...CALM.filter(c => c.s >= s0 && c.s < s1),
-    ...(WEIR - 250 >= s0 && WEIR - 250 < s1 ? [{ s: WEIR - 250, kind: "weir", type: "even", n: 8, call: "8 even strokes", done: "Hold on!", say: "The great weir. Steady now. Let the water build behind you." }] : []),
+    ...(WEIR - 250 >= s0 && WEIR - 250 < s1 ? [{ s: WEIR - 250, kind: "weir", type: "even", n: 8, call: "8 even strokes", done: "Hold on!", say: "The great weir. Let the water build up behind you." }] : []),
   ],
   before: [        // what the menu says until you have rowed this far
     [0, "You have rowed this crossing every day of your life. Tonight something small and bright is tied to your boat."],
     [1000, "She slept on the water. The river ahead is dark, and further down it has run dry."],
-    [2400, "Everywhere she goes, the water follows. Heron Lock has been shut for years."],
-    [5000, "People along the river have started leaving their lamps on for you."],
+    [2400, "Everywhere she goes, the water follows. Barges float again that had given up."],
+    [5300, "Word has gone down the river. There are lamps along the water now, lit for two."],
     [9000, "She is heavier than she was. Or you are stronger. Hard to say."],
-    [12500, "You can hear the great weir at night. Nobody has ever rowed over it."],
+    [12500, "You can hear the great weir at night. They say it can't be rowed."],
   ],
   beats: [
     { at: 2, say: "There she is." }, { at: 24, say: "This is where you turn round. Every day." }, { at: CABLE / 2, do: "snap" }, { at: 62, say: "Well. Not tonight." },
-    { at: 190, say: "Go slowly on the way forward. She catches up." }, { at: 330, say: "Every pull runs down the rope to her." }, { at: 760, say: "Look at the sky. No moon. Now you know why." },
-    { at: 1003, say: "Somebody should have lit that years ago. She just did." }, { at: 1020, say: "It's dry from here on. Keep going." }, { at: 1100, say: "Water goes where she goes." }, { at: 1275, say: "That barge has not moved in years." },
-    { at: 2010, say: "She likes it when you are even." }, { at: 2440, say: "Well. Look at that." }, { at: 3035, say: "An old ring. Someone tied up here before you." }, { at: 3900, say: "Rest when you like. She comes alongside." },
-    { at: 5030, say: "They are leaving their lamps on. For you two." }, { at: 6100, say: "You used to hate this river, didn't you." }, { at: 7480, say: "Halfway to the weir. Nobody goes further." },
-    { at: 9055, say: "Another ring. Same rope." }, { at: 10550, say: "She has started to hum. Hear it?" }, { at: 12030, say: "She is getting heavy. Good." }, { at: 13500, say: "That sound is the weir." }, { at: 14650, say: "Don't stop now. The water is behind you." },
+    { at: 190, say: "Slide forward slowly. She catches up." }, { at: 330, say: "She feels every pull through the rope. So do I." }, { at: 760, say: "Look at the sky. No moon. Now you know why." }, { at: 850, say: "Somebody has to take her back. You have a boat." },
+    { at: 944, say: "It is dry from here on. Keep going." }, { at: 1016, say: "That lamp had given up. She just lit it." }, { at: 1100, say: "Water goes where she goes. So you can row anywhere." }, { at: 1232, say: "That barge stopped here before you were born." },
+    { at: 3030, say: "Look left. Someone tied up here before you." }, { at: 3900, say: "When you stop pulling, let the boat run. She comes alongside." },
+    { at: 5030, say: "They are leaving their lamps on. For you two." }, { at: 6100, say: "You used to hate this river, didn't you." }, { at: 7480, say: "Halfway to the weir. Most people stop here." },
+    { at: 9175, say: "Another ring. Same rope." }, { at: 10560, say: "You row better when you think no one is watching." }, { at: 12030, say: "She is getting heavy. Good." }, { at: 13440, say: "There is a weir ahead. Boats stop there. Usually." },
   ],
-  after: { crossing: "mist", say: "Over. Nobody will believe you." },
+  after: { crossing: "mist", say: "Over. They will never believe you." },
 });
 export default river;
 export { locks, barges, moths, rings };

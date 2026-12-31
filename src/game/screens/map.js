@@ -66,7 +66,7 @@ export default function map(game, arg, screens) {
   const at = place(here.world, here.metres), moon = h("canvas", { width: 58, height: 58 }); box.append(h("div.here", { style: pos(at.page, at.x, at.y) }, h("i"), over ? null : moon, pic(svg(poly([[0, 44], [50, 30], [100, 44], [76, 66], [24, 66]], "#e9d9bd") + poly([[0, 44], [50, 52], [100, 44], [50, 34]], "#cf8443") + cut([[42, 16], [58, 16], [62, 46], [38, 46]], "#f0503a") + cut([[43, 3], [57, 3], [58, 16], [42, 16]], "#fff8ef"), { cls: "you", label: "You are here" }))));
 
   // ---- the strips, painted when they come near
-  let stop = false, left = [], body, unit = 1;
+  let stop = false, turned = null, left = [], body, unit = 1;
   /** Does a strip lie before (-1) or after (1) a place on the way, or does it hold it (0)? */
   const when = (page, n, p, after = 60) => { if (!p) return -1; if (page !== p.page) return page < p.page ? -1 : 1; const d = page ? [p.y - (n + 1) * STRIP, p.y - n * STRIP] : [n * STRIP - p.y, (n + 1) * STRIP - p.y]; return d[1] < -60 ? -1 : d[0] > after ? 1 : 0; };
   function lay() {
@@ -97,13 +97,13 @@ export default function map(game, arg, screens) {
   return {
     title: "Map", cls: "map", body: box, shelf: card, arg,
     main: chosen ? h("button.main", { onclick: () => game.visit(chosen.world, chosen.metres) }, "Row here again") : j.finished ? h("button.main", { onclick: () => screens.open("setout") }, "Set out again") : j.visit ? h("button.main", { onclick: () => game.leaveVisit() }, "Back to the journey") : null,
-    leave() { stop = true; const all = [...kept].map(([id, q]) => { const [page, n] = id.split(":").map(Number); return [off({ page, y0: n * STRIP, y1: n * STRIP + STRIP }), id, q]; }).sort((a, b) => a[0] - b[0]); for (const [, id, q] of all.slice(14)) { q.canvas.width = 0; kept.delete(id); } },      // what lies around you stays painted; the rest gives its room back to the game
+    leave() { stop = true; removeEventListener("resize", turned); const all = [...kept].map(([id, q]) => { const [page, n] = id.split(":").map(Number); return [off({ page, y0: n * STRIP, y1: n * STRIP + STRIP }), id, q]; }).sort((a, b) => a[0] - b[0]); for (const [, id, q] of all.slice(14)) { q.canvas.width = 0; kept.delete(id); } },      // what lies around you stays painted; the rest gives its room back to the game
     shown(e, again) {
       lay(); drawMoon(moon, fullness(total / TOTAL)); if (!again) { body.scrollTop = at.y * unit - body.clientHeight * .5; body.scrollLeft = at.page ? 1e5 : 0; } needed(); setTimeout(() => idle(rest), again ? 0 : 320);      // not while the screen slides in
       body.addEventListener("scroll", needed, { passive: true });
       // the other page may still be empty at this height: then go to where it ends
       body.addEventListener("scrollend", () => { if (end?.page && body.scrollWidth > body.clientWidth + 9 && body.scrollLeft > (body.scrollWidth - body.clientWidth) / 2 && body.scrollTop + body.clientHeight * .7 < (end.y - REACH * .5) * unit) body.scrollTo({ top: end.y * unit - body.clientHeight * .5, behavior: j.settings.still ? "auto" : "smooth" }); });
-      let wide = innerWidth; const turned = () => { if (stop || !box.isConnected) removeEventListener("resize", turned); else if (innerWidth !== wide) { wide = innerWidth; const y = body.scrollTop / unit; lay(); body.scrollTop = y * unit; needed(); idle(rest); } }; addEventListener("resize", turned);
+      let wide = innerWidth; turned = () => { if (stop || !box.isConnected) removeEventListener("resize", turned); else if (innerWidth !== wide) { wide = innerWidth; const y = body.scrollTop / unit; lay(); body.scrollTop = y * unit; needed(); idle(rest); } }; addEventListener("resize", turned);
     },
   };
 }

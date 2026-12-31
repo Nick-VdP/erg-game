@@ -1,116 +1,15 @@
-// What the storm is built of: clouds first of all, and whatever people have hung up between them.
-// Clouds are closed shapes of flat triangles. Every corner carries how deep it lies in a crease (ao) and how high it sits
-// in its cloud (sway, .1 at the belly to 1 at the crown); the cloud paint in actors/storm.js makes light out of that.
-import { ICO, R as random, add, clamp, hex, lerp, mix3, mul, norm, pick, rr, smooth } from "../maths.js";
+// What stands and flies in the storm besides the clouds themselves (those are in storm-clouds.js): mountain tops, whatever
+// people have hung up between the clouds, whatever has wings, and what can only be seen from afar.
+import { R as random, clamp, hex, lerp, mix3, mul, norm, pick, rr, smooth } from "../maths.js";
+import { mark, mass, paintCloud, white } from "./storm-clouds.js";
 
 export const PAL = {
-  cloud: [[.94, .93, .95], [.90, .90, .94], [.97, .95, .94]], rock: ["#6f6a80", "#7d7488", "#5e5d74"].map(hex), snow: ["#f6f2f4", "#e9e8f2"].map(hex),
+  rock: ["#6f6a80", "#7d7488", "#5e5d74"].map(hex), snow: ["#f6f2f4", "#e9e8f2"].map(hex),
   wood: ["#a9744a", "#8a5a3c", "#c08a58"].map(hex), dark: hex("#4a3440"), cream: hex("#fff0d9"), roof: ["#d9583f", "#e08a3c", "#3f7d8c", "#c9455a"].map(hex), lamp: hex("#ffcf73"), rope: hex("#b99a6a"), iron: hex("#4b5468"),
   cloth: ["#e8503f", "#f2a33c", "#f6e3bd", "#2f8f9a", "#6a5cc0", "#e77a96", "#4e7fd0", "#f4f0e6"].map(hex),
 };
 
-// ---- the sea of clouds is made of heaps: round heads packed against each other, 1 on top of one and 0 in the crease between two
-const whole = (i, j, k) => { let n = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1274126177); n = Math.imul(n ^ n >>> 13, 1103515245); return (n ^ n >>> 16) >>> 0; };
-export function heap(x, z) {
-  const i = Math.floor(x), k = Math.floor(z); let best = 0;
-  for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) { const n = whole(i + a, 77, k + c), dx = i + a + .5 + ((n & 255) / 255 - .5) * .7 - x, dz = k + c + .5 + ((n >>> 8 & 255) / 255 - .5) * .7 - z, r = .74 + .36 * (n >>> 24) / 255, d = (dx * dx + dz * dz) / (r * r); if (d < 1) { const h = Math.sqrt(1 - d) * r; if (h > best) best = h; } }
-  return best;
-}
-/** While fn runs, corners keep the crease and height they were given. */
-export function paintCloud(B, fn) { const { ao, sway, jit } = B; B.ao = p => p.ao ?? 1; B.sway = p => p.w ?? .5; B.jit = .02; fn(); B.ao = ao; B.sway = sway; B.jit = jit; }
-const mark = (p, ao, w) => { p.ao = ao; p.w = clamp(.1 + .9 * w, .1, 1); return p; };
-let dyed = [1, 1, 1]; const white = () => { const c = pick(PAL.cloud); return [c[0] * dyed[0], c[1] * dyed[1], c[2] * dyed[2]]; };
-/** Storm clouds are darker stuff. For everything built after this, until it is called again. */
-export const dye = c => { dyed = c; };
-
-/**
- * Clouds that stand are made of balls: [x, y, z, radius, flatness (1 round, less is flatter), detail]. What lies inside another ball is left out,
- * and corners near a neighbour lie in its crease. low: where the belly is cut off flat. seen([x, y, z] outward, ball): false for sides nobody will ever see. foot, top: heights that count as belly and crown.
- */
-export function balls(B, list, { low = -1e9, seen = null, foot, top, jit = .045, col = white, m, fine = 99 } = {}) {
-  foot ??= Math.min(...list.map(q => q[1] - q[3] * (q[4] ?? 1))); top ??= Math.max(...list.map(q => q[1] + q[3] * (q[4] ?? 1)));
-  const tris = [];
-  list.forEach((q, i) => {
-    const [x, y, z, r, k = 1, det = r < 2.6 ? 1 : r > fine ? 3 : 2] = q, g = BALL[det], near = list.filter((o, j) => j !== i && Math.hypot(o[0] - x, o[1] - y, o[2] - z) < o[3] + r), turn = rr(0, 6.28), c = Math.cos(turn), s = Math.sin(turn);
-    const v = g.v.map(d => {
-      const f = r * (1 + rr(-jit, jit)), p = [x + (d[0] * c + d[2] * s) * f, y + d[1] * f * k, z + (d[2] * c - d[0] * s) * f]; let out = r;
-      for (const o of near) { const e = (Math.hypot(p[0] - o[0], (p[1] - o[1]) / (o[4] ?? 1), p[2] - o[2]) - o[3]) * (o[4] ?? 1); if (e < out) out = e; }
-      if (p[1] < low) p[1] = low + (p[1] - low) * .10;
-      p.in = out < -.02 * r; return mark(p, lerp(.30, 1, smooth(-.12, .48, out / Math.min(r, 7))), (p[1] - foot) / (top - foot));
-    });
-    for (const f of g.f) { const a = v[f[0]], b = v[f[1]], e = v[f[2]]; if (a.in && b.in && e.in) continue; if (seen) { const d = g.v[f[0]], h = g.v[f[1]], m = g.v[f[2]], X = (d[0] + h[0] + m[0]) / 3, Z = (d[2] + h[2] + m[2]) / 3; if (!seen([X * c + Z * s, (d[1] + h[1] + m[1]) / 3, Z * c - X * s], q)) continue; } tris.push([a, b, e]); }
-  });
-  paintCloud(B, () => { for (const [a, b, c] of tris) B.tri(a, b, c, col(), m); });
-}
 export const sign = () => (rr(0, 1) < .5 ? -1 : 1);
-// one step finer than the balls in maths.js, for the biggest close by
-const BALL = [...ICO, (({ v, f }) => { const nv = v.slice(), nf = [], m = new Map(), mid = (a, b) => { const k = a < b ? a * 8192 + b : b * 8192 + a; let i = m.get(k); if (i === undefined) { i = nv.length; nv.push(norm(add(nv[a], nv[b]))); m.set(k, i); } return i; }; for (const [a, b, c] of f) { const x = mid(a, b), y = mid(b, c), z = mid(c, a); nf.push([a, x, z], [b, y, x], [c, z, y], [x, y, z]); } return { v: nv, f: nf }; })(ICO[2])];
-const around = (n, fn) => { const a0 = rr(0, 6.28); return Array.from({ length: n }, (_, i) => fn(a0 + (i + rr(-.18, .18)) / n * 6.2832, i)); };
-/** A fair-weather heap: a big head, shoulders around it, and a flat belly. */
-export function cumulus(B, at, R, o = {}) {
-  const [x, y, z] = at, wide = rr(.85, 1.25), list = [[x, y + R * .42, z, R * .62], [x + rr(-.2, .2) * R, y + R * rr(.75, .95), z + rr(-.2, .2) * R, R * rr(.34, .46)]];
-  list.push(...around(5, a => { const r = R * rr(.34, .52); return [x + Math.cos(a) * R * .72 * wide, y + r * rr(.35, .75), z + Math.sin(a) * R * .60, r]; }));
-  if (R > 5) list.push(...around(5, a => { const r = R * rr(.17, .30); return [x + Math.cos(a) * R * 1.12 * wide, y + r * .45, z + Math.sin(a) * R * .95, r]; }), ...around(3, a => { const r = R * rr(.16, .26); return [x + Math.cos(a) * R * .55, y + R * rr(.7, .95), z + Math.sin(a) * R * .5, r]; }));
-  balls(B, list, { low: y - R * .05, foot: y - R * .1, fine: 12, ...o });
-}
-/** A small shred of cloud. */
-export function shred(B, at, R) { const [x, y, z] = at, n = 3 + Math.floor(R / 1.4), list = Array.from({ length: n }, (_, i) => { const u = (i / (n - 1) - .5) * 2, r = R * (.62 - .34 * Math.abs(u)) * rr(.8, 1.15); return [x + u * R * 1.35, y + r * rr(.3, .7), z + rr(-.3, .3) * R, r, .85, R > 1.6 ? 2 : 1]; }); balls(B, list, { low: y - R * .06 }); }
-
-// how wide a tower is from foot (0) to crown (1)
-export const SHAPES = {
-  tower: t => 1.05 - .38 * t + .10 * Math.sin(t * 8), heap: t => Math.sqrt(Math.max(.02, 1 - (t * .97) ** 2)), pillar: t => .55 + .45 * (2 * t - 1) ** 2, fist: t => .62 + .42 * smooth(.35, .85, t),
-};
-/** A tower of cloud, h high, about R wide. lean: how far its crown stands off, [x, z]. big: how big its balls are. */
-export function column(B, at, h, R, { shape = "tower", lean = [0, 0], big = .52, small = 1, anvil = 0, det, col, seen, m } = {}) {
-  const list = [], wide = SHAPES[shape], off = t => [lean[0] * t * t, lean[1] * t * t]; let y = 0;
-  while (y < h - R * .2) {
-    const t = y / h, w = R * wide(t), r = Math.max(R * .30, w * big), n = Math.max(3, Math.round(6.2832 * Math.max(.1, w - r * .6) / (r * 1.28))), o = off(t);
-    for (const q of around(n, a => { const k = r * rr(.82, 1.18), d = Math.max(0, w - k * .72) * rr(.92, 1.08); return [at[0] + o[0] + Math.cos(a) * d, at[1] + y + rr(-.3, .3) * r, at[2] + o[1] + Math.sin(a) * d, k]; })) list.push(q);
-    y += r * 1.12;
-  }
-  const o = off(1), w = R * wide(1); list.push([at[0] + o[0], at[1] + h - w * .55, at[2] + o[1], w * .82], ...around(4, a => [at[0] + o[0] + Math.cos(a) * w * .62, at[1] + h - w * rr(.55, .8), at[2] + o[1] + Math.sin(a) * w * .62, w * rr(.42, .58)]));
-  for (let i = 0; i < small * h / R * 3.2; i++) { const t = rr(.12, .96), a = rr(0, 6.28), q = R * wide(t), e = off(t); list.push([at[0] + e[0] + Math.cos(a) * q * 1.02, at[1] + t * h, at[2] + e[1] + Math.sin(a) * q * 1.02, R * rr(.14, .26)]); }      // buds on its sides
-  if (anvil) { const A = R * anvil, Y = at[1] + h; list.push([at[0] + o[0], Y, at[2] + o[1], A * .62, .26, 2], ...around(9, a => [at[0] + o[0] + Math.cos(a) * A * .66, Y + rr(-.02, .05) * A, at[2] + o[1] + Math.sin(a) * A * .66, A * rr(.32, .42), .30, 2]), ...around(6, a => [at[0] + o[0] + Math.cos(a) * w * .8, Y - A * .10, at[2] + o[1] + Math.sin(a) * w * .8, A * .22, .8, 2])); }
-  if (det !== undefined) for (const q of list) { q[4] ??= 1; q[5] = det; }
-  balls(B, list, { foot: at[1], top: at[1] + h + R * .3, col, seen, m });
-}
-/** An arch of cloud from one foot over to the other. */
-export function arch(B, a, b, rise, thick, { feet = 1.5, seen } = {}) {
-  const list = [], n = Math.round((Math.hypot(b[0] - a[0], b[2] - a[2]) + rise * 1.5) / (thick * .82));
-  for (let i = 0; i <= n; i++) { const t = i / n, u = .5 - .5 * Math.cos(t * Math.PI), r = thick * lerp(feet, .92, Math.sin(t * Math.PI) ** .6) * rr(.86, 1.14), y = lerp(a[1], b[1], t) + rise * Math.sin(t * Math.PI) ** .82; const p = [lerp(a[0], b[0], u) + rr(-.14, .14) * r, y + rr(-.12, .12) * r, lerp(a[2], b[2], u) + rr(-.35, .35) * r]; list.push([...p, r]); if (i % 2) list.push([p[0] + rr(-.6, .6) * r, p[1] + rr(.2, .7) * r, p[2] + rr(-.8, .8) * r, r * rr(.36, .55)]); if (i % 3 === 0) list.push([p[0], p[1] - r * .3, p[2] + pick([-1, 1]) * r * .9, r * rr(.4, .6)]); }
-  balls(B, list, { foot: Math.min(a[1], b[1]) - thick, top: Math.max(a[1], b[1]) + rise + thick, seen });
-}
-
-const between = (p, q, t) => { const m = [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)]; m.ao = lerp(p.ao, q.ao, t); m.w = lerp(p.w, q.w, t); m.on = lerp(p.on, q.on, t); return m; };
-/** One triangle of a sheet, cut off cleanly where the sheet is torn. */
-function torn(B, a, b, c) {
-  const up = [a, b, c].filter(p => p.on > 0).length; if (!up) return; if (up === 3) return B.tri(a, b, c, white());
-  while ((up === 1) !== (a.on > 0) || (up === 1 ? false : a.on > 0)) [a, b, c] = [b, c, a];      // turn it until a is the one that differs from the others
-  const p = between(a, b, a.on / (a.on - b.on)), q = between(a, c, a.on / (a.on - c.on)), col = white(); if (up === 1) B.tri(a, p, q, col); else { B.tri(p, b, c, col); B.tri(p, c, q, col); }
-}
-
-/**
- * A sheet of cloud over the stretch s0 to s1: the sea below, or the ceiling of the storm. y(x, s) gives [height, crease, how high in the cloud, whole], and where whole falls below 0 it is torn open.
- * Rows and columns grow coarser with distance from the course; bands: [[half width, rows per stretch, column width], ...], each with half the rows of the one before.
- */
-export function sheet(B, centre, s0, len, y, bands) {
-  const out = [], jig = (i, j, k) => (whole(i, j, k) & 1023) / 1023 - .5;
-  bands.forEach(([w1, rows, cw], b) => {
-    const w0 = b ? bands[b - 1][0] : 0, step = len / rows, cols = Math.round((w1 - w0) / cw), j0 = Math.round(s0 / step);
-    const spot = (i, j, side) => {      // i counts outward from the inner edge of the band
-      const edge = i === 0 || i === cols; let s = j * step, u = w0 + i * (w1 - w0) / cols; if (!edge) { s += jig(i + b * 97, j, side) * step * .55; u += jig(j, i + b * 97, side + 5) * cw * .55; }
-      return [centre(j * step) + side * u, s];
-    };
-    const corner = (i, j, side) => { const [x, s] = spot(i, j, side), h = y(x, s), p = mark([x, h[0], -(s - s0)], h[1], h[2]); p.on = h[3] ?? 1; return p; };
-    for (const side of [-1, 1]) {
-      const rowOf = j => { const r = Array.from({ length: cols + 1 }, (_, i) => corner(i, j, side)); if (b < bands.length - 1 && j % 2) { const p = corner(cols, j - 1, side), q = corner(cols, j + 1, side); r[cols] = between(p, q, .5); } return r; };      // on the edge to a coarser band, every other corner lies on its line
-      let last = rowOf(j0);
-      for (let j = 0; j < rows; j++) { const next = rowOf(j0 + j + 1); for (let i = 0; i < cols; i++) out.push([last[i], last[i + 1], next[i], next[i + 1], (i + j) % 2]); last = next; }
-    }
-  });
-  paintCloud(B, () => { for (const [a, b, c, d, k] of out) { const t = (p, q, r) => torn(B, p, q, r); if (k) { t(a, b, c); t(b, d, c); } else { t(a, b, d); t(a, d, c); } } });
-}
-
 /** A mountain top that stands out of the sea of clouds: ridges run down from the summit, snow lies between them. */
 export function peak(B, at, h, r, { snow = .27, sides = 18, rings = 11, tops = 3 } = {}) {
   const horn = (x, z, h, r) => {
@@ -144,22 +43,6 @@ export function flags(B, a, b, sag, n) {
   const at = u => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)]; B.tube(Array.from({ length: 9 }, (_, i) => at(i / 8)), .04, 3, PAL.rope, [0, 0]);
   for (let i = 0; i < n; i++) { const p = at((i + .5) / n), q = at((i + .95) / n); B.tri(p, q, [(p[0] + q[0]) / 2 + rr(-.2, .2), p[1] - .95, (p[2] + q[2]) / 2 + rr(-.2, .2)], pick(PAL.cloth), [.12, 0, 0]); }
 }
-// A breaking wave, cut across: its back and over the crest to the lip, and, point for point, its hollow side
-const finer = list => list.flatMap((p, i) => { if (i === list.length - 1) return [p]; const o = list[Math.max(0, i - 1)], q = list[i + 1], r = list[Math.min(list.length - 1, i + 2)]; return [p, [0, 1].map(k => (9 * (p[k] + q[k]) - o[k] - r[k]) / 16)]; });
-const BACK = finer([[1.9, 0], [1.5, .09], [1.1, .26], [.76, .52], [.46, .79], [.14, .97], [-.22, 1.0], [-.56, .90], [-.77, .70], [-.81, .48], [-.70, .30]]), HOLLOW = finer([[0, 0], [.17, .05], [.31, .17], [.37, .35], [.34, .53], [.23, .68], [.04, .78], [-.20, .80], [-.43, .72], [-.55, .57], [-.56, .42]]);
-/** A wave of cloud that breaks towards the way and stands still while it does. side: which side of the way it is on. long: how far it runs along it. */
-export function wave(B, at, tall, side, long) {
-  const m = 13, k = BACK.length, col = white, rows = Array.from({ length: m + 1 }, (_, j) => {
-    const u = j / m, H = tall * (.52 + .48 * Math.sin(Math.PI * Math.min(1, .16 + u * .84)) ** .8) * rr(.95, 1.05), z = at[2] + (.5 - u) * long, push = (Math.sin(u * 5 + tall) * .10 + .16 * u) * tall, put = ([x, y], ao, i) => mark([at[0] + side * (x * H + push) + rr(-.02, .02) * H, at[1] + y * H + rr(-.02, .02) * H, z + rr(-.03, .03) * long], ao, y * 1.02);
-    return [BACK.map((p, i) => put(p, 1, i)), HOLLOW.map((p, i) => put(p, lerp(.72, .38, Math.sin(Math.PI * i / (k - 1))), i))];
-  });
-  paintCloud(B, () => {
-    const four = (a, b, c, d) => { B.tri(a, b, c, col()); B.tri(a, c, d, col()); };
-    for (let j = 0; j < m; j++) for (const s of [0, 1]) for (let i = 0; i < k - 1; i++) four(rows[j][s][i], rows[j][s][i + 1], rows[j + 1][s][i + 1], rows[j + 1][s][i]);
-    for (let j = 0; j < m; j++) four(rows[j][0][k - 1], rows[j][1][k - 1], rows[j + 1][1][k - 1], rows[j + 1][0][k - 1]); for (let i = 0; i < k - 1; i++) four(rows[0][0][i], rows[0][0][i + 1], rows[0][1][i + 1], rows[0][1][i]);
-  });
-  const foam = []; for (let i = 0; i < 9; i++) { const u = (i + rr(0, .8)) / 9, j = Math.round(u * m), p = rows[j][0][k - 2], q = rows[Math.min(m, j + 1)][0][k - 1]; foam.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - rr(0, .08) * tall, lerp(p[2], q[2], .5), tall * rr(.045, .10)]); } balls(B, foam, { foot: at[1], top: at[1] + tall });
-}
 /** Lamps on a line from a to b. */
 export function lamps(B, a, b, sag, n) {
   const at = u => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)]; B.tube(Array.from({ length: 13 }, (_, i) => at(i / 12)), .05, 3, PAL.dark, [0, 0]);
@@ -175,13 +58,13 @@ export function frost(B, at, h) {
 const FAR = [0, 0, .45];
 /** Towers of cloud all round the horizon, about 700 units away. */
 export function banks(B) {
-  for (let i = 0; i < 26; i++) { const a = -2.2 + 4.4 * (i + rr(-.3, .3)) / 26, d = rr(620, 860), R = rr(34, 74), h = R * rr(.9, 2.2), k = random() < .25 ? 2.4 : 0; column(B, [Math.sin(a) * d, -26, -Math.cos(a) * d], h, R, { shape: k ? "pillar" : pick(["heap", "tower", "heap"]), anvil: k, big: .7, small: .25, det: 1, m: FAR, seen: n => -Math.sin(a) * n[0] + Math.cos(a) * n[2] > -.2 }); }
+  for (let i = 0; i < 26; i++) { const a = -2.2 + 4.4 * (i + rr(-.3, .3)) / 26, d = rr(620, 860), k = random() < .25, R = rr(34, 74) * (k ? .7 : 1), h = R * (k ? rr(2, 3.4) : rr(.9, 2.2)); mass(B, [Math.sin(a) * d, -26, -Math.cos(a) * d], h, R, { body: k ? "anvil" : pick(["heap", "tower", "heap"]), cell: R * .24, m: FAR, seen: n => -Math.sin(a) * n[0] + Math.cos(a) * n[2] > -.2 }); }
 }
 /** The storm itself, as you see it for kilometres before you are in it. Its foot is at the origin, it is 250 units high. */
 export function giant(B) {
   const dark = () => mix3([.50, .47, .62], [.62, .58, .70], random()), seen = n => n[2] > -.25;
-  column(B, [0, -20, 0], 205, 78, { shape: "fist", big: .5, small: 1.2, anvil: 2.9, det: 2, col: dark, m: FAR, seen });
-  for (const [x, h, r] of [[-150, 88, 58], [140, 104, 62], [-235, 54, 50], [240, 62, 52]]) column(B, [x, -20, rr(-10, 40)], h, r, { shape: "heap", big: .6, det: 2, col: dark, m: FAR, seen });
+  mass(B, [0, -20, 0], 236, 92, { body: "anvil", cell: 11, big: 46, puff: 17, col: dark, m: FAR, seen });
+  for (const [x, h, r] of [[-150, 88, 58], [140, 104, 62], [-235, 54, 50], [240, 62, 52]]) mass(B, [x, -20, rr(-10, 40)], h, r, { body: "heap", cell: 9, big: 30, col: dark, m: FAR, seen });
 }
 /** One flash of lightning: a crooked line down from the origin, 1 unit long, with branches. */
 export function bolt(B) {
@@ -231,11 +114,6 @@ export function balloon(B, i) {
   const sq = (y, r) => [[-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r]]; for (let j = 0; j < 4; j++) B.loft([sq(-.6 + j * .48, .95 + j * .05), sq(-.12 + j * .48, 1.0 + j * .05)], j % 2 ? PAL.wood[2] : PAL.wood[0], [j ? 0 : 1, 0], m); B.loft([sq(1.32, 1.24), sq(1.55, 1.24)], PAL.wood[1], [1, 1], m);
   B.ico([0, 3.6, 0], [.42, .75, .42], 1, 0, PAL.lamp, [7, 0, keep]); for (const [x, z] of [[-1.35, .3], [1.35, -.3], [.2, 1.4]]) B.ico([x, .1, z], [.28, .42, .28], 1, .05, PAL.cream, m);
   const line = Array.from({ length: 9 }, (_, k) => [Math.sin(k * .5) * 1.4 * k * .3, -.6 - k * 4.4, k * .9]); B.tube(line, .06, 3, PAL.rope, [0, 0], m); const [x, y, z] = line.at(-1); B.tube([[x, y, z], [x, y - 2.2, z]], .14, 4, PAL.iron, [1, 1], m); for (const s of [-1, 1]) B.tube([[x, y - 2.2, z], [x + s * .9, y - 1.7, z], [x + s * 1.15, y - 1.0, z]], [.14, .11, .02], 4, PAL.iron, [0, 1], m);
-}
-/** One wing of a door that the storm shuts: a bank of dark heaps from the middle of the way out to side * 24. */
-export function door(B, side) {
-  const dark = () => mix3([.52, .48, .64], [.66, .62, .74], random()), list = []; for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) { const r = rr(5.4, 7.8); list.push([side * (4.2 + i * 8.6 + (j % 2) * 2.2), -22 + j * 9.4 + rr(-1.2, 1.2), rr(-3, 3), r]); if (random() < .55) list.push([side * (3 + i * 8.6 + rr(-3, 3)), -20 + j * 9.4 + rr(-4, 4), rr(3, 7), r * rr(.36, .52)]); }
-  balls(B, list, { col: dark, foot: -28, top: 32, seen: n => n[2] > -.3 });
 }
 /** A windmill that flies like a kite: its frame, tail and lamp, on a rope that goes down out of sight. The wind comes from +z. */
 export function mill(B, i) {

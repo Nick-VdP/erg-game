@@ -23,8 +23,8 @@ export class Home {
     const { journey: j } = this.game, w = at.home ? HOME : WORLDS[at.world];
     if (at.home) return Story.before(HOME, at.metres);
     if (at.ending) return "She is where she belongs. Now there is only the way home.";
-    if (j.finished) return `Back on ${w.name}, the way you remember it. She is still on your rope there.`;
-    if (at.visit) return `Back on ${w.name}, for the pleasure of it. Your journey waits where you left it.`;
+    if (j.finished) return `${w.name} again, the way you remember it. She waits at home, up in the sky.`;
+    if (at.visit) return `${w.name} again, for the pleasure of it. Your journey waits where you left it.`;
     return Story.before(w, at.metres);
   }
   show() {

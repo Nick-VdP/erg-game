@@ -1,7 +1,9 @@
 // World 7. The Storm: open air. She is strong now and carries you; the less you pull, the higher she takes you.
-// Clouds are the ground, the walls and the houses here. Their shapes are in storm-models.js, their light in actors/storm.js.
+// Clouds are the ground, the walls and the houses here. How they are built is in storm-clouds.js, what people have hung up between them in
+// storm-models.js, their light in actors/storm.js. Every kind of place has an architecture of its own: heaps, canyons in layers, halls with ribs.
 import { clamp, h2, lerp, mix3, noise, norm, seed, smooth } from "../maths.js";
 import { CHUNK, MARK_EVERY, UNITS_PER_METRE, defineWorld } from "../course.js";
+import * as C from "./storm-clouds.js";
 import * as T from "./storm-models.js";
 const U = UNITS_PER_METRE;
 
@@ -21,7 +23,7 @@ const blend = (table, s) => { const l = look(s); let v = 0; for (const k of KIND
 
 // ---- the course. OVER: how high you fly above the clouds. WIDE: how far off the walls stand. WHOLE: how much of the sea of clouds is there; through the rest you see the dark sea
 export const WHOLE = { sea: 1, gates: .96, keepers: .9, rain: .28, lost: .72, wall: .9, hollow: .86, eye: .9, top: 1 };
-const OVER = { sea: 17, gates: 25, keepers: 21, rain: 30, lost: 27, wall: 21, hollow: 30, eye: 40, top: 11 }, WIDE = { sea: 60, gates: 19, keepers: 60, rain: 70, lost: 64, wall: 17, hollow: 74, eye: 46, top: 90 }, HILLS = { sea: 1, gates: .9, keepers: .9, rain: .8, lost: .8, wall: 1.1, hollow: 1.1, eye: .8, top: .22 };
+const OVER = { sea: 17, gates: 25, keepers: 21, rain: 30, lost: 27, wall: 21, hollow: 30, eye: 40, top: 11 }, WIDE = { sea: 60, gates: 19, keepers: 60, rain: 70, lost: 64, wall: 17, hollow: 74, eye: 46, top: 90 }, HILLS = { sea: 1, gates: .9, keepers: .34, rain: .8, lost: .62, wall: 1, hollow: .9, eye: .8, top: .13 }, ROLLS = { sea: .22, gates: 0, keepers: 1, rain: .2, lost: .5, wall: 0, hollow: .35, eye: .3, top: .34 };      // HILLS: how far the sea of clouds is heaped up; ROLLS: how far the wind has rolled it into long waves
 const winding = s => { const l = look(s); return .35 + .75 * (l.gates + l.wall); };
 const centre = s => 46 * Math.sin(s / 330 + .6) + 24 * Math.sin(s / 171 + 2.2) + 11 * winding(s) * Math.sin(s / 62 + .7);
 const lens = s => { const t = clamp((s - EYE[0]) / (EYE[1] - EYE[0])); return Math.sin(t * Math.PI) ** .7; };      // the eye: a round hall that opens around you and closes again
@@ -35,90 +37,82 @@ const gap = (x, s) => { const d = Math.hypot((x - centre(s)) / 30, (s - 265) / 2
 const tear = (x, s) => { const whole = blend(WHOLE, s); let v = whole > .99 ? 1 : (noise(x / 74 + 9, s / 74) * .62 + noise(x / 27, s / 27 + 5) * .38 - (1 - whole) * .86) * 9; if (s < 700) v = Math.min(v, (1 - gap(x, s)) * 9 - .2); if (s > LOOKOUT[0] - 260 && s < LOOKOUT[1] + 200) v = Math.min(v, (window(x, s) - .5) * 6); if (s > EDGE - 40) v = Math.min(v, (EDGE - s + 40 * noise(x / 30, 4)) / 14); return v; };
 export const LOOKOUT = [10470 * U, 10760 * U], EDGE = END - 150;      // where the clouds open in the eye and you see the way you came; and where the storm ends
 const window = (x, s) => { const m = (LOOKOUT[0] + LOOKOUT[1]) / 2, d = Math.hypot((x - centre(s)) / 72, (s - m) / (m - LOOKOUT[0])); return smooth(.75, 1.15, d + .3 * (noise(x / 21, s / 21) - .5)); };
-/** The sea of clouds: [height, crease, how high in the cloud, and how whole it is]. Its heads are balls, see carpet(). */
+/** Long waves of cloud, across the way and a little aslant: a sharp crest, a wide trough, and never quite the same height. */
+const rolls = (x, s) => { const f = (s + .34 * x) / 46 + 1.1 * noise(x / 120 + 3, s / 120), w = 1 - Math.abs(Math.sin(f * Math.PI)); return (w ** 1.35) * (.5 + .8 * noise(x / 60, s / 90 + 7)); };
+/** The sea of clouds: [height, crease, how high in the cloud, and how whole it is]. */
 function sea(x, s) {
-  const u = Math.abs(x - centre(s)), k = blend(HILLS, s), far = smooth(26, 190, u), torn = tear(x, s), a = T.heap(x / 29 + 3, s / 29), big = noise(x / 90 + 30, s / 90);
-  return [floorAt(s) + k * ((a - .5) * 8 * (1 + far) + (big - .5) * 14 * far) - 3 * k - 3 * (1 - clamp(torn)), clamp(.45 + .5 * a + (1 - k) * .3), clamp(.18 + .35 * a + .2 * big + (1 - k) * .4), torn];
+  const u = Math.abs(x - centre(s)), k = blend(HILLS, s), r = blend(ROLLS, s), far = smooth(26, 190, u), torn = tear(x, s), [h, c] = C.heads(x + 400, s, 23), field = smooth(.26, .62, noise(x / 66 + 5, s / 66)), big = noise(x / 90 + 30, s / 90), w = r > .02 ? rolls(x, s) : 0, rim = s < 620 ? 5 * smooth(1.7, 1.12, Math.hypot((x - centre(s)) / 30, (s - 265) / 235)) : 0;
+  const up = (h - .45) * 10.5 * lerp(.42, 1.1, field) * (1 + .8 * far) * k + (big - .5) * 14 * far * Math.max(k, .3 * r) + 13 * r * (w - .3) + rim; return [floorAt(s) + up - 1.5 * k - 3 * (1 - clamp(torn)), lerp(1, c, Math.min(1, k * 1.2)) * lerp(1, .62 + .38 * smooth(0, .5, w), r), clamp(.30 + .042 * up + .15 * h * k), torn];
 }
 export const seaAt = (x, s) => sea(x, s)[0];
-/** The heads of the sea of clouds, small near the way and piled up further out. */
-function carpet(B, s0) {
-  const G = 14, list = [], c0 = centre(s0 + CHUNK / 2), f0 = floorAt(s0 + CHUNK / 2);
-  for (let j = Math.ceil(s0 / G); j * G < s0 + CHUNK; j++) for (let i = Math.floor((c0 - 165) / G); i * G < c0 + 165; i++) {
-    const r = k => h2(i * 1.73 + k * 7.1, j * 2.31 + k), s = (j + .7 * r(1)) * G, x = (i + .8 * r(2)) * G, u = Math.abs(x - centre(s)), hills = blend(HILLS, s), torn = tear(x, s), field = noise(x / 62 + 5, s / 62), l = look(s); if (torn < .1 || r(3) > .5 + hills * .4 - (1 - field) * .25 || (l.top > .5 && r(3) > .10)) continue;
-    const far = smooth(20, 150, u), q = G * lerp(.36, .98, r(4) ** 1.2 * (.45 + .75 * field)) * lerp(.85, 1.4, far) * (torn < 1 ? .7 : 1), y = floorAt(s) + hills * (lerp(-4, 2, r(5)) + (4 + far * 15) * (field - .35)) - q * .2; list.push([x, y, -(s - s0), q, lerp(.35, .86, Math.min(1, hills)), u < 74 ? 2 : 1]);
-    if (u < 74 && hills > .5) for (let n = 0; n < 2; n++) if (r(6 + n) < .6) { const a = 6.28 * r(8 + n), e = q * lerp(.24, .42, r(10 + n)); list.push([x + Math.cos(a) * q * .9, y + q * lerp(.05, .5, r(12 + n)), -(s - s0) + Math.sin(a) * q * .9, e, .95, e > 3 ? 2 : 1]); }
-  }
-  T.balls(B, list, { foot: f0 - 7, top: f0 + 15, seen: (n, q) => (s0 < 700 || n[1] > -.35) && (Math.abs(q[0] - c0) < 26 || facing(Math.sign(q[0] - c0))(n)) });
-}
 
 // ---- clouds that stand. Every place has a number, so it always comes out the same
 const slots = (s0, step, key, fn) => { for (let j = Math.ceil(s0 / step); j * step < s0 + CHUNK; j++) { seed(j * 7919 + key * 104729 + 11); fn(j * step, j, k => h2(j * 1.37 + key * 31.7, k + .5)); } };
 /** You always come from behind and down the middle, so the far sides of things beside the way are left out. side: which side of the way they are on. */
 const facing = side => n => n[2] > -.28 || -side * .82 * n[0] + .57 * n[2] > -.28;
-function walls(B, s0, weight, tall) {      // both sides of a canyon: a row beside you, and a higher one behind it
+const canyon = s => { const l = look(s); return l.gates + .9 * l.hollow; }, inside = s => look(s).wall;
+/** Both sides of a canyon, in layers, and towers that look over them. */
+function walls(B, s0) {
   for (const side of [-1, 1]) {
-    slots(s0, 25, 20 + side, (s, j, r) => { const w = weight(s); if (w < .12) return; const R = lerp(12, 18, r(1)), x = centre(s) + side * (halfWidth(s) + R + 7 * r(2)), y = floorAt(s) - 8, h = (blend(OVER, s) + lerp(6, tall * .8, r(3) ** 1.3)) * lerp(.4, 1, w); T.column(B, [x, y, -(s - s0)], h + 8, R, { shape: r(4) < .5 ? "tower" : r(4) < .7 ? "heap" : r(4) < .85 ? "pillar" : "fist", lean: [-side * 6 * r(6), 0], big: lerp(.47, .64, r(7)), small: .6, seen: facing(side) }); });
-    slots(s0, 46, 24 + side, (s, j, r) => { const w = weight(s); if (w < .12) return; const R = lerp(24, 32, r(1)), x = centre(s) + side * (halfWidth(s) + 32 + R + 12 * r(2)), y = floorAt(s) - 8, h = (blend(OVER, s) + lerp(tall * .7, tall * 1.7, r(3))) * lerp(.4, 1, w); T.column(B, [x, y, -(s - s0)], h, R, { shape: r(4) < .7 ? "tower" : "heap", big: .66, small: .3, seen: facing(side) }); });
+    if (canyon(s0) + canyon(s0 + CHUNK) > .1) C.cliff(B, s0, CHUNK, side, { centre, line: s => halfWidth(s) - 3 + 34 * (1 - smooth(.1, .95, canyon(s))), foot: s => floorAt(s) - 7, tall: s => (blend(OVER, s) + 8 + 30 * smooth(.18, .85, noise(s / 62 + side * 31, 4))) * lerp(.35, 1, smooth(.1, .9, canyon(s))), layers: 4, nose: 10, back: 3.6, puff: 3.2, big: 12, on: s => (canyon(s) - .06) * 4, key: 1 + side });
+    slots(s0, 47, 24 + side, (s, j, r) => { const w = canyon(s) + inside(s); if (w < .4) return; const R = lerp(17, 27, r(1)), h = (blend(OVER, s) + lerp(34, 84, r(3))) * lerp(.5, 1, w); C.mass(B, [centre(s) + side * (halfWidth(s) + 30 + R + 12 * r(2)), floorAt(s) - 8, -(s - s0)], h, R, { body: r(4) < .72 ? "tower" : "heap", lean: [side * 8 * r(5), 0], seen: facing(side) }); });
   }
 }
-function heads(B, s0) {       // heaps that rise out of the sea of clouds
-  slots(s0, 16, 1, (s, j, r) => { const l = look(s), k = l.sea + .8 * l.keepers + .5 * l.lost + .35 * l.rain + .2 * l.hollow + .5 * l.eye; if (r(1) > k * .8) return; const side = r(2) < .5 ? -1 : 1, R = lerp(5, 18, r(3) ** 1.6), x = centre(s) + side * (R * 1.7 + lerp(16, 120, r(4) ** 1.3)), q = sea(x, s); if (q[3] > .5) T.cumulus(B, [x, q[0] - R * .1, -(s - s0)], R, { seen: facing(side) }); });
-  slots(s0, 118, 2, (s, j, r) => { const l = look(s), k = l.sea + .7 * l.keepers + .6 * l.rain + .5 * l.lost; if (r(1) > k * .9) return; const side = j % 2 ? 1 : -1, R = lerp(17, 27, r(3)), h = lerp(60, 110, r(4)), x = centre(s) + side * lerp(105, 185, r(5)); T.column(B, [x, floorAt(s) - 10, -(s - s0)], h, R, { shape: r(6) < .55 ? "pillar" : "tower", anvil: r(6) < .55 ? lerp(2.3, 3, r(7)) : 0, big: .56, small: .6, seen: facing(side) }); });
-  slots(s0, 11, 3, (s, j, r) => { if (s < 90 || r(1) > .55) return; const side = r(2) < .5 ? -1 : 1, R = lerp(.9, 3, r(3) ** 1.7), x = centre(s) + side * lerp(9, 26, r(4)), y = height(s) + lerp(-9, 7, r(5)); T.shred(B, [x, y, -(s - s0)], R); });      // shreds of cloud close by, so the flight can be felt
+/** Inside the storm: a vault with ribs, and in some of its bays a window torn into the side. */
+const RIBS = 25;
+function halls(B, s0) {
+  if (inside(s0) + inside(s0 + CHUNK) + inside(s0 + CHUNK / 2) < .1) return;
+  const open = (s, a) => { const i = Math.floor(s / RIBS), d = h2(i, 41); if (d > .36) return 1; const right = d < .18, c = right ? .42 : Math.PI - .42; return (Math.hypot((s - (i + .5) * RIBS) / 8.4, (a - c) / .46) - 1 + .35 * (noise(s / 3.1, a * 6) - .5)) * 3; };
+  C.vault(B, s0, CHUNK, { centre, mid: height, wide: s => halfWidth(s) + 3 + 26 * (1 - smooth(.1, .9, inside(s) + look(s).hollow)), high: s => 31 + 33 * look(s).hollow + 46 * (1 - smooth(.1, 1, inside(s) + look(s).hollow)), low: blend(OVER, s0) + 10, ribs: RIBS, on: (s, a) => Math.min((inside(s) - .10) * 5, open(s, a)) });
 }
-/** The way up through the sea of clouds: heads all round the hole, three deep. */
+function standing(B, s0) {       // heaps that rise out of the sea of clouds, great towers further off, and shreds close by
+  slots(s0, 21, 1, (s, j, r) => { const l = look(s), k = l.sea + .45 * l.keepers + .5 * l.lost + .3 * l.rain + .2 * l.hollow + .4 * l.eye; if (r(1) > k * .72) return; const side = r(2) < .5 ? -1 : 1, R = lerp(5, 17, r(3) ** 1.5), x = centre(s) + side * (R * 1.6 + lerp(17, 120, r(4) ** 1.3)), q = sea(x, s); if (q[3] > .5) C.mass(B, [x, q[0] - R * .35, -(s - s0)], R * lerp(1.1, 1.9, r(5)), R, { body: "heap", lean: [R * .3 * T.sign(), 0], cell: Math.max(1.2, R * .17), seen: facing(side) }); });
+  slots(s0, 118, 2, (s, j, r) => { const l = look(s), k = l.sea + .7 * l.keepers + .6 * l.rain + .5 * l.lost; if (r(1) > k * .9) return; const side = j % 2 ? 1 : -1, R = lerp(17, 26, r(3)), h = lerp(62, 112, r(4)), x = centre(s) + side * lerp(108, 185, r(5)), anvil = r(6) < .6; C.mass(B, [x, floorAt(s) - 10, -(s - s0)], h, R, { body: anvil ? "anvil" : "tower", cell: anvil ? 3.2 : 3.4, drift: side * (r(7) < .5 ? -1 : 1), seen: facing(side) }); });
+  slots(s0, 17, 3, (s, j, r) => { if (s < 90 || r(1) > .5) return; const side = r(2) < .5 ? -1 : 1, R = lerp(1.2, 3.4, r(3) ** 1.6), x = centre(s) + side * lerp(10, 27, r(4)), y = height(s) + lerp(-10, 8, r(5)); C.wisp(B, [x, y, -(s - s0)], R); });      // shreds of cloud close by, so the flight can be felt
+}
+/** The way up through the sea of clouds: the walls of the hole, all heads. */
 function well(B, s0) {
-  const list = []; for (let i = 0; i < 64; i++) for (let k = 0; k < 4; k++) { const r = q => h2(i * 1.9 + k * 13, q), a = (i + .5 * r(1)) / 64 * 6.283, q = lerp(5, 10, r(2)), d = 1.08 + .10 * k + .1 * r(3), s = 265 + Math.sin(a) * 235 * d, x = centre(s) + Math.cos(a) * 30 * d + Math.sign(Math.cos(a)) * q * .5; if (s < s0 || s >= s0 + CHUNK) continue; list.push([x, floorAt(s) + lerp(-13, 4, (k + r(4)) / 4), -(s - s0), q]); }
-  if (list.length) T.balls(B, list, { foot: floorAt(s0) - 20, top: floorAt(s0) + 14 });
+  const N = 110, V = 8, at = (i, v) => { const a = i % N / N * 6.283, c = Math.cos(a), z = Math.sin(a), y = v / V, [h, cr] = C.heads(a * 74, y * 22 + 5, 11), d = 1 + .13 * (1 - Math.sin(Math.min(1, y * 1.15) * Math.PI) ** .6), s = 265 + z * (235 * d - 6 * h), x = centre(s) + c * (30 * d - 5 * h); return C.mark([x, floorAt(s) - 19 + 22 * y + 2.4 * h * y, -(s - s0)], .4 + .6 * cr, .1 + .55 * y); };
+  const rows = Array.from({ length: N + 1 }, (_, i) => Array.from({ length: V + 1 }, (_, v) => at(i, v))); C.skin(B, rows, { keep: j => { const s = 265 + Math.sin((j + .5) / N * 6.283) * 235; return s >= s0 && s < s0 + CHUNK; } });
 }
 export const PEAKS = [[345, -1, 78, 50, 30], [500, 1, 74, 36, 24], [640, -1, 118, 80, 46], [765, 1, 98, 58, 36], [2180, -1, 84, 40, 28], [2470, 1, 104, 68, 42], [4590, 1, 86, 48, 32], [4850, -1, 112, 70, 44]].map(([m, side, off, h, r]) => ({ s: m * U, side, off, h, r }));
 function mountains(B, s0) { for (const p of PEAKS) if (p.s >= s0 && p.s < s0 + CHUNK) { seed(p.s); T.peak(B, [centre(p.s) + p.side * p.off, floorAt(p.s) - 10, -(p.s - s0)], p.h, p.r); } }
 
 /** Clouds that rain: flat dark bellies high beside the way. The rain under them is drawn in the actors. */
 export const nimbi = (s0, s1) => { const out = []; for (let j = Math.ceil(s0 / 74); j * 74 < s1; j++) { const s = j * 74 + 14 * h2(j, 71), l = look(s), k = l.rain; if (k < .5 || s < s0 || s >= s1) continue; const side = j % 2 ? 1 : -1, R = lerp(26, 40, h2(j, 72)); out.push({ i: j, s, side, R, x: centre(s) + side * lerp(58, 150, h2(j, 73)), y: height(s) + lerp(24, 44, h2(j, 74)) }); } return out; };
-function rainclouds(B, s0) { for (const n of nimbi(s0, s0 + CHUNK)) { seed(n.i * 57 + 3); T.cumulus(B, [n.x, n.y, -(n.s - s0)], n.R); T.cumulus(B, [n.x + n.R * T.sign(), n.y + 2, -(n.s - s0) + 14], n.R * .66); } }
-/** The roof of the storm: heavy pouches that hang down. */
-const ROOF = { sea: 0, gates: 0, keepers: 0, rain: 0, lost: 0, wall: 33, hollow: 66, eye: 0, top: 0 };
-const roofAt = s => { const l = look(s), k = l.wall + l.hollow; return k < .3 ? null : height(s) + (l.wall * ROOF.wall + l.hollow * ROOF.hollow) / k + (1 - k) * 60; };
-function roof(B, s0) {
-  const G = 19, list = [], c0 = centre(s0 + CHUNK / 2);
-  for (let j = Math.ceil(s0 / G); j * G < s0 + CHUNK; j++) for (let i = Math.floor((c0 - 130) / G); i * G < c0 + 130; i++) {
-    const r = k => h2(i * 1.93 + k * 5.1, j * 2.71 + k), s = (j + .6 * r(1)) * G, x = (i + .6 * r(2)) * G, y = roofAt(s), u = Math.abs(x - centre(s)); if (y === null || u > halfWidth(s) + 44) continue;
-    const q = G * lerp(.62, .95, r(3)); list.push([x, y + 5 * r(4) - 4 * noise(x / 40, s / 40) - .06 * Math.max(0, u - 20), -(s - s0), q, lerp(.7, 1.1, r(5)), u < 60 ? 2 : 1]);
-  }
-  if (list.length) { const y = roofAt(s0 + CHUNK / 2) ?? roofAt(s0) ?? roofAt(s0 + CHUNK); T.balls(B, list, { foot: y - 14, top: y + 34, seen: (n, q) => n[1] < .3 && n[2] > -.5 }); }
-}
+function rainclouds(B, s0) { for (const n of nimbi(s0, s0 + CHUNK)) { seed(n.i * 57 + 3); C.mass(B, [n.x, n.y, -(n.s - s0)], n.R * .74, n.R * 1.12, { body: "nimbus", flat: .8, cell: n.R * .15 }); C.mass(B, [n.x + n.R * .9 * T.sign(), n.y + 3, -(n.s - s0) + 16], n.R * .5, n.R * .7, { body: "nimbus", cell: n.R * .14 }); } }
+/** The roof of the hollow: heavy pouches that hang down, and the fans of its pillars. */
+const ROOF = 66, roofAt = s => height(s) + ROOF + 40 * (1 - look(s).hollow);
+function roof(B, s0) { C.sheet(B, centre, s0, CHUNK, (x, s) => { const [h, c] = C.heads(x + 90, s, 21), u = Math.abs(x - centre(s)); return [roofAt(s) - 8.5 * h - .05 * Math.max(0, u - 30), .4 + .6 * c, .12 + .20 * h, (look(s).hollow - .25) * 6]; }, [[64, 16, 3.2], [136, 8, 8]]); }
 /** Bridges of cloud from wall to wall. */
 export const ARCHES = [1075, 1165, 1275, 1330, 1390, 3345, 3480, 3640, 3790, 5990, 6110, 6340, 7100, 7210, 7350, 7510, 8250, 8480, 8640, 9350, 9560, 9800, 11090, 11200, 11300, 11350, 11410, 12110, 12250, 12330, 12410, 12560].map((m, i) => ({ s: m * U, i }));
-function arches(B, s0) { for (const a of ARCHES) if (a.s >= s0 && a.s < s0 + CHUNK) { seed(a.i * 31 + 7); const w = halfWidth(a.s) + 9, y = height(a.s), z = -(a.s - s0), up = lerp(17, 25, h2(a.i, 1)), thick = lerp(4.5, 8, h2(a.i, 2)); T.arch(B, [centre(a.s) - w, y - 12, z + lerp(-9, 9, h2(a.i, 3))], [centre(a.s) + w, y - 12 + 8 * h2(a.i, 4), z + lerp(-9, 9, h2(a.i, 5))], up + 12 + thick, thick, { seen: n => n[2] > -.35 }); } }
-/** The walls of the eye: terraces that lean back, row above row. */
-function hall(B, s0) {
-  for (const side of [-1, 1]) for (const [row, step, off, h0, h1, R0, R1] of [[0, 30, 0, 34, 62, 15, 22], [1, 46, 34, 70, 110, 24, 32], [2, 70, 78, 130, 190, 34, 46]]) slots(s0, step, 40 + row * 3 + side, (s, j, r) => { if (look(s).eye < .5) return; const R = lerp(R0, R1, r(1)); T.column(B, [centre(s) + side * (halfWidth(s) + off + R), floorAt(s) - 10, -(s - s0)], lerp(h0, h1, r(2)), R, { shape: r(3) < .6 ? "tower" : "heap", lean: [side * R * .9, 0], big: row ? .68 : .6, small: row ? .2 : .7, seen: facing(side) }); });
-}
-/** Pillars that hold up the roof of the hollow. */
-function pillars(B, s0) { for (const side of [-1, 1]) slots(s0, 108, 50 + side, (s, j, r) => { if (look(s).hollow < .6) return; const R = lerp(9, 14, r(1)), y = floorAt(s) - 8; T.column(B, [centre(s) + side * lerp(32, 62, r(2)), y, -(s - s0)], roofAt(s) - y + 6, R, { shape: "pillar", big: .74, small: .35, seen: facing(side) }); }); }
+function arches(B, s0) { for (const a of ARCHES) if (a.s >= s0 && a.s < s0 + CHUNK) { seed(a.i * 31 + 7); const w = halfWidth(a.s) + 7, y = height(a.s), z = -(a.s - s0), up = lerp(17, 24, h2(a.i, 1)), thick = lerp(3.2, 5.4, h2(a.i, 2)); C.bridge(B, [centre(a.s) - w, y - 12, z + lerp(-9, 9, h2(a.i, 3))], [centre(a.s) + w, y - 12 + 8 * h2(a.i, 4), z + lerp(-9, 9, h2(a.i, 5))], up + 12 + thick * .6, thick, lerp(5, 9, h2(a.i, 6)), h2(a.i, 7) < .24 ? lerp(.16, .30, h2(a.i, 8)) : 0); } }
+/** The walls of the eye: terraces that lean back, row above row, all the way up to the light. */
+function hall(B, s0) { if (look(s0).eye + look(s0 + CHUNK).eye > .1) for (const side of [-1, 1]) C.cliff(B, s0, CHUNK, side, { centre, line: s => halfWidth(s) - 4, foot: s => floorAt(s) - 9, tall: s => lerp(40, 176, smooth(.1, 1, look(s).eye)) * (.86 + .28 * noise(s / 90 + side * 9, 2)), layers: 7, nose: 14, back: 17, puff: 4.4, big: 17, step: 3.2, wave: .30, on: s => (look(s).eye - .08) * 5, rim: 60, key: 5 + side, wisps: .16 }); }
+/** Pillars that hold up the roof of the hollow, two by two. */
+const PILLAR = 56, pillarAt = (j, side) => ({ s: j * PILLAR, x: centre(j * PILLAR) + side * (35 + 5 * h2(j, 3 + side)) }), free = s => Math.abs(s - LIGHTHOUSE.s) > 26 && Math.abs(s - 18046) > 24;
+function pillars(B, s0) { for (const side of [-1, 1]) slots(s0, PILLAR, 50 + side, (s, j) => { if (look(s).hollow < .5 || !free(s)) return; const y = floorAt(s) - 8; C.fan(B, [pillarAt(j, side).x, y, -(s - s0)], roofAt(s) - y - 1, 5.6 + 1.6 * h2(j, side + 9), 27, { seen: facing(side) }); }); }
 /** On the anvil, one after the other: smooth domes that broke through from below, a forest of frost, and waves of cloud that break without ever falling. */
 const FROST = [13230 * U, 13800 * U], WAVES = [14080 * U, 14580 * U], during = ([s0, s1], s) => smooth(s0 - 30, s0 + 50, s) * smooth(s1 + 30, s1 - 50, s);
 function summit(B, s0) {
-  slots(s0, 52, 60, (s, j, r) => { if (look(s).top < .6 || s > EDGE - 30 || during(FROST, s) + during(WAVES, s) > .5) return; const side = r(1) < .5 ? -1 : 1, R = lerp(14, 34, r(2)), x = centre(s) + side * (R + lerp(20, 130, r(3))); const n = [[x, floorAt(s) - R * .25, -(s - s0), R, .8, 2]]; for (let i = 0; i < 5; i++) n.push([x + R * lerp(-.9, .9, r(4 + i)), floorAt(s) - R * .1, -(s - s0) + R * lerp(-.9, .9, r(10 + i)), R * lerp(.3, .5, r(16 + i)), .8, 2]); T.balls(B, n, { foot: floorAt(s) - 6, top: floorAt(s) + R * .7 }); });
+  slots(s0, 58, 60, (s, j, r) => { if (look(s).top < .6 || s > EDGE - 40 || during(FROST, s) + during(WAVES, s) > .5) return; const side = r(1) < .5 ? -1 : 1, R = lerp(15, 40, r(2)), x = centre(s) + side * (R + lerp(18, 120, r(3))); C.mass(B, [x, floorAt(s) - R * .12, -(s - s0)], R * lerp(.42, .8, r(4)), R, { body: "dome", cell: R * .15, puff: R * .12 }); });
   slots(s0, 7, 61, (s, j, r) => { const wood = during(FROST, s); if (look(s).top < .7 || r(1) > .55 + .45 * wood || s > EDGE - 10) return; for (const side of wood > .5 ? [-1, 1] : [r(2) < .5 ? -1 : 1]) { const u = lerp(7 + 3 * wood, 60, r(3 + side) ** (1.5 + .6 * wood)), x = centre(s) + side * u; for (let i = 0; i < 2 + 3 * r(4); i++) T.frost(B, [x + i * 1.9 * side, seaAt(x, s) - .4, -(s - s0) + 2 * r(5 + i)], lerp(2, 7, r(8 + i)) * (u < 14 && wood < .5 ? .7 : 1) * (1 + 1.5 * wood)); } });
-  for (const side of [-1, 1]) slots(s0, 62, 62 + side, (s, j, r) => { if (during(WAVES, s) < .5) return; const tall = lerp(17, 28, r(1)), q = s + 15 * side; T.wave(B, [centre(q) + side * (.80 * tall + 10 + 7 * r(2)), floorAt(s) - 1.5, -(q - s0)], tall, side, lerp(40, 58, r(5))); if (r(3) < .75) T.wave(B, [centre(s) + side * (76 + 24 * r(4)), floorAt(s) - 2, -(s - s0)], tall * 1.6, side, 74); });
+  for (const side of [-1, 1]) slots(s0, 29, 62 + side, (s, j, r) => { if (during(WAVES, s) < .3) return; const k = during(WAVES, s), way = side > 0 ? Math.PI : 0; for (const [off, size, ds] of [[14, 1, 0], [40, 1.45, 12], [84, 2.3, 5]]) { const tall = (17 + 5 * Math.sin(j * .5 + side) + 6 * r(1 + off)) * k * size, q = s + ds + (side > 0 ? 0 : 13); if (r(3 + off) < .86) C.curl(B, [centre(q) + side * (off + tall * .60 + 5 * r(5 + off)), floorAt(s) - 1.4, -(q - s0)], tall, tall * lerp(.42, .62, r(7 + off)), way + side * .50 + .3 * (r(9 + off) - .5)); } });
 }
 /** Somebody keeps a light on in the hollow of the storm: lines of lamps from pillar to pillar. */
-const garlands = (B, s0) => slots(s0, 58, 70, (s, j, r) => { if (look(s).hollow < .7) return; const y = height(s) + lerp(23, 33, r(1)), z = -(s - s0); T.lamps(B, [centre(s) - lerp(36, 56, r(2)), y + 9 * r(3), z + 14 * (r(4) - .5)], [centre(s) + lerp(36, 56, r(5)), y + 9 * r(6), z + 14 * (r(7) - .5)], lerp(4, 8, r(8)), 17); });
+const garlands = (B, s0) => slots(s0, PILLAR, 70, (s, j, r) => { if (look(s).hollow < .6) return; const y = q => height(q) + 21, a = pillarAt(j, -1), b = pillarAt(j, 1), z = q => -(q - s0); T.lamps(B, [a.x + 6, y(s), z(s)], [b.x - 6, y(s) + 3, z(s)], 6.5, 17); const n = s + PILLAR; if (look(n).hollow > .6) for (const side of [-1, 1]) { const p = pillarAt(j, side), q = pillarAt(j + 1, side); T.lamps(B, [p.x - side * 6, y(s) + (side > 0 ? 3 : 0), z(s)], [q.x - side * 6, y(n) + (side > 0 ? 3 : 0), z(n)], 7.5, 11); } });
 /** The weather keepers live on pillars of cloud. [metre, side, how far off, how high beside you] */
 export const HUTS = [[1520, 1, 27, -3], [1610, -1, 33, 3], [1660, 1, 46, 8], [1745, 1, 25, -5], [1800, -1, 30, 0], [1885, -1, 44, 9], [1930, 1, 29, 2], [2010, -1, 27, -4], [6440, -1, 27, -2], [6525, 1, 31, 4], [6600, -1, 42, 8], [6660, 1, 26, -4], [6745, -1, 28, 1], [6830, 1, 40, 7], [6880, -1, 26, -3], [6950, 1, 30, 2], [13960, 1, 21, -5.5]].map(([m, side, off, up], i) => ({ i, s: m * U, side, off, up }));
 export const hutAt = h => ({ x: centre(h.s) + h.side * h.off, y: height(h.s) + h.up });
 function village(B, s0) {
-  for (const h of HUTS) if (h.s >= s0 && h.s < s0 + CHUNK) { const p = hutAt(h), z = -(h.s - s0), foot = floorAt(h.s) - 8; seed(h.i * 77 + 5); if (h.i < 16) T.column(B, [p.x, foot, z], p.y - foot - 1.2, 8 + 2 * h2(h.i, 1), { shape: "fist", big: .6, small: .8, seen: facing(h.side) }); T.placed(B, [p.x, p.y, z], -h.side * 1.05 + .5 * (h2(h.i, 2) - .5), 1.25, () => T.hut(B, { tall: h.i % 3 === 1 ? 1.4 : 0, col: T.PAL.cloth[h.i % 7], roof: T.PAL.roof[(h.i * 3) % 4] })); }
+  for (const h of HUTS) if (h.s >= s0 && h.s < s0 + CHUNK) { const p = hutAt(h), z = -(h.s - s0), foot = floorAt(h.s) - 8; seed(h.i * 77 + 5); if (h.i < 16) C.plates(B, [p.x, foot, z], p.y - foot - .1, 8.4 + 2.4 * h2(h.i, 1), 4 + h.i % 3, { seen: facing(h.side) }); T.placed(B, [p.x, p.y, z], -h.side * 1.05 + .5 * (h2(h.i, 2) - .5), 1.25, () => T.hut(B, { tall: h.i % 3 === 1 ? 1.4 : 0, col: T.PAL.cloth[h.i % 7], roof: T.PAL.roof[(h.i * 3) % 4] })); }
 }
 
 function scenery({ B, s0 }) {
-  B.jit = .04; const l = look(s0 + CHUNK / 2), m = (s0 + CHUNK / 2) / U; T.dye(mix3([1, 1, 1], [.56, .50, .78], clamp(l.wall + l.hollow * .8 + (m > 6300 && m < 8200 ? .35 : 0)) * (m > 10800 ? .55 : 1)));
-  T.sheet(B, centre, s0, CHUNK, sea, [[44, 12, 4], [116, 6, 8], [300, 3, 15]]); carpet(B, s0); if (s0 < 700) well(B, s0);
-  heads(B, s0); mountains(B, s0); village(B, s0); arches(B, s0); if (l.rain) rainclouds(B, s0); if (l.wall + l.hollow) roof(B, s0); if (l.eye) hall(B, s0); if (l.hollow) { pillars(B, s0); garlands(B, s0); } if (l.top) summit(B, s0);
-  walls(B, s0, s => { const l = look(s); return l.gates + l.wall + .9 * l.hollow; }, 46);
+  B.jit = .04; const l = look(s0 + CHUNK / 2), m = (s0 + CHUNK / 2) / U; C.dye(mix3([1, 1, 1], [.56, .50, .78], clamp(l.wall + l.hollow * .8 + (m > 6300 && m < 8200 ? .35 : 0)) * (m > 10800 ? .55 : 1)));
+  C.sheet(B, centre, s0, CHUNK, sea, [[50, 28, 1.75], [130, 14, 4], [304, 7, 14]]); if (s0 < 540) well(B, s0);
+  standing(B, s0); mountains(B, s0); village(B, s0); arches(B, s0); if (l.rain) rainclouds(B, s0); hall(B, s0); if (look(s0).hollow + look(s0 + CHUNK).hollow) { roof(B, s0); pillars(B, s0); garlands(B, s0); } if (l.top) summit(B, s0);
+  walls(B, s0); halls(B, s0);
 }
 
 // ---- the light, by the metre. belly: the colour under the clouds. Everything else as in render.js
@@ -169,28 +163,28 @@ export const balloonAt = i => { const s = i * MARK_EVERY * U + 46, side = i % 2 
 
 const ask = (m, kind, type, n, call, done, say, more) => ({ s: m * U, kind, type, n, call, done, say, ...more });
 const ASKS = [
-  ask(436, "birds", "soft", 6, "6 long glides", "They like you", "Birds. They live on long glides. Keep their time."),
-  ask(790, "lift", "rest", 4, "Stop pulling", "Look down", "Now stop. Go on. She has been waiting to show you.", { seconds: 26 }),
+  ask(436, "birds", "soft", 6, "6 long glides", "They like you", "Those birds live on long glides."),
+  ask(790, "lift", "rest", 4, "Stop pulling", "Look down", null, { seconds: 26 }),
   ask(1262, "arches", "hold", 5, "5 equal pulls", "Threaded"),
   ask(1735, "mills", "soft", 5, "5 long glides", "They turn for you"),
   ask(2270, "gliders", "soft", 6, "6 long glides", "Good manners"),
-  ask(2868, "bow", "rest", 4, "Stop pulling", "All the way round", "Stop a moment. From below you only ever get half of one.", { seconds: 26 }),
+  ask(2868, "bow", "rest", 4, "Stop pulling", "All the way round", null, { seconds: 26 }),
   ask(4140, "piano", "soft", 6, "6 long glides", "Play it again"),
   ask(4650, "lift", "rest", 5, "Stop pulling", "Higher", null, { seconds: 26 }),
-  ask(5852, "door", "strong", 3, "3 strong pulls", "Through!", "It shuts its doors. Three pulls."),
+  ask(5852, "door", "strong", 3, "3 strong pulls", "Through!", "It shuts its doors. It has always done that."),
   ask(6202, "door", "strong", 3, "3 strong pulls", "Through!"),
   ask(6545, "mills", "hold", 6, "6 equal pulls", "All lamps lit"),
   ask(7728, "lift", "rest", 4, "Stop pulling", "Over the rain", null, { seconds: 26 }),
   ask(8332, "door", "strong", 3, "3 strong pulls", "Through!"),
   ask(8985, "lighthouse", "hold", 5, "5 equal pulls", "It sees you"),
   ask(9652, "door", "strong", 3, "3 strong pulls", "Through!"),
-  ask(9872, "last", "rest", 4, "Stop pulling", "She has it", "Not this one. Let go. Let her.", { seconds: 24 }),
-  ask(10330, "moths", "soft", 6, "6 long glides", "All of it, for her", "The moths. All that way. Look what they are carrying."),
+  ask(9872, "last", "rest", 4, "Stop pulling", "She has it", null, { seconds: 24 }),
+  ask(10330, "moths", "soft", 6, "6 long glides", "All of it, for her", "The moths came all that way. Look what they are carrying."),
   ask(11250, "arches", "hold", 5, "5 equal pulls", "Threaded"),
   ask(11700, "toys", "soft", 5, "5 long glides", "Up they go"),
   ask(13080, "sprites", "rest", 6, "Stop pulling", "Nobody sees these", null, { seconds: 28 }),
   ask(13600, "farewell", "soft", 6, "6 long glides", "Goodbye, birds", "Too thin for birds up here. Keep the feathers."),
-  ask(14922, "stars", "rest", 3, "Pull once, then rest", "Listen", "Three more. After each one, do nothing at all.", { each: 4.5, held: true, seconds: 60 }),
+  ask(14922, "stars", "rest", 3, "Pull once, then rest", "Listen", null, { each: 4.5, held: true, seconds: 60 }),
 ];
 
 const storm = defineWorld({
@@ -205,16 +199,16 @@ const storm = defineWorld({
     [1000, "She carries you above the clouds. The less you pull, the higher she takes you."],
     [3000, "Something very tall stands on the horizon. That is where she is going."],
     [5800, "You are inside the storm. It is loud, and she does not mind it at all."],
-    [9950, "It is quiet in the eye. Far below are all the lights you left on."],
+    [9950, "It is quiet in the eye of the storm. She opened the last door herself."],
     [12600, "You are on top of the storm. The stars are out, and it is still day."],
   ],
   beats: [
-    { at: 6, say: "There. You did not fall." }, { at: 96, say: "Pull to steer. She does the rest." }, { at: 296, say: "So this is what she looks at all night." }, 
-    { at: 1512, say: "Weather keepers. They leave a lamp on. Nobody knows who for." }, { at: 2394, say: "Don't stare. They think you are the strange one." }, { at: 2720, say: "Long way down. You have been to the bottom of that." }, { at: 3905, say: "Everything the wind ever took. It has to go somewhere." },
-    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? She is not going round it." }, { at: 5806, do: "strike" }, { at: 6158, do: "strike" }, { at: 7455, do: "strike" }, { at: 8262, do: "strike" }, { at: 8598, do: "strike" }, { at: 9030, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
-    { at: 9425, do: "strike" }, { at: 9790, do: "strike" }, { at: 10035, say: "Hear that? Nothing." }, { at: 10528, say: "Down there. Every light you left on." }, { at: 10660, say: "One of those is my kitchen." }, { at: 11835, say: "And that one. From the city. It got here first." },
-    { at: 12710, say: "The top of the storm. I was never up here." }, { at: 14020, say: "Highest house there is. Nobody home. The lamp is on." }, { at: 14500, say: "I could not lift her any more. Now look at the two of you." },
+    { at: 18, say: "Look up. That is where the rope goes now." }, { at: 96, say: "Pull to steer. She does the rest." }, { at: 296, say: "This is what she looks at all night." }, { at: 768, say: "She has been waiting to show you something." },
+    { at: 1512, say: "The weather keepers always leave a lamp on. I never asked why." }, { at: 2394, say: "Don't stare. They think you are the strange one." }, { at: 2720, say: "Long way down. You have been to the bottom of that." }, { at: 2846, say: "From below you only ever see half of one." }, { at: 3905, say: "Everything the wind ever took. It has to go somewhere." },
+    { at: 4300, say: "There. My hat. Forty years." }, { at: 5180, say: "See the tall one? I always went round. She won't." }, { at: 5806, do: "strike" }, { at: 6158, do: "strike" }, { at: 7455, do: "strike" }, { at: 7478, say: "She used to hide behind you for less than this." }, { at: 8262, do: "strike" }, { at: 8598, do: "strike" }, { at: 9042, say: "A lighthouse. Slipped its rope, I suppose. It happens." },
+    { at: 9425, do: "strike" }, { at: 9790, do: "strike" }, { at: 9850, say: "That last door is hers, not yours." }, { at: 10035, say: "Hear that? Nothing." }, { at: 10528, say: "Down there. Every light you left on." }, { at: 10660, say: "One of those is my kitchen." }, { at: 11815, say: "And that one, from the city. It got here first." },
+    { at: 12710, say: "The top of the storm. I was never up here." }, { at: 13925, say: "The highest house there is. And the lamp is on." }, { at: 14500, say: "I could not lift her any more. Now look at the two of you." }, { at: 14898, say: "Three more pulls. After each one, do nothing at all." },
   ],
-  after: { crossing: "dark", say: "There. Not a sound." },
+  after: { crossing: "dark" },      // and nobody says anything
 });
 export default storm;

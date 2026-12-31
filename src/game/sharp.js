@@ -3,6 +3,9 @@ const HEIGHTS = [540, 720, 900, 1080, 1260, 1440];
 const LOOK = 90;                         // pictures that are judged together
 const NEW = 4, AGAIN = 40, NEVER = 2560; // good looks in a row before a step up: to a height not tried yet, and to one that was too much. Each time it is again, four times as many
 
+/** Whether the next picture is due, so many seconds after the last one. A screen of 120 a second gets every other one: smooth, and the phone stays cool for an hour. */
+export const due = (since, full = false) => full || since >= .0095;
+
 export class Sharpness {
   constructor() { this.i = 3; this.times = []; this.good = 0; this.slips = 0; this.wait = HEIGHTS.map(() => NEW); this.from = null; this.rest = 0; this.pause = AGAIN; this.fixed = false; }
   /** "auto", or a number from 0 to 5. */

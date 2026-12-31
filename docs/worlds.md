@@ -36,8 +36,8 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 | `view` | Camera for this world: any of `{ dist, high, pitch, fov, side, off, free }` |
 | `marks`, `markWord` | Names of the landmarks, one per 1000 metres. Draw them in the actors |
 | `boost` | `{ name, call }` for the big boost; `boosts: false` switches it off |
-| `beats` | `[{ at, say, do }]`: a spoken line and/or a named event for the actors, at a rowed metre |
-| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds?, each? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`; with `each`, a rest of that many seconds after every pull, n times). `points` if it is worth more than 500. Always the same words for the same thing: "5 strong pulls", "6 even strokes", "5 long glides", "6 equal pulls". At least 400 m between two strong ones, unless the world is about them. What `say` holds is told 22 m before the call, except for a rest |
+| `beats` | `[{ at, say, do }]`: a spoken line and/or a named event for the actors, at a rowed metre. `later`: not told in a row that has come to the end of the story |
+| `challenges(s0, s1)` | `[{ s, kind, type, n, call, done, say, seconds?, each? }]` that start between s0 and s1. Types: `strong`, `even`, `soft`, `hold`, `rest` (see `play.js`; with `each`, a rest of that many seconds after every pull, n times). `points` if it is worth more than 500. Always the same words for the same thing: "5 strong pulls", "6 even strokes", "5 long glides", "6 equal pulls". At least 400 m between two strong ones, unless the world is about them. What `say` holds is told 22 m before the call, except for a rest: there the line is a beat of its own, 22 m earlier, in words that ask nobody to stop yet |
 | `before` | `[[from metre, text], ...]`: what the portrait menu says before a row |
 | `after` | `{ crossing: "mist" / "white" / "dark" / "storm", say }`: how it fades into the next world |
 
@@ -61,6 +61,7 @@ The journey is a row of worlds (`src/game/worlds/index.js`). Each world is two f
 - `stage.shot` may also return a view of its own that is not tied to the boat: `{ eye: Vector3, yaw, pitch, fov }`. `stage.skyward = (out, dt) => ...`: where the moon is, always, in the menu too, once she is no longer on the rope.
 - After the story `stage.home` is true, and Home River is built from `worlds/home.js` and `actors/home.js`: the same water at night, with her in the sky. The last world brings the row there with `stage.homeward()`, and `stage.keep(part)` remembers how far the ending has come, for a row that is ended in the middle of it (`whereabouts` in `journey.js`).
 - `stage.hush = true`: a landmark passed now counts, but nothing is said, played or thrown about it. For a moment that must not be interrupted.
+- From "Stop rowing" at the end of the story until that row is ended, `row.js` keeps everything else quiet by itself: no calls, no challenges, no boost, nothing lying on the water (`stage.plain`). Only the voice still has its lines. `test/row.test.js` watches over it.
 
 `event(name, data)` gets: `drive`, `recovery`, `graded` `{ clean, streak, run }` (run: clean ones without a slip between them; streak forgives a little), `boost`, `boostEnd`, `power`, `challenge`, `challengeStep`, `challengeDone`, `challengeOver` (data: the challenge, with `kind`, `got`, `n`), `beat` (the beat, with `do`), `mark`, `enter`, `end`, `rebase`.
 

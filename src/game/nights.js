@@ -7,7 +7,7 @@ export const NIGHTS = [
   { id: "glitter", name: "Glitter", says: "Every crystal counts twice.", worth: 2 },
   { id: "wind", name: "Long wind", says: "Big crystals work twice as long.", power: 2 },
   { id: "lucky", name: "Lucky night", says: "Two things will find their way into your boat.", finds: 2 },
-  { id: "still", name: "Still air", says: "Every long, slow recovery brings two crystals.", calm: 2 },
+  { id: "still", name: "Still air", says: "Every long glide brings two crystals.", calm: 2 },
   { id: "kind", name: "Kind water", says: "Whatever the world asks for pays three times as much.", asks: 3 },
   { id: "clear", name: "Clear sky", says: "New stars pay three times as much.", stars: 3 },
 ];

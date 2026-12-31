@@ -260,32 +260,32 @@ function light(s) {
 
 // ---- what the city asks for. Its own wishes are hard pulls with threefold points; the quiet streets ask for the opposite
 const ASKS = [      // [metre, kind, type, n, call, done, what the voice says]
-  [282, "wake", "strong", 5, "5 strong pulls ×3", "The whole market!", "They hang lanterns on nights without her. Wake them. Five strong ones."],
-  [1125, "show", "strong", 5, "5 strong pulls ×3", "They love you!"],
-  [1790, "quiet", "soft", 5, "5 long glides", "There she is", "Slow now. Watch what she does."],
+  [282, "wake", "strong", 5, "5 strong: triple score", "The whole market!", "They hang up lanterns when there is no moon. Wake them."],
+  [1125, "show", "strong", 5, "5 strong: triple score", "They love you!"],
+  [1790, "quiet", "soft", 5, "5 long glides", "There she is", "Watch what she does when it is quiet."],
   [2290, "forge", "strong", 6, "Feed the fire! 6 strong", "What a blaze!"],
-  [2880, "dragon", "even", 6, "Row to the drums: 6", "It dances!", "A paper dragon. It only dances if you keep time."],
+  [2880, "dragon", "even", 6, "Drums! 6 even strokes", "It dances!", "That dragon only dances if you keep time."],
   [3440, "quiet", "soft", 5, "5 long glides", "Listen"],
-  [4085, "race", "strong", 8, "Race them! 8 strong ×3", "First!", "Racing crews. You don't have to win."],
-  [4890, "aria", "even", 6, "6 strokes in time", "Bravo!"],
-  [5085, "show", "strong", 5, "Encore! 5 strong ×3", "Bravissimo!"],
+  [4085, "race", "strong", 8, "Race them! 8 strong", "First!", "They like to race here. You don't have to win."],
+  [4890, "aria", "even", 6, "6 even strokes", "Bravo!"],
+  [5085, "show", "strong", 5, "Encore! 5 strong pulls", "Bravissimo!"],
   [5600, "quiet", "soft", 5, "5 long glides", "There she is"],
-  [6020, "fire", "strong", 7, "7 strong pulls ×3", "What a night!"],
-  [7110, "show", "strong", 6, "6 strong pulls ×3", "More! More!"],
-  [7650, "glide", "rest", 6, "Oars still. Glide", "All of them", "Nothing to pull for here. Look up."],
-  [8330, "dragon", "even", 8, "Row to the drums: 8", "It dances!"],
+  [6020, "fire", "strong", 7, "7 strong: triple score", "What a night!"],
+  [7110, "show", "strong", 6, "6 strong: triple score", "More! More!"],
+  [7650, "glide", "rest", 6, "Rest. Look up.", "All of them"],
+  [8330, "dragon", "even", 8, "Drums! 8 even strokes", "It dances!"],
   [8960, "quiet", "soft", 5, "5 long glides", "There she is"],
-  [9480, "aria", "even", 6, "6 strokes in time", "Bravo!"],
-  [9690, "show", "strong", 7, "Encore! 7 strong ×3", "Bravissimo!"],
-  [9980, "globe", "hold", 6, "6 equal pulls", "A moon of glass!", "They blow glass moons. It needs six pulls, all alike."],
-  [10560, "fire", "strong", 8, "8 strong pulls ×3", "What a night!"],
+  [9480, "aria", "even", 6, "6 even strokes", "Bravo!"],
+  [9690, "show", "strong", 7, "Encore! 7 strong pulls", "Bravissimo!"],
+  [9980, "globe", "hold", 6, "6 equal pulls", "A moon of glass!", "They blow moons out of glass here."],
+  [10560, "fire", "strong", 8, "8 strong: triple score", "What a night!"],
   [11360, "quiet", "soft", 6, "6 long glides", "There she is"],
-  [11805, "race", "strong", 9, "Race them! 9 strong ×3", "Champion!"],
-  [12600, "glide", "rest", 6, "Oars still. Glide", "All of them"],
+  [11805, "race", "strong", 9, "Race them! 9 strong", "Champion!"],
+  [12600, "glide", "rest", 6, "Rest. Look up.", "All of them"],
   [13720, "quiet", "soft", 6, "6 long glides", "Almost"],
 ].map(([m, kind, type, n, call, done, say]) => ({ s: m * U, kind, type, n, call, done, say, points: type === "strong" ? 1500 : undefined }));
 export const LAST = END - 322, BREAK = END - 96;      // the last wish of the city, and where the rope has to break at the latest
-ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, call: "7 strong pulls ×3", done: " ", points: 0, seconds: 90 });
+ASKS.push({ s: LAST, kind: "last", type: "strong", n: 7, call: "7 strong: triple score", done: " ", points: 0, seconds: 90 });
 /** Where the racing crews row beside you, and where the paper dragon walks along: [from, to], in units. */
 export const RACES = [[4030, 4430], [11745, 12200]].map(r => r.map(m => m * U)), DRAGONS = [[2840, 3170], [8290, 8690]].map(r => r.map(m => m * U));
 export const CHILD = 2662 * U, GLOBE = 10103 * U;
@@ -301,18 +301,18 @@ const city = defineWorld({
     [0, "A whole city, half asleep. It is afraid of the dark, so it learned to make lanterns."],
     [1000, "They have seen her now. Every window on the grand canal is open."],
     [3300, "They cheer when you pull hard. She does not like the noise. You do, a little."],
-    [5800, "There is a tower in the middle of the city. It looks like a lamp post without a lamp."],
+    [5800, "Every evening there is music for you. No one has asked where you are taking her."],
     [8800, "They have offered you a house on the water. With a hook beside the door."],
     [11700, "She is quieter every evening. The city is louder. You sleep very well here."],
     [14000, "Tomorrow they want to thank you, at the great tower. They say to bring her."],
   ],
   beats: [
-    { at: 3, say: "Quiet. They are asleep." }, { at: 78, say: "There. A window. One more pull." }, { at: 640, say: "Paper moons. Everybody has one." }, { at: 893, say: "Mind your head. It gets loud after this." },
-    { at: 978, do: "hello" }, { at: 1045, say: "Well. That is a lot of people." }, { at: 1430, say: "Don't bow. You are rowing." }, { at: 1585, say: "See the big tower? A lamp post. They forgot the lamp." }, { at: 2040, say: "Cats never clap. Sensible animals." },
-    { at: CHILD / U + 14, say: "A child let go of a light. It is following you." }, { at: 3640, say: "Nobody claps in a garden. Hear her?" }, { at: 4434, say: "Oars up. That is how rowers clap." }, { at: 5310, say: "She is dim. You noticed, I hope." },
-    { at: 5497, say: "Old painting. Look at the small one, holding half a rope." }, { at: 6480, say: "Best score of your life, I expect." }, { at: 6840, say: "You could stay. They would name a bridge after you." }, { at: 8120, say: "They clap for you. She pays for it." },
-    { at: 10128, say: "Pretty. Not her." }, { at: 11240, say: "It takes her longer now. Coming back." }, { at: 13590, say: "Same tower, same hook. They took very good care of her." },
-    { at: 14110, say: "That hook is for her. They have polished it." }, { at: 14330, say: "Theirs is brighter than her now. Look behind you." }, { at: 14640, say: "I know what it is like. Wanting to keep her." },
+    { at: 18, say: "Quiet. They are asleep." }, { at: 78, say: "There. A window. One more pull." }, { at: 640, say: "Paper moons. Everybody has one." }, { at: 890, say: "Enjoy the quiet. It gets loud after this." },
+    { at: 978, do: "hello" }, { at: 1030, say: "You woke a whole city. Try to look innocent." }, { at: 1430, say: "Don't bow. You are rowing." }, { at: 1585, say: "See the big tower? A lamp post. They forgot the lamp." },
+    { at: CHILD / U + 14, say: "A child let go of a light. It is following you." }, { at: 3640, say: "No clapping in here. Hear her?" }, { at: 4434, say: "Oars up. That is how rowers clap." }, { at: 5310, say: "She has gone dim. I can see it from here." },
+    { at: 5497, say: "Look at the painting. The small one, with half a rope." }, { at: 6480, say: "Best score of your life, I expect." }, { at: 6840, say: "You could stay. They would name a bridge after you." }, { at: 7628, say: "Nothing to pull for in here." }, { at: 8120, say: "They clap for you. She pays for it." },
+    { at: 10128, say: "Pretty. Not her." }, { at: 11240, say: "It takes her longer to come back now." }, { at: 13590, say: "They had her here once. They took very good care of her." },
+    { at: 14110, say: "That hook is for her. They have polished it." }, { at: 14330, say: "Their paper moon is brighter than her now." }, { at: 14640, say: "I know what it is like. Wanting to keep her." },
   ],
   after: { crossing: "dark" },      // and nobody says anything
 });

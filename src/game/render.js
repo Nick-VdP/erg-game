@@ -14,7 +14,7 @@ export const MOODS = {
   day: { sky: [[.74, .82, .80], [.56, .76, .86], [.24, .54, .80], [.06, .28, .62]], sun: [-.55, .74, .32], sunCol: [2.35, 2.0, 1.48], glow: [.6, .5, .3], amb: .86, haze: .8, lamp: .7 },
   rose: { sky: [[1.0, .46, .36], [.86, .44, .50], [.42, .34, .58], [.12, .15, .40]], sun: [.84, .26, -.44], sunCol: [3.0, 1.45, .92], glow: [1.0, .36, .22], amb: .95, haze: 1.2, lamp: 1.8, stars: .15 },
   night: { sky: [[.115, .205, .34], [.066, .125, .265], [.024, .054, .160], [.007, .016, .075]], sun: [.42, .58, -.40], sunCol: [.24, .42, .84], glow: [.03, .08, .14], amb: 1.0, haze: 1.15, lamp: 4.0, stars: 1 },
-  mist: { sky: [[1.02, .74, .48], [.84, .72, .64], [.42, .59, .74], [.13, .29, .52]], sun: [-.60, .30, -.62], sunCol: [3.2, 1.92, 1.06], glow: [1.3, .72, .30], amb: .78, haze: 2.1, lamp: 1.7 },
+  mist: { sky: [[1.02, .74, .48], [.84, .72, .64], [.42, .59, .74], [.13, .29, .52]], sun: [-.60, .30, -.62], sunCol: [3.2, 1.92, 1.06], glow: [1.3, .72, .30], amb: .74, haze: 1.65, lamp: 1.7 },
   rain: { sky: [[.36, .47, .52], [.26, .37, .45], [.15, .24, .34], [.07, .12, .21]], sun: [-.40, .80, .30], sunCol: [.62, .74, .84], glow: [.05, .06, .07], amb: 1.0, haze: 1.7, lamp: 2.8, rain: 1 },
   clear: { sky: [[.86, .84, .66], [.52, .78, .86], [.14, .50, .84], [.03, .20, .58]], sun: [-.70, .56, .30], sunCol: [2.9, 2.2, 1.35], glow: [.8, .55, .28], amb: .78, haze: .48, lamp: .7, bow: 1 },
 };
@@ -99,7 +99,7 @@ void main(){ vec3 v=uCam-vP; float dist=length(v); v/=dist; vec3 n=normalize(cro
   float f=1.-max(dot(normalize(vec3(n.x*1.6,1.,n.z*1.6)),v),0.), F=.05+.80*pow(f,3.2); vec3 c=mix(body,rf*vec3(.90,.98,.97),F);
   { vec3 q=uLamp.xyz-vP; float m2=dot(q.xz,q.xz), k=fract(r*7.7); q=normalize(q); float gl=pow(max(dot(reflect(-v,normalize(vec3(n.x*3.6+(r-.5)*.18,1.,n.z*3.6+(k-.5)*.18))),q),0.),36.); c+=uLampCol.rgb*vec3(1.,.70,.34)*min(uLamp.w,5.)*((.005+.036*smoothstep(.50,.95,r)*(.6+.4*sin(uTime*(.6+k)+k*40.)))*exp(-m2*.036)+gl*(.04+.30*smoothstep(.55,.85,fract(r*5.7+uTime*.23)))*smoothstep(6.,15.,dist)*exp(-m2*.012))*(1.-.75*min(uSunCol.g,1.)); }
   c=mix(c,uSky[0]*vec3(1.05,1.2,1.35)*(.80+.36*r),smoothstep(80.,230.,dist)*.42);
-  vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp;
+  vec3 h=reflect(-v,normalize(vec3(n.x*3.2,1.,n.z*3.2))); float sp=pow(max(dot(h,normalize(vec3(uSun.x,uSun.y*.7+.05,uSun.z))),0.),90.)*step(.45,r)*tw; c+=uSunCol*.24*sp*smoothstep(5.,18.,dist);      // close by, where facets are large, they would look like scraps of paper
   float fo=smoothstep(0.,.03,.17+.22*fract(r*7.3)*step(.4,r)+.05*sin(uTime*1.4+vP.z*.5)+dist*.0035-d); c=mix(c,vec3(.80,.95,.90)*(L*.30+.03+.15*min(uSunCol.g,1.)),fo*.80);
   c+=foam*(L*.28+.05+.17*min(uSunCol.g,1.))+foam*bright*.8; o=vec4(haze(c,vP,0.),1.); }`;
 // Ice: a hard sheet with cracks that run between facets, blown snow in patches, and a clear dark reflection where it is swept.

@@ -150,24 +150,24 @@ const otherAt = s => E.PALS[SECOND[PLAN[place(s)].light]];
 
 // ---- what is asked. Gentle nearly all of it: long recoveries, equal pulls, rest. Once, two thirds of the way, she wants to play
 const asks = [
-  [215, "glide", "soft", 3, "3 long glides", "There it goes", "Long and easy now. It is still a river."],
+  [215, "glide", "soft", 3, "3 long glides", "There it goes", "It is still a river. You know what to do with a river."],
   [870, "wake", "even", 6, "6 even strokes", "Good evening"],
   [1560, "falls", "hold", 5, "5 equal pulls", "All of it runs"],
-  [2230, "bloom", "soft", 5, "5 slow recoveries", "In flower"],
-  [2925, "comets", "hold", 6, "6 equal pulls", "Off they go", "Comets, tied up for the season. Equal pulls, and the knots slip."],
-  [LOOK / U - 8, "look", "rest", 5, "Rest. Look down.", "All that way", "Stop a moment. That is everywhere you have been."],
+  [2230, "bloom", "soft", 5, "5 long glides", "In flower"],
+  [2925, "comets", "hold", 6, "6 equal pulls", "Off they go", "Comets, tied up for the season. Those knots won't hold."],
+  [LOOK / U - 8, "look", "rest", 5, "Rest. Look down.", "All that way"],
   [4800, "lake", "soft", 5, "5 long glides", "Round it goes"],
   [5600, "falls", "even", 6, "6 even strokes", "All of it runs"],
   [6190, "rings", "hold", 6, "6 equal pulls", "In tune"],
-  [7470, "bloom", "soft", 5, "5 slow recoveries", "In flower"],
+  [7470, "bloom", "soft", 5, "5 long glides", "In flower"],
   [HERD / U, "herd", "even", 8, "8 even strokes", "All of them", "You know these. They know you."],
   [CHASE / U, "chase", "strong", 6, "Catch her! 6 strong", "Side by side", "She isn't running away. She wants to play. Go on."],
   [11290, "moons", "soft", 5, "5 long glides", "All of her"],
-  [LITTLE / U - 16, "little", "rest", 5, "Rest. Look left.", "Hello, you", "That little one, on the left. That is how you found her."],
-  [12330, "bow", "soft", 5, "5 slow recoveries", "They saw you"],
+  [LITTLE / U - 16, "little", "rest", 5, "Rest. Look left.", "Hello, you"],
+  [12330, "bow", "soft", 5, "5 long glides", "They saw you"],
 ].map(([m, kind, type, n, call, done, say]) => ({ s: Math.round(m * U), kind, type, n, call, done, say }));
 /** The last thing the story asks for. It goes on asking until the world ends; what comes of it is in actors/empty-ending.js. */
-export const ASK = { s: CALL, kind: "gap", type: "rest", n: 8, call: "Stop rowing", done: " ", say: "That's far enough.", seconds: 900 };
+export const ASK = { s: CALL, kind: "gap", type: "rest", n: 8, call: "Stop rowing", done: " ", say: "That is far enough.", seconds: 900 };
 asks.push(ASK);
 
 const empty = defineWorld({
@@ -181,14 +181,15 @@ const empty = defineWorld({
     [1000, "The way goes on as a river. You would not know what else to draw."],
     [3400, "The rope hangs loose between you now. She could be anywhere, and she is here."],
     [5400, "Everybody you met on the way is up here too, drawn in stars."],
-    [9300, "There is a small warm light beside the dark spot. Somebody has stayed up."],
+    [9300, "The small light beside the dark spot is a lamp. Somebody has stayed up for you."],
     [11000, "She was a thin little thing once, and afraid of heights."],
     [13200, "It isn't far now. You could row slower. It would not help."],
   ],
   beats: [
-    { at: 6, say: "Mind the first star. It is lower than it looks." }, { at: 84, say: "See the dark spot, among the stars? That is hers." }, { at: 1330, say: "Look at the rope. Nobody is pulling. She stays anyway." },
-    { at: 3820, say: "Still dark down there. They are waiting, and don't know for what." }, { at: 9270, say: "The small light beside the dark spot is mine. I came the long way round." }, { at: 10225, say: "I never once raced her. I was always so careful." },
-    { at: RETURN / U - 20, say: "Look who is back. And nobody pulled.", do: "return" }, { at: 11966, say: "That one is new." }, { at: 12885, say: "After I let her down to you, my hands stayed shut for a week." }, { at: 14570, say: "There I am. Don't wave. You are rowing." },
+    { at: 20, say: "Mind the first star. It is lower than it looks." }, { at: 100, say: "See the dark spot, among the stars? That is hers." }, { at: 1330, say: "Look at the rope. It hangs loose. She stays anyway." },
+    // before a rest the voice never asks anybody to stop: the call does that
+    { at: LOOK / U - 30, say: "You can see all of it from here." }, { at: 3820, say: "Look how dark it is down there without her." }, { at: 6830, say: "You row more quietly than you used to." }, { at: 9270, say: "The small light up there is mine. I came the long way round." }, { at: 10225, say: "I never once raced her. I was always so careful." },
+    { at: RETURN / U - 20, say: "Look who is back. All by themselves.", do: "return" }, { at: LITTLE / U - 38, say: "On the left. That is how you found her." }, { at: 11966, say: "That one is new." }, { at: 12885, say: "After I let her down to you, my hands stayed shut for a week." }, { at: 14570, say: "There is my lamp. Don't wave. You are rowing." },
   ],
   after: { crossing: "dark" },
 });

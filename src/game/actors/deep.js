@@ -101,7 +101,7 @@ export default function (stage) {
   const pin = p => { moon.pos.copy(p).addScaledVector(stage.moved, -.86); moon.vel.set(0, 0, 0); };
   stage.moonAt = out => {
     if (tied > 8.2) { hauled(out); return; }
-    if (tied >= 0) { herBed(a); hauled(b); const t = ease((tied - 1.8) / 6.4), way = Math.sin(t * Math.PI); out.lerpVectors(a, b, t).addScaledVector(stage.right, -4.6 * way); out.y += way * 1.7; pin(out); return; }      // up past the rower, on the side that is open to view
+    if (tied >= 0) { herBed(a); a.z = stage.z(Math.max(FOUND, stage.s + 2)); b.copy(stage.pos).addScaledVector(stage.right, -5 - moon.size * .5).addScaledVector(stage.ahead, .6); b.y += 1.5; out.lerpVectors(a, b, ease((tied - .7) / 2.7)); hauled(b); out.lerp(b, ease((tied - 4.6) / 3.6)); pin(out); return; }      // up to the rower's side, where the two of them are in one picture, and only then behind
     if (sinking) { const d = Math.max(0, stage.s); out.set(deep.centre(stage.s + 12 + d * .3) + 2, stage.pos.y + 3.4 - d * .062, stage.z(stage.s + 12 + d * .3)); pin(out); return; }
     herBed(out); pin(out);
   };
@@ -113,20 +113,21 @@ export default function (stage) {
       const menu = stage.o?.menu; moon.present = !menu && (lying || sinking) ? 1 : 0; if (menu) moon.shown = 0;
       moon.dim = sinking ? .95 * smooth(40, 188, stage.s) : .80 - .55 * (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0);
       if (lying && !menu && d > 250) moon.shown = 1;
-      if (ask === "found") waited += dt; if (d < 5 || (ask === "found" && (d < 17 || waited > 3.2) && d < 80)) tie();
-    } else { tied += dt; moon.ropeOn = tied > 1.1; moon.present = 1; moon.dim = Math.max(0, .5 - tied * .2); if (knots < 3 && tied > 1.5 + knots * 1.1 && tied < 9) { knots++; ring(1.9 - .35 * knots, moon.pos); } }      // and the light runs out through the ribs
+      if (ask === "found") waited += dt; if (d < 5 || (ask === "found" && (d < 11 || waited > 3.2) && d < 80)) tie();
+    } else { tied += dt; moon.ropeOn = tied > 1.1; moon.present = 1; moon.dim = Math.max(0, .25 - tied * .25); if (knots < 3 && tied > 1.5 + knots * 1.1 && tied < 9) { knots++; ring(1.9 - .35 * knots, moon.pos); } }      // and the light runs out through the ribs
     // what she adds to the water. While she lies there only a breath of light, in time with the hum
     const breath = .5 + .5 * Math.sin(stage.time * 1.35), k = tied < 0 ? 0 : ease(tied / 3), m = stage.mood; flare = Math.max(0, flare - dt * 1.5);
     const quiet = stage.o?.menu && tied < 0 ? 0 : lying ? smooth(400, 40, d) * (.55 + .45 * breath) * (ask === "found" ? 1.9 : ask?.kind === "found" ? 1 + .9 * ask.got / ask.n : 1) : sinking ? 1 - smooth(60, 185, stage.s) : 0, flash = tied >= 0 ? Math.exp(-((tied - 1.6) ** 2) * .55) : 0, blaze = smooth(0, 3, tied) * smooth(FOUND + 330, FOUND + 90, stage.s);
     U.uHerGlow.value.w = (tied < 0 ? quiet * .13 : (.007 + .012 * flare + .02 * stage.boost) * k + flash * .30) * (1 - .55 * smooth(13200, 14600, metre()));
-    const bright = 1 - .55 * smooth(11300, 13000, metre()); U.uKindle.value.set(tied < 0 ? quiet * .85 : (.80 + .7 * flare + .9 * stage.boost + 1.8 * blaze) * k * bright * Math.max(.55, m.lamp / 1.6) + flash * 2.6, tied < 0 ? .010 : lerp(.010, lerp(.0065, .0032, blaze), k));
+    const bright = 1 - .55 * smooth(11300, 13000, metre()); U.uKindle.value.set(tied < 0 ? quiet * .85 : (.80 + .7 * flare + .9 * stage.boost + 1.0 * blaze) * k * bright * Math.max(.55, m.lamp / 1.6) + flash * 2.0, tied < 0 ? .010 : lerp(.010, lerp(.0065, .0032, blaze), k));
     reachWant = tied < 0 ? 0 : 66 + Math.min(16, (stage.o?.streak || 0)) * 1.2 + (ask?.n && ask.kind !== "found" ? 55 * ask.got / ask.n : 0) + 26 * stage.boost;
     if (wave > 0) { wave -= dt; reachWant = 190; } reach = tied < 0 ? 0 : tied < 6 ? 1 + 130 * ease((tied - .9) / 4.5) : toward(reach, reachWant, dt * (reachWant > reach ? 1.1 : .5));
     U.uHer.value.set(moon.pos.x, moon.pos.y, moon.pos.z, reach); U.uHerGlow.value.x = 1; U.uHerGlow.value.y = .70; U.uHerGlow.value.z = .38;
-    if (lying) halos.add(moon.pos.x, moon.pos.y + .2, moon.pos.z, 7 + 3 * breath, [1, .80, .50], .75 * quiet); if (sinking) halos.add(moon.pos.x, moon.pos.y, moon.pos.z, 12, [1, .82, .52], .42 * quiet);
+    if (lying) halos.add(moon.pos.x, moon.pos.y + .2, moon.pos.z, -7 - 3 * breath, [1, .80, .50], .85 * quiet); if (sinking) halos.add(moon.pos.x, moon.pos.y, moon.pos.z, 12, [1, .82, .52], .42 * quiet);
     if (tied < 0 && !lying && !sinking) { U.uHer.value.set(stage.pos.x, stage.pos.y + 1.8, stage.pos.z, 0); U.uHerGlow.value.set(...COLD, .004); U.uKindle.value.set(.62, .011); }      // alone, all there is to see by is the lamp at the bow
     // the boat's own lamp gives way to her
     const w = tied < 0 ? 0 : ease((tied - 1) / 3); boatLamp.visible = shellMesh.visible = w < .98; shellMesh.scale.set(3.3, 2.7, 5.2).multiplyScalar(1 - w); bow(b);
+    if (tied >= 0 && tied < 4) halos.add(moon.pos.x, moon.pos.y, moon.pos.z, -9, [1, .80, .50], .85 * (1 - tied / 4));
     const come = tied < 0 ? 0 : ease(tied / 7); if (tied >= 0) halos.add(moon.pos.x, moon.pos.y, moon.pos.z, 4.2, [1, .82, .54], (.12 + .16 * flare) * w);
     if (come < 1) { a.set(stage.pos.x, stage.pos.y + 2.2, stage.pos.z).lerp(moon.pos, come); U.uLamp.value.set(a.x, a.y, a.z, lerp(1.25, m.lamp * 1.25, w)); U.uLampCol.value.set(lerp(COLD[0], 1, w), lerp(COLD[1], .82, w), lerp(COLD[2], .56, w), lerp(.075, .055, w)); halos.add(b.x, b.y, b.z, 2.6, COLD, .55 * (1 - w)); halos.add(b.x, b.y, b.z, 9, COLD, .07 * (1 - w)); } else { U.uLamp.value.w = m.lamp * (1.1 + .6 * flare); U.uLampCol.value.set(1, .82, .56, .055); }
   }
@@ -235,7 +236,7 @@ export default function (stage) {
     if (!pod) return; pod.off += dt * (pod.off < 60 ? 4.8 : 9); if (pod.off > 300) { pod.list.forEach(dismiss); pod = null; return; }
     const ray = pod.kind === "manta";
     pod.list.forEach((o, i) => {
-      const w = Math.ceil(i / 2) * (i % 2 ? 1 : -1), P = (off, out) => { const s = stage.s + off - Math.abs(w) * (ray ? 8 : 5) - (ray ? 0 : i % 2 * 4); return out.set(deep.centre(s) + w * (ray ? 11 : 6) - (ray ? 5 : 16) + (ray ? 0 : 22 * smooth(50, 170, off)), deep.waterY(s) + (ray ? 9 - Math.abs(w) * 1.6 : 4.5 + 2.4 * Math.sin(s * .05 + i * 1.7)) + Math.sin(stage.time * .5 + i) * 1.2 + (ray ? 20 : -4) * smooth(90, 260, off), stage.z(s)); };
+      const w = Math.ceil(i / 2) * (i % 2 ? 1 : -1), P = (off, out) => { const s = stage.s + off - Math.abs(w) * (ray ? 8 : 5) - (ray ? 0 : i % 2 * 4); return out.set(deep.centre(s) + w * (ray ? 11 : 4) - (ray ? 5 : 20) + (ray ? 0 : 22 * smooth(50, 170, off)), deep.waterY(s) + (ray ? 9 - Math.abs(w) * 1.6 : 4.5 + 2.4 * Math.sin(s * .05 + i * 1.7)) + Math.sin(stage.time * .5 + i) * 1.2 + (ray ? 20 : -4) * smooth(90, 260, off), stage.z(s)); };
       P(pod.off, o.g.position); P(pod.off + 3, c); face(o.g, o.g.position, c, (ray ? .12 : .25) * Math.sin(stage.time * .4 + i)); if (ray) o.swim.set(o.swim.x + dt * (1.5 + i * .06), 0, 2.5, 6); else o.swim.set(o.swim.x + dt * (4 + i * .2), 1.1, .8, 5);
     });
   }
@@ -299,11 +300,12 @@ export default function (stage) {
   const roofAt = (x, s) => D.roofY(x, s, { END, waterY: deep.waterY, centre: deep.centre }), stars = [], shards = []; let through = 0, struck = 0, lift = 0;
   const crossing = () => stage.s > END - 420;
   function crack(big) {
-    if (stars.length >= 14) return; seed(200 + stars.length); const near = !big || stars.length % 3 === 2, s = near ? Math.min(END - 14, stage.s + 34) : END + rnd(-6, 5), x = deep.path(Math.min(s, END)) + rnd(-4, 4), size = near ? .7 : 1.4;      // where it is brightest, and now and then right over you
+    if (stars.length >= 14) return; seed(200 + stars.length); const near = !big || stars.length % 2 === 0, s = near ? Math.min(END - 14, stage.s + 36) : END + rnd(-6, 5), x = deep.path(Math.min(s, END)) + rnd(-4, 4), size = near ? .7 : 1.4;      // where it is brightest, and now and then right over you
     const under = (X, Z) => roofAt(x + X, s - Z) - .7, m = stage.mesh(B => {      // lines that run out from where it hit, close under every bump of the ice
-      const quad = (p, q2, e, t0, t1) => { const P = (o, w) => [o[0] + e[0] * w, under(o[0], o[1]), o[1] + e[1] * w]; B.quad(P(p, -t0), P(p, t0), P(q2, t1), P(q2, -t1), [.82, .95, 1], [6, 0, .85]); };
+      const quad = (p, q2, e, t0, t1) => { const P = (o, w) => [o[0] + e[0] * w, under(o[0], o[1]), o[1] + e[1] * w]; B.quad(P(p, -t0), P(p, t0), P(q2, t1), P(q2, -t1), [1, .74, .36], [1.55, 0, .85]); };      // warm, for it is day up there, and everything down here is blue
+
       const run = (p, w, long, t0, fork) => { let left = long; while (left > 0) { const l = 1.6 + 1.6 * Math.abs(Math.sin(left * 7 + w)), w1 = w + .55 * Math.sin(left * 13 + w * 5), p1 = [p[0] + Math.cos(w1) * l, p[1] + Math.sin(w1) * l], e = [-Math.sin(w1), Math.cos(w1)], k = left / long; quad(p, p1, e, t0 * k + .05, t0 * Math.max(0, k - l / long) + .04); if (fork && Math.sin(left * 5 + w * 3) > .1) run(p1, w1 + (Math.sin(left * 9) > 0 ? .8 : -.8), left * .45, t0 * k * .7, false); p = p1; left -= l; } };
-      for (let i = 0; i < 9; i++) run([0, 0], i / 9 * 6.283 + stars.length, (near ? 12 : 24 + 3 * struck) * (.55 + .5 * Math.abs(Math.sin(i * 3.7 + stars.length))), near ? .28 : .75, true);
+      for (let i = 0; i < 9; i++) run([0, 0], i / 9 * 6.283 + stars.length, (near ? 12 : 24 + 3 * struck) * (.55 + .5 * Math.abs(Math.sin(i * 3.7 + stars.length))), near ? .34 : .75, true); if (near) for (const w of [-1.72, -1.40]) run([0, 0], w, 40, .52, true);      // over you it runs ahead, to where all of them meet
     }, { shadow: false }); m.userData.noMirror = true;
     stars.push({ m, s, x, y: under(0, 0), size, t: 0 }); stage.event("crack", big ? 1 : .6); sound("crack", big ? 1 : .5); if (big) sound("groan", .7); struck += big ? 1 : .35; flare = 1; ring(1.2, moon.pos);
     for (let i = 0; i < (big ? 16 : 6); i++) stage.drop(x + rnd(-6, 6), roofAt(x, s) - 2, stage.z(s) + rnd(-6, 6), rnd(-1, 1), rnd(-2.5, -.5), rnd(-1, 1), rnd(.08, .28), [.85, .96, 1], rnd(2, 4.5), .5, .5);
@@ -311,29 +313,29 @@ export default function (stage) {
   seed(300); const plate = add(R.instances(stage.geo(B => B.loft([[[-1, -.25, -.9], [.9, -.25, -1.05], [1.1, -.25, .8], [-.7, -.25, 1]], [[-1.1, .3, -.8], [.95, .3, -.95], [1.0, .3, .95], [-.8, .3, .9]]], [.86, .96, 1], [1, 1], [.55, .5, 0]), .08), 90)); plate.visible = false; plate.userData.noShadow = true;
   for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const x = (i + .3 * ((j * 7 + i * 3) % 3 - 1)) * 3.7, z = (j + .3 * ((i * 5 + j) % 3 - 1)) * 3.7; if (Math.hypot(x, z) < D.HOLE + 2.4) shards.push({ x, z, a: rnd(0, 6.28), v: V(x * rnd(.10, .34), rnd(2, 9), z * rnd(.10, .34)), w: rnd(-1.6, 1.6), ax: V(rnd(-1, 1), rnd(-.4, .4), rnd(-1, 1)).normalize(), k: rnd(1.9, 2.5) }); }
   function ice(dt) {
-    const near = crossing(); plate.visible = near; for (const o of stars) { o.t += dt; const k = 1 - Math.exp(-o.t * 9); o.m.position.set(o.x, 0, stage.z(o.s)); o.m.scale.set(k, 1, k); o.m.visible = !through || Math.abs(o.s - END) > 13; if (stage.s - o.s < 14) { halos.add(o.x, o.y - .4, stage.z(o.s), 9 * o.size, [.85, .97, 1], .30 + .5 * Math.exp(-o.t * 3)); } }
+    const near = crossing(); plate.visible = near; for (const o of stars) { o.t += dt; const k = 1 - Math.exp(-o.t * 9); o.m.position.set(o.x, 0, stage.z(o.s)); o.m.scale.set(k, 1, k); o.m.visible = !through || o.s < END - 60; if (stage.s - o.s < 14) { halos.add(o.x, o.y - .4, stage.z(o.s), 9 * o.size, [1, .72, .38], .16 + .45 * Math.exp(-o.t * 3)); } }
     if (!near) { stage.liftBy = null; return; }
     const d = END - stage.s; if (through) through += dt; else if (d < 7) open_();
     const t = Math.max(0, through - .1), y0 = roofAt(deep.centre(END), END); let n = 0;
-    for (const o of shards) { const heave = through ? 0 : .25 * Math.sin(stage.time * 2 + o.a) * clamp(struck / 8); a.set(deep.centre(END) + o.x + o.v.x * t * 5, y0 + heave + (through ? 1.8 * o.v.y * t - 2.2 * t * t : 0), stage.z(END) + o.z + o.v.z * t * 5); q.setFromAxisAngle(o.ax, through ? o.w * t * 1.7 : .08 * Math.sin(o.a)); put(plate, n++, a, q, k3.set(o.k, 1.5, o.k), [1, 1, 1], through ? lerp(3, .7, ease(through / .7)) : .6 + struck * .30); } sent(plate, n);
-    const glare = clamp(struck / 9) * .4 + (through ? .34 * ease(through / .8) : 0); halos.add(deep.centre(END), y0 + 1, stage.z(END), 30 + 34 * glare, [.9, .98, 1], glare); halos.add(deep.centre(END), y0 - 6, stage.z(END), 16 + 12 * glare, [1, .96, .86], glare * .4);
+    for (const o of shards) { const heave = through ? 0 : .25 * Math.sin(stage.time * 2 + o.a) * clamp(struck / 8); a.set(deep.centre(END) + o.x + o.v.x * t * 5, y0 + heave + (through ? 1.8 * o.v.y * t - 2.2 * t * t : 0), stage.z(END) + o.z + o.v.z * t * 5); q.setFromAxisAngle(o.ax, through ? o.w * t * 1.7 : .08 * Math.sin(o.a)); put(plate, n++, a, q, k3.set(o.k, 1.5, o.k), [1, .84, .60], through ? lerp(2, .7, ease(through / .7)) : .35 + struck * .11); } sent(plate, n);
+    const glare = clamp(struck / 9) * .4 + (through ? .34 * ease(through / .8) : 0); halos.add(deep.centre(END), y0 + 1, stage.z(END), 30 + 34 * glare, [1, .78, .46], glare * .6); halos.add(deep.centre(END), y0 - 6, stage.z(END), 16 + 12 * glare, [1, .96, .86], glare * .4);
     // it lifts you until your head is under the ice, however strong the last pull was, and then right through it
     lift = toward(lift, smooth(300, 70, d) * (D.ROOF - 6.2 - stage.alt) + (through ? 28 * ease((through - .3) / 3) : 0), dt * (through ? 2.4 : 1.2)); stage.liftBy = lift;
   }
   const open_ = () => { if (through) return; through = .001; struck = 10; flare = 1.6; stage.event("through"); sound("crack"); sound("splash"); a.set(deep.centre(END), roofAt(deep.centre(END), END), stage.z(END)); stage.burst(a, [.9, .98, 1], 90, 8); };
 
   // ---- the camera leans in for the moments that need it
-  const VIEW = deep.view, wide = { her: 0, whale: 0, find: 0, edge: 0, ice: 0, calf: 0, ship: 0, teeth: 0 };
+  const VIEW = deep.view, wide = { her: 0, knot: 0, whale: 0, find: 0, edge: 0, ice: 0, calf: 0, ship: 0, teeth: 0 };
   stage.shot = () => {
     const o = { ...VIEW, off: 1.15, side: .23 + .09 * Math.sin(stage.s / 380 + 1.2) }, mix = (w, to) => { if (w > 0) for (const k in to) o[k] = lerp(o[k], to[k], w); };
     mix(wide.edge, { pitch: -.30, dist: 16, high: 6.5, fov: 54 }); mix(wide.whale, { pitch: .02, dist: 15, high: 2.6, fov: 58, side: .34, off: 2.2 }); mix(wide.calf, { pitch: -.02, dist: 17, high: 3.6, fov: 58, side: .34, off: 2 });
-    mix(wide.find, { pitch: -.17, dist: 16.5, high: 4.8, fov: 48, side: .17, off: 1.0 }); mix(wide.her, { pitch: -.21, dist: 11.5, high: 3.7, fov: 42, side: .20, off: 2.5 }); mix(wide.ice, { pitch: .13, dist: 15.5, high: 1.7, fov: 56, side: .16 }); mix(ease((through - .2) / 1.5), { pitch: .30, high: 5, dist: 18 }); mix(wide.teeth, { side: .02, fov: 52, pitch: -.12 }); mix(wide.ship, { pitch: -.02, fov: 52, high: 2.8, side: .06 });
+    mix(wide.find, { pitch: -.17, dist: 16.5, high: 4.8, fov: 48, side: .17, off: 1.0 }); mix(wide.her, { pitch: -.21, dist: 11.5, high: 3.7, fov: 42, side: .20, off: 2.5 }); mix(wide.knot, { pitch: -.17, dist: 12.5, high: 3.6, fov: 44, side: .12, off: -.8 }); mix(wide.ice, { pitch: .13, dist: 15.5, high: 1.7, fov: 56, side: .16 }); mix(ease((through - .2) / 1.5), { pitch: .30, high: 5, dist: 18 }); mix(wide.teeth, { side: .02, fov: 52, pitch: -.12 }); mix(wide.ship, { pitch: -.02, fov: 52, high: 2.8, side: .06 });
     o.high += stage.alt * .17 + (stage.s < END - 330 ? (stage.liftBy ?? 0) * .12 : 0);      // the boat may rise and sink in the picture, but never behind the words
     return o;
   };
   function look(dt) {
-    const s = stage.s, d = FOUND - s, w = cow ? smooth(-120, -60, cow.off) * smooth(330, 230, cow.off) : 0, to = { edge: smooth(-70, 0, s - EDGE) * smooth(330, 200, s - EDGE), whale: cow && !cow.late ? w : 0, calf: cow?.late ? w : 0, find: d > 0 ? smooth(90, 20, d) : smooth(-110, -50, d), her: tied < 0 ? (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0) : smooth(4.4, 2.2, tied), ice: smooth(330, 190, END - s), ship: smooth(130, 50, GREAT_SHIP - s) * smooth(-60, -10, GREAT_SHIP - s), teeth: fiend?.state === "hunt" ? 1 : 0 };
-    for (const k in to) wide[k] = toward(wide[k], to[k], dt * .8);
+    const s = stage.s, d = FOUND - s, w = cow ? smooth(-120, -60, cow.off) * smooth(330, 230, cow.off) : 0, to = { edge: smooth(-70, 0, s - EDGE) * smooth(330, 200, s - EDGE), whale: cow && !cow.late ? w : 0, calf: cow?.late ? w : 0, find: d > 0 ? smooth(90, 20, d) : smooth(-110, -50, d), her: tied < 0 ? (ask === "found" ? 1 : ask?.kind === "found" ? ask.got / ask.n : 0) : smooth(1.6, .2, tied), knot: tied < 0 ? 0 : smooth(0, 1, tied) * smooth(8, 5.4, tied), ice: smooth(330, 190, END - s), ship: smooth(130, 50, GREAT_SHIP - s) * smooth(-60, -10, GREAT_SHIP - s), teeth: fiend?.state === "hunt" ? 1 : 0 };
+    for (const k in to) wide[k] = toward(wide[k], to[k], dt * (k === "her" || k === "knot" ? 1.5 : .8));
   }
   stage.tweak = m => { const w = cow ? .42 * smooth(-128, -70, cow.off) * smooth(170, 60, cow.off) : 0; if (w > 0) { m.sunCol = m.sunCol.map(v => v * (1 - w)); m.shaft *= 1 - w; m.amb *= 1 - .45 * w; } return m; };
 

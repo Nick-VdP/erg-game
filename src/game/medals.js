@@ -14,8 +14,8 @@ const rested = (j, r) => { const last = j.rows.at(-2); return !!r && real(r) && 
 
 export const MEDALS = [
   // calm, patient, regular
-  { id: "patience", kind: "calm", picture: "hourglass", name: "Patience", how: "200 long, slow recoveries in one row", won: any(r => r.slow >= 200) },
-  { id: "still", kind: "calm", picture: "mirror", name: "Still water", how: "2 km or more with 90% clean strokes", won: any(r => r.metres >= 2000 && r.clean >= 90) },
+  { id: "patience", kind: "calm", picture: "hourglass", name: "Patience", how: "200 long glides in one row", won: any(r => r.slow >= 200) },
+  { id: "still", kind: "calm", picture: "mirror", name: "Clean through", how: "2 km or more with 90% clean strokes", won: any(r => r.metres >= 2000 && r.clean >= 90) },
   { id: "metronome", kind: "calm", picture: "metronome", name: "Metronome", how: "Five minutes at one stroke rate", won: (j, r) => evenest(r) >= 300 },
   { id: "low", kind: "calm", picture: "low", name: "Low and long", how: "Ten minutes at 20 strokes a minute or fewer", won: (j, r) => spell(r, n => n <= 20) >= 600 },
   { id: "fifty", kind: "calm", picture: "fifty", name: "Fifty clean", how: "50 clean strokes in a row", won: any(r => r.best >= 50) },
@@ -38,7 +38,7 @@ export const MEDALS = [
   // the game
   { id: "three", kind: "play", picture: "wishes", name: "All three", how: "Three wishes granted in one row", won: any(r => r.granted >= 3) },
   { id: "wishes", kind: "play", picture: "jar", name: "Wish jar", how: "50 wishes granted", won: j => j.granted >= 50 },
-  { id: "hoard", kind: "play", picture: "hoard", name: "Glitter", how: "10,000 crystals gathered in all", won: j => j.earned >= 10000 },
+  { id: "hoard", kind: "play", picture: "hoard", name: "A small fortune", how: "10,000 crystals gathered in all", won: j => j.earned >= 10000 },
   { id: "surf", kind: "play", picture: "surf", name: "Every wave", how: "Row Waves and catch all of them", won: any(r => r.plan?.kind === "waves" && r.plan.done && r.plan.caught >= r.plan.of) },
   { id: "stars", kind: "play", picture: "rest", name: "A hundred stars", how: "100 stars on the map", won: j => Object.values(j.stars ?? {}).reduce((a, n) => a + n, 0) >= 100 },
   { id: "shelf", kind: "play", picture: "jar", name: "A full shelf", how: "Find everything there is to find in one world", won: j => Object.keys(FINDS).some(w => foundIn(j.found ?? {}, w).length === FINDS[w].length) },

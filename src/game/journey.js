@@ -13,7 +13,7 @@ export const FRESH = () => ({
   version: VERSION, world: 0, metres: 0, reached: 0, finished: false, laps: 0, visit: null,
   total: 0, crystals: 0, earned: 0, score: 0, rows: [], medals: {}, granted: 0, stars: {}, stretch: null, found: {},
   owned: [], look: {}, plan: { kind: "free", size: 1 }, echo: "off", weekly: 3, seen: {},
-  settings: { words: true, size: 1, sharp: "auto", still: false },
+  settings: { words: true, size: 1, sharp: "auto", full: false, still: false },
 });
 
 const num = (v, d = 0, lo = 0, hi = Infinity) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
